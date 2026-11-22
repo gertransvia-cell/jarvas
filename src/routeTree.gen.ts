@@ -35,6 +35,7 @@ import { Route as ReceitasRouteImport } from './routes/receitas'
 import { Route as RelogioRouteImport } from './routes/relogio'
 import { Route as VeiculosRouteImport } from './routes/veiculos'
 import { Route as ViagensRouteImport } from './routes/viagens'
+import { Route as ConfiguracoesBackupRouteImport } from './routes/configuracoes/backup'
 import { Route as ConfiguracoesOpenFinanceRouteImport } from './routes/configuracoes.open-finance'
 import { Route as ContratosReceitasContractIdRouteImport } from './routes/contratos-receitas.$contractId'
 import { Route as CotacoesTickerRouteImport } from './routes/cotacoes_.$ticker'
@@ -172,6 +173,11 @@ const ViagensRoute = ViagensRouteImport.update({
   path: '/viagens',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConfiguracoesBackupRoute = ConfiguracoesBackupRouteImport.update({
+  id: '/configuracoes/backup',
+  path: '/configuracoes/backup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConfiguracoesOpenFinanceRoute =
   ConfiguracoesOpenFinanceRouteImport.update({
     id: '/configuracoes/open-finance',
@@ -232,6 +238,7 @@ export interface FileRoutesByFullPath {
   '/relogio': typeof RelogioRoute
   '/veiculos': typeof VeiculosRoute
   '/viagens': typeof ViagensRoute
+  '/configuracoes/backup': typeof ConfiguracoesBackupRoute
   '/configuracoes/open-finance': typeof ConfiguracoesOpenFinanceRoute
   '/contratos-receitas/$contractId': typeof ContratosReceitasContractIdRoute
   '/cotacoes/$ticker': typeof CotacoesTickerRoute
@@ -266,6 +273,7 @@ export interface FileRoutesByTo {
   '/relogio': typeof RelogioRoute
   '/veiculos': typeof VeiculosRoute
   '/viagens': typeof ViagensRoute
+  '/configuracoes/backup': typeof ConfiguracoesBackupRoute
   '/configuracoes/open-finance': typeof ConfiguracoesOpenFinanceRoute
   '/contratos-receitas/$contractId': typeof ContratosReceitasContractIdRoute
   '/cotacoes/$ticker': typeof CotacoesTickerRoute
@@ -301,6 +309,7 @@ export interface FileRoutesById {
   '/relogio': typeof RelogioRoute
   '/veiculos': typeof VeiculosRoute
   '/viagens': typeof ViagensRoute
+  '/configuracoes/backup': typeof ConfiguracoesBackupRoute
   '/configuracoes/open-finance': typeof ConfiguracoesOpenFinanceRoute
   '/contratos-receitas/$contractId': typeof ContratosReceitasContractIdRoute
   '/cotacoes_/$ticker': typeof CotacoesTickerRoute
@@ -337,6 +346,7 @@ export interface FileRouteTypes {
     | '/relogio'
     | '/veiculos'
     | '/viagens'
+    | '/configuracoes/backup'
     | '/configuracoes/open-finance'
     | '/contratos-receitas/$contractId'
     | '/cotacoes/$ticker'
@@ -371,6 +381,7 @@ export interface FileRouteTypes {
     | '/relogio'
     | '/veiculos'
     | '/viagens'
+    | '/configuracoes/backup'
     | '/configuracoes/open-finance'
     | '/contratos-receitas/$contractId'
     | '/cotacoes/$ticker'
@@ -405,6 +416,7 @@ export interface FileRouteTypes {
     | '/relogio'
     | '/veiculos'
     | '/viagens'
+    | '/configuracoes/backup'
     | '/configuracoes/open-finance'
     | '/contratos-receitas/$contractId'
     | '/cotacoes_/$ticker'
@@ -440,6 +452,7 @@ export interface RootRouteChildren {
   RelogioRoute: typeof RelogioRoute
   VeiculosRoute: typeof VeiculosRoute
   ViagensRoute: typeof ViagensRoute
+  ConfiguracoesBackupRoute: typeof ConfiguracoesBackupRoute
   ConfiguracoesOpenFinanceRoute: typeof ConfiguracoesOpenFinanceRoute
   ContratosReceitasContractIdRoute: typeof ContratosReceitasContractIdRoute
   CotacoesTickerRoute: typeof CotacoesTickerRoute
@@ -630,6 +643,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ViagensRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/configuracoes/backup': {
+      id: '/configuracoes/backup'
+      path: '/configuracoes/backup'
+      fullPath: '/configuracoes/backup'
+      preLoaderRoute: typeof ConfiguracoesBackupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/configuracoes/open-finance': {
       id: '/configuracoes/open-finance'
       path: '/configuracoes/open-finance'
@@ -716,6 +736,7 @@ const rootRouteChildren: RootRouteChildren = {
   RelogioRoute: RelogioRoute,
   VeiculosRoute: VeiculosRoute,
   ViagensRoute: ViagensRoute,
+  ConfiguracoesBackupRoute: ConfiguracoesBackupRoute,
   ConfiguracoesOpenFinanceRoute: ConfiguracoesOpenFinanceRoute,
   ContratosReceitasContractIdRoute: ContratosReceitasContractIdRoute,
   CotacoesTickerRoute: CotacoesTickerRoute,
