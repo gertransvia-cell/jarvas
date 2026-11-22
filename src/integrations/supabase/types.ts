@@ -53,7 +53,6 @@ export type Database = {
           favorite: boolean
           id: string
           items: Json
-          work_details: Json
           kind: string
           recurrence: string
           reminder: boolean
@@ -61,6 +60,7 @@ export type Database = {
           time: string
           title: string
           user_id: string
+          work_details: Json
         }
         Insert: {
           created_at?: string
@@ -68,7 +68,6 @@ export type Database = {
           favorite?: boolean
           id?: string
           items?: Json
-          work_details?: Json
           kind: string
           recurrence?: string
           reminder?: boolean
@@ -76,6 +75,7 @@ export type Database = {
           time?: string
           title: string
           user_id: string
+          work_details?: Json
         }
         Update: {
           created_at?: string
@@ -83,7 +83,6 @@ export type Database = {
           favorite?: boolean
           id?: string
           items?: Json
-          work_details?: Json
           kind?: string
           recurrence?: string
           reminder?: boolean
@@ -91,6 +90,7 @@ export type Database = {
           time?: string
           title?: string
           user_id?: string
+          work_details?: Json
         }
         Relationships: []
       }
@@ -627,6 +627,38 @@ export type Database = {
         }
         Relationships: []
       }
+      finance_card_initial_balances: {
+        Row: {
+          account_id: string
+          amount_cents: number
+          launch_id: string | null
+          period: string
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          amount_cents: number
+          launch_id?: string | null
+          period: string
+          user_id: string
+        }
+        Update: {
+          account_id?: string
+          amount_cents?: number
+          launch_id?: string | null
+          period?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_card_initial_balances_launch_id_fkey"
+            columns: ["launch_id"]
+            isOneToOne: false
+            referencedRelation: "finance_launches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finance_card_limit_overrides: {
         Row: {
           account_id: string
@@ -719,6 +751,238 @@ export type Database = {
           created_at?: string
           id?: string
           text?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      finance_launch_matches: {
+        Row: {
+          created_at: string
+          launch_id: string
+          transaction_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          launch_id: string
+          transaction_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          launch_id?: string
+          transaction_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_launch_matches_launch_id_fkey"
+            columns: ["launch_id"]
+            isOneToOne: false
+            referencedRelation: "finance_launches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_launch_parts: {
+        Row: {
+          account_id: string | null
+          amount_cents: number
+          annual_expense_id: string | null
+          due_date: string
+          id: string
+          included_in_baseline: boolean
+          launch_id: string
+          number: number
+          period: string
+          user_id: string
+        }
+        Insert: {
+          account_id?: string | null
+          amount_cents: number
+          annual_expense_id?: string | null
+          due_date: string
+          id?: string
+          included_in_baseline?: boolean
+          launch_id: string
+          number: number
+          period: string
+          user_id: string
+        }
+        Update: {
+          account_id?: string | null
+          amount_cents?: number
+          annual_expense_id?: string | null
+          due_date?: string
+          id?: string
+          included_in_baseline?: boolean
+          launch_id?: string
+          number?: number
+          period?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_launch_parts_annual_expense_id_fkey"
+            columns: ["annual_expense_id"]
+            isOneToOne: false
+            referencedRelation: "annual_expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_launch_parts_launch_id_fkey"
+            columns: ["launch_id"]
+            isOneToOne: false
+            referencedRelation: "finance_launches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_launch_provider_evidence: {
+        Row: {
+          account_id: string
+          amount_cents: number
+          description: string
+          operation_date: string
+          transaction_id: string
+          user_id: string
+          verified_at: string
+        }
+        Insert: {
+          account_id: string
+          amount_cents: number
+          description: string
+          operation_date: string
+          transaction_id: string
+          user_id: string
+          verified_at?: string
+        }
+        Update: {
+          account_id?: string
+          amount_cents?: number
+          description?: string
+          operation_date?: string
+          transaction_id?: string
+          user_id?: string
+          verified_at?: string
+        }
+        Relationships: []
+      }
+      finance_launch_requests: {
+        Row: {
+          fingerprint: string
+          launch_id: string
+          request_id: string
+          user_id: string
+        }
+        Insert: {
+          fingerprint: string
+          launch_id: string
+          request_id: string
+          user_id: string
+        }
+        Update: {
+          fingerprint?: string
+          launch_id?: string
+          request_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_launch_requests_launch_id_fkey"
+            columns: ["launch_id"]
+            isOneToOne: false
+            referencedRelation: "finance_launches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_launcher_accounts: {
+        Row: {
+          account_id: string
+          account_type: string
+          name: string
+          user_id: string
+          verified_at: string
+        }
+        Insert: {
+          account_id: string
+          account_type: string
+          name: string
+          user_id: string
+          verified_at?: string
+        }
+        Update: {
+          account_id?: string
+          account_type?: string
+          name?: string
+          user_id?: string
+          verified_at?: string
+        }
+        Relationships: []
+      }
+      finance_launches: {
+        Row: {
+          account_id: string | null
+          amount_cents: number
+          before_json: Json | null
+          created_at: string
+          destination_account_id: string | null
+          direction: string | null
+          entity_id: string | null
+          entity_key: string | null
+          entity_kind: string | null
+          entity_number: number | null
+          id: string
+          kind: string
+          operation_date: string
+          payload: Json
+          request_id: string
+          status: string
+          title: string
+          undone_at: string | null
+          user_id: string
+        }
+        Insert: {
+          account_id?: string | null
+          amount_cents: number
+          before_json?: Json | null
+          created_at?: string
+          destination_account_id?: string | null
+          direction?: string | null
+          entity_id?: string | null
+          entity_key?: string | null
+          entity_kind?: string | null
+          entity_number?: number | null
+          id?: string
+          kind: string
+          operation_date: string
+          payload: Json
+          request_id: string
+          status?: string
+          title: string
+          undone_at?: string | null
+          user_id: string
+        }
+        Update: {
+          account_id?: string | null
+          amount_cents?: number
+          before_json?: Json | null
+          created_at?: string
+          destination_account_id?: string | null
+          direction?: string | null
+          entity_id?: string | null
+          entity_key?: string | null
+          entity_kind?: string | null
+          entity_number?: number | null
+          id?: string
+          kind?: string
+          operation_date?: string
+          payload?: Json
+          request_id?: string
+          status?: string
+          title?: string
+          undone_at?: string | null
           user_id?: string
         }
         Relationships: []
@@ -1356,6 +1620,63 @@ export type Database = {
       axion_transfer_pending: { Args: never; Returns: boolean }
       confirm_expense_bulk_settlement: {
         Args: { p_expected_count: number; p_include_partial: boolean }
+        Returns: Json
+      }
+      finance_create_open_bills: {
+        Args: { p_csv?: boolean; p_rows: Json }
+        Returns: Json
+      }
+      finance_launch_reconcile: {
+        Args: {
+          p_launch_id: string
+          p_transaction_id: string
+          p_version: number
+        }
+        Returns: Json
+      }
+      finance_launch_transaction: {
+        Args: { p_launch: Json; p_plan: Json; p_version: number }
+        Returns: Json
+      }
+      finance_launch_undo: {
+        Args: { p_launch_id: string; p_version: number }
+        Returns: Json
+      }
+      finance_launcher_annual_row: {
+        Args: {
+          p_account: string
+          p_contract?: string
+          p_creditor?: string
+          p_due: string
+          p_name?: string
+          p_year: number
+        }
+        Returns: string
+      }
+      finance_launcher_check_account: {
+        Args: { p_account: string; p_type: string }
+        Returns: undefined
+      }
+      finance_launcher_note: {
+        Args: {
+          p_account: string
+          p_direction: string
+          p_max: number
+          p_note: string
+        }
+        Returns: string
+      }
+      finance_launcher_rebuild_invoice: {
+        Args: { p_account: string; p_due: string; p_period: string }
+        Returns: undefined
+      }
+      finance_launcher_state: { Args: { p_version: number }; Returns: Json }
+      finance_record_settlement: {
+        Args: { p_settlement: Json; p_version: number }
+        Returns: Json
+      }
+      finance_transaction_trace: {
+        Args: { p_annual_id?: string; p_launch_id?: string; p_period?: string }
         Returns: Json
       }
       pay_bill: {
