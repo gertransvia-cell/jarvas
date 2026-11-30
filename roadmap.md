@@ -1,5 +1,8 @@
 # Roadmap — Módulo Despesas Axion
 
+## Acesso à conta
+- [x] Entrar por link enviado ao e-mail, sem senha e sem criar conta para endereço ainda não cadastrado; manter a sessão neste aparelho e permitir escolher a conta Google. Pedidos verificados no navegador sem envio real de e-mail.
+
 ## Registro integrado e Painel Financeiro — novembro/2026
 - [ ] Unificar leitura de obrigações anuais, avulsas e parcelas, sem importação automática ou dupla contagem.
 - [ ] Reutilizar o único registro nos dois destinos, com modalidades Despesas/Receitas, CSV, erros de leitura e baixa auditada.
