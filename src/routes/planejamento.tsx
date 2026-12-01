@@ -11,10 +11,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatBRL, parseBRL } from "@/lib/finance/money";
-import {
-  calculateBenefitLedger, calculatePlanningMonth,
-  type PlanningPeriod,
-} from "@/lib/finance/planning-engine";
+import { calculateBenefitLedger, calculatePlanningMonth } from "@/lib/finance/planning-engine";
+import { previewFutureCardInstallments } from "@/lib/finance/card-profile.functions";
 import {
   getPlanningWorkspace, savePlanningCategory, savePlanningSubcategory,
   seedPlanningCategories, savePlanningForecast, savePlanningBenefit,
@@ -61,6 +59,9 @@ function SummaryCard({ title, cents, description, tone }: { title: string; cents
     <CardContent><p className="text-xs text-muted-foreground">{description}</p></CardContent>
   </Card>;
 }
+function CountCard({ title, value, description }: { title: string; value: number; description: string }) {
+  return <Card><CardHeader className="pb-2"><CardDescription>{title}</CardDescription><CardTitle>{value}</CardTitle></CardHeader><CardContent><p className="text-xs text-muted-foreground">{description}</p></CardContent></Card>;
+}
 
 function PlanningPage() {
   const user = useRequireUser();
@@ -76,6 +77,7 @@ function PlanningPage() {
   const [busy, setBusy] = useState(false);
 
   const workspaceFn = useServerFn(getPlanningWorkspace);
+  const cardForecastFn = useServerFn(previewFutureCardInstallments);
   const categoryFn = useServerFn(savePlanningCategory);
   const subcategoryFn = useServerFn(savePlanningSubcategory);
   const seedFn = useServerFn(seedPlanningCategories);
@@ -90,7 +92,32 @@ function PlanningPage() {
     enabled: !!user,
   });
   const data = query.data;
+  const cardForecastQuery = useQuery({
+    queryKey: ["planning-card-forecast", user?.email, year],
+    queryFn: () => cardForecastFn({ data: { year, throughYear: year + 4 } }),
+    enabled: !!user && year >= 2026,
+    staleTime: 300000,
+  });
   const periods = useMemo(() => monthPeriods(year), [year]);
+  const cardForecastObligations = useMemo(() => {
+    const forecasts = cardForecastQuery.data?.forecasts ?? [];
+    const profiles = data?.cardProfiles ?? [];
+    const annualLinks = data?.annualCardLinks ?? [];
+    return forecasts.flatMap(item => {
+      const period = String(item.year) + "-" + String(item.month).padStart(2, "0");
+      const profile = profiles.find(row => row.account_id === item.accountId);
+      const origin = annualLinks.find(row => row.id === profile?.annual_expense_id);
+      const templateId = origin?.templateId ?? profile?.annual_expense_id;
+      const linkedRows = annualLinks.filter(row => row.templateId === templateId);
+      const alreadyPlanned = linkedRows.some(row =>
+        data?.obligations?.some(obligation => obligation.sourceKey === "annual:" + row.id + ":" + period));
+      if (alreadyPlanned) return [];
+      return [{
+        sourceKey: "card-installment-forecast:" + item.accountId + ":" + period,
+        period, expectedCents: Number(item.expected_cents), paidCents: null,
+      }];
+    });
+  }, [cardForecastQuery.data, data]);
   const benefitLedger = useMemo(() => calculateBenefitLedger({
     periods,
     benefits: data?.benefits ?? [],
@@ -99,7 +126,7 @@ function PlanningPage() {
   const monthly = useMemo(() => periods.map(period => calculatePlanningMonth({
     period,
     incomes: data?.incomes ?? [],
-    obligations: data?.obligations ?? [],
+    obligations: [...(data?.obligations ?? []), ...cardForecastObligations],
     forecasts: data?.forecasts ?? [],
     benefitOffsets: benefitLedger.offsets,
     creditUses: data?.creditUses ?? [],
@@ -227,7 +254,7 @@ function PlanningPage() {
       <div className="grid gap-3 md:grid-cols-3">
         <SummaryCard title={yearCash >= 0 ? "Superávit de caixa realizado" : "Déficit de caixa realizado"} cents={Math.abs(yearCash)} description="Recebimentos e pagamentos efetivos mais necessidades realizadas." tone={yearCash >= 0 ? "positive" : "negative"} />
         <SummaryCard title="Crédito utilizado" cents={yearCredit} description="Crédito usado para fechar meses e financiar compras, sem virar renda." />
-        <SummaryCard title="Fontes integradas" cents={categories.length} description="Categorias próprias disponíveis para classificar necessidades." />
+        <CountCard title="Categorias cadastradas" value={categories.length} description="Estrutura própria para classificar necessidades e previsões." />
       </div>
 
       <Tabs defaultValue="visao" className="space-y-4">
@@ -345,6 +372,21 @@ function PlanningPage() {
                 <div className="md:col-span-2 xl:col-span-4"><Label>Observação</Label><Input value={credit.note} onChange={e => setCredit(v => ({ ...v, note: e.target.value }))} placeholder="Ex.: complemento de alimentação e contas domésticas" /></div>
               </div>
               <Button className="mt-4" disabled={busy} onClick={() => void addCreditUse()}>Registrar crédito utilizado</Button>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Cartões e limites conhecidos</CardTitle><CardDescription>Últimos saldos de limite registrados pelo acompanhamento financeiro. Limite não é renda nem superávit.</CardDescription></CardHeader>
+            <CardContent><div className="grid gap-3 md:grid-cols-2">{(data?.cardProfiles ?? []).map(profile => {
+              const snapshots = (data?.cardSnapshots ?? []).filter(row => row.account_id === profile.account_id)
+                .sort((a, b) => String(b.captured_at).localeCompare(String(a.captured_at)));
+              const snapshot = snapshots[0];
+              const override = (data?.cardLimits ?? []).find(row => row.account_id === profile.account_id);
+              const total = override?.limit_cents ?? snapshot?.total_limit_cents;
+              const used = override?.used_cents ?? snapshot?.used_limit_cents;
+              const available = snapshot?.available_limit_cents ?? (total != null && used != null ? total - used : null);
+              return <div key={profile.account_id} className="rounded-lg border p-3"><p className="font-semibold">{profile.display_name || profile.card_brand || "Cartão"}</p><div className="mt-2 grid grid-cols-3 gap-2 text-sm"><div><p className="text-xs text-muted-foreground">Limite</p><p className="font-medium">{total == null ? "—" : formatBRL(total)}</p></div><div><p className="text-xs text-muted-foreground">Utilizado</p><p className="font-medium">{used == null ? "—" : formatBRL(used)}</p></div><div><p className="text-xs text-muted-foreground">Disponível</p><p className="font-medium">{available == null ? "—" : formatBRL(available)}</p></div></div></div>;
+            })}{!(data?.cardProfiles ?? []).length && <p className="text-sm text-muted-foreground">Nenhum cartão vinculado ao planejamento anual.</p>}</div>
+            {cardForecastQuery.isError && <p className="mt-3 text-xs text-amber-600">Não foi possível consultar todas as parcelas futuras dos cartões. As obrigações já registradas continuam disponíveis na projeção.</p>}
             </CardContent>
           </Card>
           <Card>
