@@ -10,14 +10,14 @@ export type CreditPurpose = "cover-month" | "planned-purchase" | "other";
 
 export type PlanningIncome = {
   sourceKey: string; period: PlanningPeriod; expectedCents: number;
-  receivedCents?: number | null; confidence: IncomeConfidence;
+  receivedCents?: number | null; receivedPeriod?: PlanningPeriod | null; confidence: IncomeConfidence;
 };
 export type PlanningObligation = {
-  sourceKey: string; period: PlanningPeriod; expectedCents: number; paidCents?: number | null;
+  sourceKey: string; period: PlanningPeriod; expectedCents: number; paidCents?: number | null; paidPeriod?: PlanningPeriod | null;
 };
 export type PlanningForecast = {
   id: string; period: PlanningPeriod; categoryId: string; subcategoryId?: string | null;
-  plannedCents: number; actualCents?: number | null;
+  plannedCents: number; actualCents?: number | null; actualPeriod?: PlanningPeriod | null;
 };
 export type PlanningBenefit = {
   id: string; name: string; openingBalanceCents: number;
@@ -26,7 +26,7 @@ export type PlanningBenefit = {
 export type PlanningBenefitMovement = {
   id: string; benefitId: string; period: PlanningPeriod;
   kind: "credit" | "use" | "expiry"; plannedCents: number;
-  actualCents?: number | null; categoryId?: string | null;
+  actualCents?: number | null; actualPeriod?: PlanningPeriod | null; categoryId?: string | null;
 };
 export type PlanningBenefitBalance = {
   benefitId: string; period: PlanningPeriod; openingPlannedCents: number;
@@ -36,7 +36,7 @@ export type PlanningBenefitBalance = {
   unfulfilledPlannedUseCents: number; unfulfilledActualUseCents: number;
 };
 export type PlanningBenefitOffset = {
-  period: PlanningPeriod; categoryId: string; plannedCents: number; actualCents: number;
+  period: PlanningPeriod; categoryId: string; plannedCents: number; actualCents: number; actualPeriod?: PlanningPeriod;
 };
 export type PlanningCreditUse = {
   id: string; period: PlanningPeriod; amountCents: number; purpose: CreditPurpose;
@@ -91,6 +91,7 @@ export function calculateBenefitLedger(input: {
   const movementIds = new Set<string>();
   for (const movement of input.movements) {
     assertPeriod(movement.period);
+    if (movement.actualPeriod) assertPeriod(movement.actualPeriod);
     if (movementIds.has(movement.id)) throw new Error("Movimentação de benefício duplicada.");
     movementIds.add(movement.id);
     if (!benefitById.has(movement.benefitId)) throw new Error("Movimentação vinculada a benefício inexistente.");
@@ -105,67 +106,74 @@ export function calculateBenefitLedger(input: {
   }
   const balances: PlanningBenefitBalance[] = [];
   const offsets = new Map<string, PlanningBenefitOffset>();
+  const addOffset = (period: string, categoryId: string, kind: "plannedCents" | "actualCents", amount: number) => {
+    const key = period + ":" + categoryId;
+    const previous = offsets.get(key) ?? { period, categoryId, plannedCents: 0, actualCents: 0 };
+    previous[kind] += amount;
+    offsets.set(key, previous);
+  };
   for (const benefit of input.benefits) {
     if (benefit.validThrough) assertPeriod(benefit.validThrough);
     let plannedBalance = cents(benefit.openingBalanceCents);
     let actualBalance = cents(benefit.openingBalanceCents);
     for (const period of periods) {
-      const current = input.movements.filter(m => m.benefitId === benefit.id && m.period === period)
+      const plannedMoves = input.movements.filter(m => m.benefitId === benefit.id && m.period === period)
+        .sort((a, b) => a.id.localeCompare(b.id));
+      const actualMoves = input.movements.filter(m => m.benefitId === benefit.id &&
+        (m.actualPeriod ?? (m.actualCents != null ? m.period : "")) === period)
         .sort((a, b) => a.id.localeCompare(b.id));
       if (benefit.validThrough && period > benefit.validThrough) {
-        const expiredUses = current.filter(m => m.kind === "use");
         balances.push({
           benefitId: benefit.id, period, openingPlannedCents: 0, openingActualCents: 0,
           creditedPlannedCents: 0, creditedActualCents: 0, usedPlannedCents: 0, usedActualCents: 0,
           expiredPlannedCents: 0, expiredActualCents: 0, closingPlannedCents: 0, closingActualCents: 0,
-          unfulfilledPlannedUseCents: sum(expiredUses.map(m => cents(m.plannedCents))),
-          unfulfilledActualUseCents: sum(expiredUses.map(m => cents(m.actualCents))),
+          unfulfilledPlannedUseCents: sum(plannedMoves.filter(m => m.kind === "use").map(m => cents(m.plannedCents))),
+          unfulfilledActualUseCents: sum(actualMoves.filter(m => m.kind === "use").map(m => cents(m.actualCents))),
         });
-        plannedBalance = 0;
-        actualBalance = 0;
+        plannedBalance = 0; actualBalance = 0;
         continue;
       }
       const openingPlannedCents = plannedBalance, openingActualCents = actualBalance;
-      const credits = current.filter(m => m.kind === "credit");
-      const expiries = current.filter(m => m.kind === "expiry");
-      const uses = current.filter(m => m.kind === "use");
-      const creditedPlannedCents = sum(credits.map(m => cents(m.plannedCents)));
-      const creditedActualCents = sum(credits.map(m => cents(m.actualCents)));
+      const plannedCredits = plannedMoves.filter(m => m.kind === "credit");
+      const actualCredits = actualMoves.filter(m => m.kind === "credit");
+      const plannedExpiry = plannedMoves.filter(m => m.kind === "expiry");
+      const actualExpiry = actualMoves.filter(m => m.kind === "expiry");
+      const plannedUses = plannedMoves.filter(m => m.kind === "use");
+      const actualUses = actualMoves.filter(m => m.kind === "use");
+      const creditedPlannedCents = sum(plannedCredits.map(m => cents(m.plannedCents)));
+      const creditedActualCents = sum(actualCredits.map(m => cents(m.actualCents)));
       plannedBalance += creditedPlannedCents; actualBalance += creditedActualCents;
-      const expiredPlannedCents = sum(expiries.map(m => cents(m.plannedCents)));
-      const expiredActualCents = sum(expiries.map(m => cents(m.actualCents)));
+      const expiredPlannedCents = sum(plannedExpiry.map(m => cents(m.plannedCents)));
+      const expiredActualCents = sum(actualExpiry.map(m => cents(m.actualCents)));
       plannedBalance = Math.max(0, plannedBalance - expiredPlannedCents);
       actualBalance = Math.max(0, actualBalance - expiredActualCents);
       let usedPlannedCents = 0, usedActualCents = 0;
       let unfulfilledPlannedUseCents = 0, unfulfilledActualUseCents = 0;
-      for (const movement of uses) {
-        const plannedRequest = cents(movement.plannedCents), actualRequest = cents(movement.actualCents);
-        const plannedApplied = Math.min(plannedBalance, plannedRequest);
-        const actualApplied = Math.min(actualBalance, actualRequest);
-        plannedBalance -= plannedApplied; actualBalance -= actualApplied;
-        usedPlannedCents += plannedApplied; usedActualCents += actualApplied;
-        unfulfilledPlannedUseCents += plannedRequest - plannedApplied;
-        unfulfilledActualUseCents += actualRequest - actualApplied;
-        const categoryId = movement.categoryId ?? "";
-        const key = period + ":" + categoryId;
-        const previous = offsets.get(key) ?? { period, categoryId, plannedCents: 0, actualCents: 0 };
-        previous.plannedCents += plannedApplied; previous.actualCents += actualApplied;
-        offsets.set(key, previous);
+      for (const movement of plannedUses) {
+        const request = cents(movement.plannedCents);
+        const applied = Math.min(plannedBalance, request);
+        plannedBalance -= applied; usedPlannedCents += applied;
+        unfulfilledPlannedUseCents += request - applied;
+        addOffset(period, movement.categoryId!, "plannedCents", applied);
       }
-      let expiredPlannedTotal = expiredPlannedCents;
-      let expiredActualTotal = expiredActualCents;
+      for (const movement of actualUses) {
+        const request = cents(movement.actualCents);
+        const applied = Math.min(actualBalance, request);
+        actualBalance -= applied; usedActualCents += applied;
+        unfulfilledActualUseCents += request - applied;
+        addOffset(movement.actualPeriod ?? movement.period, movement.categoryId!, "actualCents", applied);
+      }
+      let expiredPlannedTotal = expiredPlannedCents, expiredActualTotal = expiredActualCents;
       if (benefit.validThrough === period) {
-        expiredPlannedTotal += plannedBalance;
-        expiredActualTotal += actualBalance;
-        plannedBalance = 0;
-        actualBalance = 0;
+        expiredPlannedTotal += plannedBalance; expiredActualTotal += actualBalance;
+        plannedBalance = 0; actualBalance = 0;
       }
       balances.push({
         benefitId: benefit.id, period, openingPlannedCents, openingActualCents,
         creditedPlannedCents, creditedActualCents, usedPlannedCents, usedActualCents,
         expiredPlannedCents: expiredPlannedTotal, expiredActualCents: expiredActualTotal,
-        closingPlannedCents: plannedBalance,
-        closingActualCents: actualBalance, unfulfilledPlannedUseCents, unfulfilledActualUseCents,
+        closingPlannedCents: plannedBalance, closingActualCents: actualBalance,
+        unfulfilledPlannedUseCents, unfulfilledActualUseCents,
       });
     }
   }
@@ -174,51 +182,65 @@ export function calculateBenefitLedger(input: {
 
 export function calculatePlanningMonth(input: PlanningMonthInput): PlanningMonthResult {
   assertPeriod(input.period);
-  const incomes = uniqueBySource(
-    input.incomes.filter(entry => entry.period === input.period && entry.confidence !== "possible"),
-    (previous, next) => ({
-      ...previous,
-      expectedCents: Math.max(cents(previous.expectedCents), cents(next.expectedCents)),
-      receivedCents: Math.max(cents(previous.receivedCents), cents(next.receivedCents)),
-      confidence: previous.confidence === "confirmed" || next.confidence === "confirmed" ? "confirmed" : "probable",
-    }),
-  );
-  const obligations = uniqueBySource(
-    input.obligations.filter(entry => entry.period === input.period),
-    (previous, next) => ({
-      ...previous,
-      expectedCents: Math.max(cents(previous.expectedCents), cents(next.expectedCents)),
-      paidCents: Math.max(cents(previous.paidCents), cents(next.paidCents)),
-    }),
-  );
-  const forecasts = input.forecasts.filter(entry => entry.period === input.period);
+  const incomes = uniqueBySource(input.incomes, (previous, next) => ({
+    ...previous,
+    expectedCents: Math.max(cents(previous.expectedCents), cents(next.expectedCents)),
+    receivedCents: Math.max(cents(previous.receivedCents), cents(next.receivedCents)),
+    receivedPeriod: previous.receivedPeriod ?? next.receivedPeriod,
+    confidence: previous.confidence === "confirmed" || next.confidence === "confirmed" ? "confirmed" : "probable",
+  }));
+  const obligations = uniqueBySource(input.obligations, (previous, next) => ({
+    ...previous,
+    expectedCents: Math.max(cents(previous.expectedCents), cents(next.expectedCents)),
+    paidCents: Math.max(cents(previous.paidCents), cents(next.paidCents)),
+    paidPeriod: previous.paidPeriod ?? next.paidPeriod,
+  }));
+  const allForecasts = input.forecasts;
   const forecastIds = new Set<string>();
-  for (const forecast of forecasts) {
+  for (const forecast of allForecasts) {
+    assertPeriod(forecast.period);
+    if (forecast.actualPeriod) assertPeriod(forecast.actualPeriod);
     if (forecastIds.has(forecast.id)) throw new Error("Previsão duplicada.");
     forecastIds.add(forecast.id); cents(forecast.plannedCents); cents(forecast.actualCents);
   }
+  const plannedForecasts = allForecasts.filter(entry => entry.period === input.period);
+  const actualForecasts = allForecasts.filter(entry =>
+    (entry.actualPeriod ?? (entry.actualCents != null ? entry.period : "")) === input.period);
   const plannedByCategory = new Map<string, number>(), actualByCategory = new Map<string, number>();
-  for (const forecast of forecasts) {
+  for (const forecast of plannedForecasts) {
     plannedByCategory.set(forecast.categoryId, (plannedByCategory.get(forecast.categoryId) ?? 0) + cents(forecast.plannedCents));
+  }
+  for (const forecast of actualForecasts) {
     actualByCategory.set(forecast.categoryId, (actualByCategory.get(forecast.categoryId) ?? 0) + cents(forecast.actualCents));
   }
   let benefitsPlannedCents = 0, benefitsUsedCents = 0;
-  for (const offset of input.benefitOffsets.filter(entry => entry.period === input.period)) {
-    const plannedNeed = plannedByCategory.get(offset.categoryId) ?? 0;
-    const actualNeed = actualByCategory.get(offset.categoryId) ?? 0;
-    const plannedApplied = Math.min(plannedNeed, cents(offset.plannedCents));
-    const actualApplied = Math.min(actualNeed, cents(offset.actualCents));
-    plannedByCategory.set(offset.categoryId, plannedNeed - plannedApplied);
-    actualByCategory.set(offset.categoryId, actualNeed - actualApplied);
-    benefitsPlannedCents += plannedApplied; benefitsUsedCents += actualApplied;
+  for (const offset of input.benefitOffsets) {
+    if (offset.period === input.period) {
+      const plannedNeed = plannedByCategory.get(offset.categoryId) ?? 0;
+      const applied = Math.min(plannedNeed, cents(offset.plannedCents));
+      plannedByCategory.set(offset.categoryId, plannedNeed - applied);
+      benefitsPlannedCents += applied;
+    }
+    if ((offset.actualPeriod ?? offset.period) === input.period) {
+      const actualNeed = actualByCategory.get(offset.categoryId) ?? 0;
+      const applied = Math.min(actualNeed, cents(offset.actualCents));
+      actualByCategory.set(offset.categoryId, actualNeed - applied);
+      benefitsUsedCents += applied;
+    }
   }
-  const incomeExpectedCents = sum(incomes.map(entry => cents(entry.expectedCents)));
-  const incomeReceivedCents = sum(incomes.map(entry => cents(entry.receivedCents)));
-  const obligationsExpectedCents = sum(obligations.map(entry => cents(entry.expectedCents)));
-  const obligationsPaidCents = sum(obligations.map(entry => Math.min(cents(entry.expectedCents), cents(entry.paidCents))));
-  const needsPlannedCents = sum(forecasts.map(entry => cents(entry.plannedCents)));
+  const expectedIncomes = incomes.filter(entry => entry.period === input.period && entry.confidence !== "possible");
+  const receivedIncomes = incomes.filter(entry =>
+    (entry.receivedPeriod ?? (entry.receivedCents != null ? entry.period : "")) === input.period);
+  const expectedObligations = obligations.filter(entry => entry.period === input.period);
+  const paidObligations = obligations.filter(entry =>
+    (entry.paidPeriod ?? (entry.paidCents != null ? entry.period : "")) === input.period);
+  const incomeExpectedCents = sum(expectedIncomes.map(entry => cents(entry.expectedCents)));
+  const incomeReceivedCents = sum(receivedIncomes.map(entry => cents(entry.receivedCents)));
+  const obligationsExpectedCents = sum(expectedObligations.map(entry => cents(entry.expectedCents)));
+  const obligationsPaidCents = sum(paidObligations.map(entry => cents(entry.paidCents)));
+  const needsPlannedCents = sum(plannedForecasts.map(entry => cents(entry.plannedCents)));
   const needsAfterBenefitsCents = sum([...plannedByCategory.values()]);
-  const needsActualCents = sum(forecasts.map(entry => cents(entry.actualCents)));
+  const needsActualCents = sum(actualForecasts.map(entry => cents(entry.actualCents)));
   const needsActualAfterBenefitsCents = sum([...actualByCategory.values()]);
   const budgetResultCents = incomeExpectedCents - obligationsExpectedCents - needsAfterBenefitsCents;
   const actualCashResultCents = incomeReceivedCents - obligationsPaidCents - needsActualAfterBenefitsCents;
