@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateBenefitLedger, calculatePlanningMonth, type PlanningMonthInput } from "./planning-engine";
+import { calculateBenefitLedger, calculatePlanningMonth, isCashIncomeCategory, type PlanningMonthInput } from "./planning-engine";
 
 const base = (overrides: Partial<PlanningMonthInput> = {}): PlanningMonthInput => ({
   period: "2026-01",
@@ -10,6 +10,13 @@ const base = (overrides: Partial<PlanningMonthInput> = {}): PlanningMonthInput =
 });
 
 describe("planning engine", () => {
+  it("does not classify benefits, credit received or cancelled entries as cash income", () => {
+    expect(isCashIncomeCategory("Salário")).toBe(true);
+    expect(isCashIncomeCategory("Renda Extra")).toBe(true);
+    expect(isCashIncomeCategory("Benefício")).toBe(false);
+    expect(isCashIncomeCategory("Crédito recebido")).toBe(false);
+    expect(isCashIncomeCategory("Cancelado")).toBe(false);
+  });
   it("calculates budget surplus after monthly needs and existing obligations", () => {
     const result = calculatePlanningMonth(base());
     expect(result.budgetResultCents).toBe(250000);
