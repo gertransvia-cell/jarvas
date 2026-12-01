@@ -13,7 +13,7 @@ import { brasiliaHolidays, financialAgendaItems, type AgendaItem } from "@/lib/f
 import { Checkbox } from "@/components/ui/checkbox";
 import { AgendaForm } from "@/components/finance/AgendaForm";
 import { getPersonalAgenda, checkAgendaItem } from "@/lib/finance/agenda.functions";
-import { AGENDA_KINDS, personalOccurrences, type PersonalOccurrence, type PersonalRecord } from "@/lib/finance/agenda-personal";
+import { AGENDA_KINDS, groupShoppingItems, shoppingGroupTotalCents, personalOccurrences, type PersonalOccurrence, type PersonalRecord } from "@/lib/finance/agenda-personal";
 
 export const Route = createFileRoute("/agenda")({
   ssr: false,
@@ -49,11 +49,7 @@ function Activities({ items }: { items: AgendaItem[] }) {
 function PersonalActivities({items, checks, onCheck, onEdit}: {items:PersonalOccurrence[]; checks:{record_id:string;occurrence_date:string;item_key:string;done:boolean}[]; onCheck:(record:string,date:string,key:string,done:boolean)=>Promise<void>; onEdit:(record:PersonalRecord)=>void}) {
   const [pending,setPending] = useState<string | null>(null), [error,setError] = useState('');
   return <div className="divide-y">{items.map(it => {
-    const groups = it.record.kind === 'shopping' ? it.record.items.reduce<Record<string, typeof it.record.items>>((acc,row) => {
-      const store = row.store_name?.trim() || 'Sem loja definida';
-      (acc[store] ??= []).push(row);
-      return acc;
-    }, {}) : {};
+    const groups = it.record.kind === 'shopping' ? groupShoppingItems(it.record.items) : {};
     return <div key={it.id} className="py-3 text-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0"><div className="break-words font-semibold">{it.title}</div><div className="flex items-center gap-1 text-xs text-muted-foreground">{it.record.favorite && <Star className="size-3 fill-primary text-primary" />}{it.reminderDays ? `Lembrete · em ${it.reminderDays} ${it.reminderDays === 1 ? 'dia' : 'dias'}` : `${it.record.kind === 'work' ? `Trabalho${it.record.time ? ` · ${it.record.time}${it.record.work_details?.end_time ? `–${it.record.work_details.end_time}` : ''}` : ''}` : `${AGENDA_KINDS[it.record.kind]}${it.record.time ? ` · ${it.record.time}` : ''}`}`}</div></div>
@@ -62,7 +58,7 @@ function PersonalActivities({items, checks, onCheck, onEdit}: {items:PersonalOcc
       {!it.reminderDays && <>
         {it.record.description && <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{it.record.description}</p>}
         {it.record.kind === 'shopping' ? Object.entries(groups).map(([store,rows]) => <section key={store} className="mt-3 rounded-lg border p-2">
-          <div className="mb-2 flex items-center justify-between gap-2"><strong className="text-xs">{store}</strong><span className="text-xs text-muted-foreground">Subtotal previsto: {formatBRL(rows.reduce((sum,row) => sum + Math.round(row.cents * row.quantity),0))}</span></div>
+          <div className="mb-2 flex items-center justify-between gap-2"><strong className="text-xs">{store}</strong><span className="text-xs text-muted-foreground">Subtotal previsto: {formatBRL(shoppingGroupTotalCents(rows))}</span></div>
           {rows.map(row => {
             const done = checks.some(c => c.record_id === it.record.id && c.occurrence_date === it.date && c.item_key === row.key && c.done);
             return <label key={row.key} className="mt-2 flex items-start gap-2">
