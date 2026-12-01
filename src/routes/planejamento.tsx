@@ -1,0 +1,372 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { AppShell, useRequireUser } from "@/components/AppShell";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatBRL, parseBRL } from "@/lib/finance/money";
+import {
+  calculateBenefitLedger, calculatePlanningMonth,
+  type PlanningPeriod,
+} from "@/lib/finance/planning-engine";
+import {
+  getPlanningWorkspace, savePlanningCategory, savePlanningSubcategory,
+  seedPlanningCategories, savePlanningForecast, savePlanningBenefit,
+  savePlanningBenefitMovement, savePlanningCreditUse,
+} from "@/lib/finance/planning.functions";
+
+export const Route = createFileRoute("/planejamento")({
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Planejamento Orçamentário — Jarvas" },
+      { name: "description", content: "Leitura integrada de receitas, obrigações, necessidades, benefícios e cenários financeiros." },
+    ],
+  }),
+  component: PlanningPage,
+});
+
+const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+const todayPeriod = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).format(new Date());
+const emptyForecast = { period: todayPeriod, categoryId: "", subcategoryId: "", title: "", planned: "", actual: "", actualPeriod: todayPeriod };
+const emptyBenefit = { name: "", benefitType: "food", provider: "", opening: "0,00", validThrough: "", eligibleCategoryIds: [] as string[] };
+const emptyMovement = { benefitId: "", period: todayPeriod, actualPeriod: todayPeriod, kind: "credit", categoryId: "", planned: "", actual: "", note: "" };
+const emptyCredit = { period: todayPeriod, amount: "", source: "credit-card", purpose: "cover-month", note: "" };
+
+function monthPeriods(year: number, count = 60): string[] {
+  return Array.from({ length: count }, (_, index) => {
+    const monthIndex = year * 12 + index;
+    return String(Math.floor(monthIndex / 12)) + "-" + String(monthIndex % 12 + 1).padStart(2, "0");
+  });
+}
+function monthTitle(period: string): string {
+  const [year, month] = period.split("-").map(Number);
+  return MONTHS[(month ?? 1) - 1] + "/" + year;
+}
+function sumBy<T>(items: T[], pick: (item: T) => number): number {
+  return items.reduce((sum, item) => sum + pick(item), 0);
+}
+function SummaryCard({ title, cents, description, tone }: { title: string; cents: number; description: string; tone?: "positive" | "negative" }) {
+  return <Card>
+    <CardHeader className="pb-2">
+      <CardDescription>{title}</CardDescription>
+      <CardTitle className={tone === "positive" ? "text-emerald-600" : tone === "negative" ? "text-destructive" : ""}>{formatBRL(cents)}</CardTitle>
+    </CardHeader>
+    <CardContent><p className="text-xs text-muted-foreground">{description}</p></CardContent>
+  </Card>;
+}
+
+function PlanningPage() {
+  const user = useRequireUser();
+  const queryClient = useQueryClient();
+  const [year, setYear] = useState(Number(todayPeriod.slice(0, 4)));
+  const [forecast, setForecast] = useState(emptyForecast);
+  const [categoryName, setCategoryName] = useState("");
+  const [subcategoryCategory, setSubcategoryCategory] = useState("");
+  const [subcategoryName, setSubcategoryName] = useState("");
+  const [benefit, setBenefit] = useState(emptyBenefit);
+  const [movement, setMovement] = useState(emptyMovement);
+  const [credit, setCredit] = useState(emptyCredit);
+  const [busy, setBusy] = useState(false);
+
+  const workspaceFn = useServerFn(getPlanningWorkspace);
+  const categoryFn = useServerFn(savePlanningCategory);
+  const subcategoryFn = useServerFn(savePlanningSubcategory);
+  const seedFn = useServerFn(seedPlanningCategories);
+  const forecastFn = useServerFn(savePlanningForecast);
+  const benefitFn = useServerFn(savePlanningBenefit);
+  const movementFn = useServerFn(savePlanningBenefitMovement);
+  const creditFn = useServerFn(savePlanningCreditUse);
+
+  const query = useQuery({
+    queryKey: ["planning-workspace", user?.email, year],
+    queryFn: () => workspaceFn({ data: { fromPeriod: String(year) + "-01", toPeriod: String(year + 4) + "-12" } }),
+    enabled: !!user,
+  });
+  const data = query.data;
+  const periods = useMemo(() => monthPeriods(year), [year]);
+  const benefitLedger = useMemo(() => calculateBenefitLedger({
+    periods,
+    benefits: data?.benefits ?? [],
+    movements: data?.benefitMovements ?? [],
+  }), [periods, data?.benefits, data?.benefitMovements]);
+  const monthly = useMemo(() => periods.map(period => calculatePlanningMonth({
+    period,
+    incomes: data?.incomes ?? [],
+    obligations: data?.obligations ?? [],
+    forecasts: data?.forecasts ?? [],
+    benefitOffsets: benefitLedger.offsets,
+    creditUses: data?.creditUses ?? [],
+  })), [periods, data, benefitLedger.offsets]);
+  const yearMonths = monthly.filter(item => item.period.startsWith(String(year) + "-"));
+  const yearIncome = sumBy(yearMonths, item => item.incomeExpectedCents);
+  const yearObligations = sumBy(yearMonths, item => item.obligationsExpectedCents);
+  const yearNeeds = sumBy(yearMonths, item => item.needsAfterBenefitsCents);
+  const yearBudget = sumBy(yearMonths, item => item.budgetResultCents);
+  const yearCash = sumBy(yearMonths, item => item.actualCashResultCents);
+  const yearCredit = sumBy(yearMonths, item => item.creditUsedCents);
+  const categories = data?.categories ?? [];
+  const subcategories = data?.subcategories ?? [];
+  const selectedSubcategories = subcategories.filter(item => item.category_id === forecast.categoryId);
+  const selectedMovementCategories = movement.kind === "use" ? categories : categories;
+
+  async function refresh() {
+    await queryClient.invalidateQueries({ queryKey: ["planning-workspace", user?.email, year] });
+  }
+  async function runSave(action: () => Promise<unknown>, success: string) {
+    setBusy(true);
+    try { await action(); toast.success(success); await refresh(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível salvar."); }
+    finally { setBusy(false); }
+  }
+
+  async function addCategory() {
+    if (!categoryName.trim()) return toast.error("Informe o nome da categoria.");
+    await runSave(async () => {
+      await categoryFn({ data: { name: categoryName.trim(), position: categories.length } });
+      setCategoryName("");
+    }, "Categoria cadastrada.");
+  }
+  async function addSubcategory() {
+    if (!subcategoryCategory || !subcategoryName.trim()) return toast.error("Selecione a categoria e informe a subcategoria.");
+    await runSave(async () => {
+      await subcategoryFn({ data: { categoryId: subcategoryCategory, name: subcategoryName.trim(), position: subcategories.length } });
+      setSubcategoryName("");
+    }, "Subcategoria cadastrada.");
+  }
+  async function seedCategories() {
+    await runSave(async () => { const result = await seedFn(); toast.message(result.created + " categorias sugeridas adicionadas."); }, "Estrutura de categorias atualizada.");
+  }
+  async function addForecast() {
+    const plannedCents = parseBRL(forecast.planned);
+    const actualCents = forecast.actual.trim() ? parseBRL(forecast.actual) : null;
+    if (!forecast.categoryId || !forecast.title.trim() || plannedCents == null || plannedCents < 0 ||
+        (forecast.actual.trim() && actualCents == null)) return toast.error("Preencha categoria, descrição e valores válidos.");
+    await runSave(async () => {
+      await forecastFn({ data: {
+        categoryId: forecast.categoryId, subcategoryId: forecast.subcategoryId || null,
+        period: forecast.period, title: forecast.title.trim(), plannedCents,
+        actualCents, actualPeriod: actualCents == null ? null : forecast.actualPeriod,
+        status: actualCents == null ? "estimated" : "realized", note: "",
+      } });
+      setForecast({ ...emptyForecast, period: String(year) + "-01", categoryId: forecast.categoryId });
+    }, "Previsão cadastrada.");
+  }
+  async function addBenefit() {
+    const openingBalanceCents = parseBRL(benefit.opening);
+    if (!benefit.name.trim() || openingBalanceCents == null) return toast.error("Informe o benefício e um saldo inicial válido.");
+    await runSave(async () => {
+      const result = await benefitFn({ data: {
+        name: benefit.name.trim(), benefitType: benefit.benefitType as "food" | "gas" | "transport" | "social" | "health" | "other",
+        provider: benefit.provider, openingBalanceCents,
+        validThrough: benefit.validThrough || null, eligibleCategoryIds: benefit.eligibleCategoryIds, active: true,
+      } });
+      setBenefit(emptyBenefit);
+      setMovement({ ...emptyMovement, benefitId: result.id });
+    }, "Benefício cadastrado.");
+  }
+  async function addBenefitMovement() {
+    const plannedCents = parseBRL(movement.planned);
+    const actualCents = movement.actual.trim() ? parseBRL(movement.actual) : null;
+    if (!movement.benefitId || plannedCents == null || (movement.actual.trim() && actualCents == null) ||
+        (movement.kind === "use" && !movement.categoryId)) return toast.error("Informe benefício, competência, valor e categoria de utilização.");
+    await runSave(async () => {
+      await movementFn({ data: {
+        benefitId: movement.benefitId, period: movement.period,
+        actualPeriod: actualCents == null ? null : movement.actualPeriod,
+        kind: movement.kind as "credit" | "use" | "expiry",
+        categoryId: movement.kind === "use" ? movement.categoryId : null,
+        plannedCents, actualCents, note: movement.note,
+      } });
+      setMovement({ ...emptyMovement, benefitId: movement.benefitId });
+    }, "Movimentação do benefício registrada.");
+  }
+  async function addCreditUse() {
+    const amountCents = parseBRL(credit.amount);
+    if (amountCents == null || amountCents <= 0) return toast.error("Informe um valor de crédito válido.");
+    await runSave(async () => {
+      await creditFn({ data: {
+        period: credit.period, amountCents,
+        source: credit.source as "credit-card" | "loan" | "overdraft" | "other",
+        purpose: credit.purpose as "cover-month" | "planned-purchase" | "other", note: credit.note,
+      } });
+      setCredit(emptyCredit);
+    }, "Uso de crédito registrado.");
+  }
+
+  if (query.isLoading) return <AppShell active="planejamento" user={user}><div className="p-6 text-sm text-muted-foreground">Carregando planejamento financeiro...</div></AppShell>;
+  if (query.error) return <AppShell active="planejamento" user={user}><div className="p-6"><Card><CardContent className="pt-6"><p className="text-sm text-destructive">{(query.error as Error).message}</p><Button className="mt-3" onClick={() => void query.refetch()}>Tentar novamente</Button></CardContent></Card></div></AppShell>;
+
+  return <AppShell active="planejamento" user={user}>
+    <div className="mx-auto max-w-[1500px] space-y-5 p-4 md:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Inteligência financeira</p>
+          <h1 className="text-2xl font-bold">Planejamento Orçamentário</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Realidade financeira, necessidades, benefícios e projeções em uma única leitura.</p>
+        </div>
+        <div className="w-32">
+          <Label htmlFor="planning-year">Ano inicial</Label>
+          <Input id="planning-year" type="number" min="2000" max="2096" value={year} onChange={event => setYear(Number(event.target.value) || year)} />
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <SummaryCard title="Receitas previstas" cents={yearIncome} description="Receitas registradas nos módulos de origem." />
+        <SummaryCard title="Obrigações existentes" cents={yearObligations} description="Despesas anuais, parcelas, contas e faturas consolidadas." />
+        <SummaryCard title="Necessidades após benefícios" cents={yearNeeds} description="Previsões próprias, descontados os benefícios aplicáveis." />
+        <SummaryCard title={yearBudget >= 0 ? "Superávit orçamentário" : "Déficit orçamentário"} cents={Math.abs(yearBudget)} description="Receitas previstas menos obrigações e necessidades." tone={yearBudget >= 0 ? "positive" : "negative"} />
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-3">
+        <SummaryCard title={yearCash >= 0 ? "Superávit de caixa realizado" : "Déficit de caixa realizado"} cents={Math.abs(yearCash)} description="Recebimentos e pagamentos efetivos mais necessidades realizadas." tone={yearCash >= 0 ? "positive" : "negative"} />
+        <SummaryCard title="Crédito utilizado" cents={yearCredit} description="Crédito usado para fechar meses e financiar compras, sem virar renda." />
+        <SummaryCard title="Fontes integradas" cents={categories.length} description="Categorias próprias disponíveis para classificar necessidades." />
+      </div>
+
+      <Tabs defaultValue="visao" className="space-y-4">
+        <TabsList className="h-auto flex-wrap justify-start">
+          <TabsTrigger value="visao">Visão mensal</TabsTrigger>
+          <TabsTrigger value="previsoes">Necessidades e previsões</TabsTrigger>
+          <TabsTrigger value="beneficios">Benefícios</TabsTrigger>
+          <TabsTrigger value="credito">Uso de crédito</TabsTrigger>
+          <TabsTrigger value="categorias">Categorias</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="visao">
+          <Card>
+            <CardHeader>
+              <CardTitle>Fluxo projetado — {year}</CardTitle>
+              <CardDescription>O resultado orçamentário não considera limite de cartão ou empréstimo como receita. O caixa realizado usa as datas efetivas de recebimento e pagamento.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[850px] text-sm">
+                  <thead><tr className="border-b text-left text-xs text-muted-foreground">
+                    <th className="p-2">Mês</th><th className="p-2 text-right">Receitas</th><th className="p-2 text-right">Obrigações</th><th className="p-2 text-right">Necessidades</th><th className="p-2 text-right">Benefícios</th><th className="p-2 text-right">Resultado</th><th className="p-2 text-right">Crédito usado</th>
+                  </tr></thead>
+                  <tbody>{yearMonths.map(item => <tr key={item.period} className="border-b last:border-0">
+                    <td className="p-2 font-medium">{monthTitle(item.period)}</td>
+                    <td className="p-2 text-right tabular-nums">{formatBRL(item.incomeExpectedCents)}</td>
+                    <td className="p-2 text-right tabular-nums">{formatBRL(item.obligationsExpectedCents)}</td>
+                    <td className="p-2 text-right tabular-nums">{formatBRL(item.needsAfterBenefitsCents)}</td>
+                    <td className="p-2 text-right tabular-nums">{formatBRL(item.benefitsPlannedCents)}</td>
+                    <td className={"p-2 text-right font-semibold tabular-nums " + (item.budgetResultCents < 0 ? "text-destructive" : "text-emerald-600")}>{formatBRL(item.budgetResultCents)}</td>
+                    <td className="p-2 text-right tabular-nums">{formatBRL(item.creditUsedCents)}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">O horizonte carregado vai de {year} a {year + 4}. Meses sem previsões não recebem valores presumidos.</p>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="previsoes" className="space-y-4">
+          <Card>
+            <CardHeader><CardTitle>Cadastrar necessidade ou previsão</CardTitle><CardDescription>Cadastre combustível, medicamentos, emergência, alimentação, manutenção e outras necessidades por competência. Os valores podem variar mês a mês.</CardDescription></CardHeader>
+            <CardContent>
+              <div className="grid gap-3 md:grid-cols-3">
+                <div><Label>Competência</Label><Input type="month" value={forecast.period} onChange={e => setForecast(v => ({ ...v, period: e.target.value }))} /></div>
+                <div><Label>Categoria</Label><Select value={forecast.categoryId} onValueChange={value => setForecast(v => ({ ...v, categoryId: value, subcategoryId: "" }))}><SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{categories.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div>
+                <div><Label>Subcategoria</Label><Select value={forecast.subcategoryId} onValueChange={value => setForecast(v => ({ ...v, subcategoryId: value }))}><SelectTrigger><SelectValue placeholder="Opcional" /></SelectTrigger><SelectContent>{selectedSubcategories.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div>
+                <div className="md:col-span-2"><Label>Descrição da necessidade</Label><Input value={forecast.title} onChange={e => setForecast(v => ({ ...v, title: e.target.value }))} placeholder="Ex.: combustível, remédios, manutenção do veículo" /></div>
+                <div><Label>Valor previsto (R$)</Label><Input value={forecast.planned} onChange={e => setForecast(v => ({ ...v, planned: e.target.value }))} placeholder="0,00" /></div>
+                <div><Label>Valor realizado (opcional)</Label><Input value={forecast.actual} onChange={e => setForecast(v => ({ ...v, actual: e.target.value }))} placeholder="0,00" /></div>
+                <div><Label>Mês realizado (se diferente)</Label><Input type="month" value={forecast.actualPeriod} onChange={e => setForecast(v => ({ ...v, actualPeriod: e.target.value }))} /></div>
+              </div>
+              <Button className="mt-4" disabled={busy} onClick={() => void addForecast()}>Salvar previsão</Button>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Previsões cadastradas</CardTitle><CardDescription>Registros próprios do planejamento; não alteram despesas ou receitas dos módulos de origem.</CardDescription></CardHeader>
+            <CardContent><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-sm">
+              <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Mês</th><th className="p-2">Categoria</th><th className="p-2">Necessidade</th><th className="p-2 text-right">Previsto</th><th className="p-2 text-right">Realizado</th><th className="p-2">Situação</th></tr></thead>
+              <tbody>{(data?.forecasts ?? []).map(item => <tr key={item.id} className="border-b last:border-0"><td className="p-2">{monthTitle(item.period)}</td><td className="p-2">{categories.find(c => c.id === item.categoryId)?.name ?? "—"}{item.subcategoryId ? " / " + (subcategories.find(s => s.id === item.subcategoryId)?.name ?? "") : ""}</td><td className="p-2">{item.title}</td><td className="p-2 text-right tabular-nums">{formatBRL(item.plannedCents)}</td><td className="p-2 text-right tabular-nums">{item.actualCents == null ? "—" : formatBRL(item.actualCents)}</td><td className="p-2">{item.status}</td></tr>)}</tbody>
+            </table></div></CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="beneficios" className="space-y-4">
+          <Card>
+            <CardHeader><CardTitle>Cadastrar benefício</CardTitle><CardDescription>Vale-alimentação, vale-gás, vale-transporte, Prato Cheio e outros recursos vinculados a finalidades específicas.</CardDescription></CardHeader>
+            <CardContent>
+              <div className="grid gap-3 md:grid-cols-3">
+                <div><Label>Nome</Label><Input value={benefit.name} onChange={e => setBenefit(v => ({ ...v, name: e.target.value }))} placeholder="Ex.: Vale-alimentação" /></div>
+                <div><Label>Tipo</Label><Select value={benefit.benefitType} onValueChange={value => setBenefit(v => ({ ...v, benefitType: value }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="food">Alimentação</SelectItem><SelectItem value="gas">Gás</SelectItem><SelectItem value="transport">Transporte</SelectItem><SelectItem value="social">Social</SelectItem><SelectItem value="health">Saúde</SelectItem><SelectItem value="other">Outro</SelectItem></SelectContent></Select></div>
+                <div><Label>Órgão / fornecedor</Label><Input value={benefit.provider} onChange={e => setBenefit(v => ({ ...v, provider: e.target.value }))} placeholder="Opcional" /></div>
+                <div><Label>Saldo inicial (R$)</Label><Input value={benefit.opening} onChange={e => setBenefit(v => ({ ...v, opening: e.target.value }))} /></div>
+                <div><Label>Válido até (opcional)</Label><Input type="month" value={benefit.validThrough} onChange={e => setBenefit(v => ({ ...v, validThrough: e.target.value }))} /></div>
+              </div>
+              <div className="mt-4"><Label>Categorias que podem utilizar o benefício</Label><div className="mt-2 flex flex-wrap gap-3">{categories.map(item => <label key={item.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={benefit.eligibleCategoryIds.includes(item.id)} onChange={e => setBenefit(v => ({ ...v, eligibleCategoryIds: e.target.checked ? [...v.eligibleCategoryIds, item.id] : v.eligibleCategoryIds.filter(id => id !== item.id) }))} />{item.name}</label>)}</div><p className="mt-1 text-xs text-muted-foreground">Sem categorias selecionadas, o benefício não terá restrição de categoria.</p></div>
+              <Button className="mt-4" disabled={busy} onClick={() => void addBenefit()}>Salvar benefício</Button>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Movimentar benefício</CardTitle><CardDescription>Registre créditos previstos e recebidos, utilização prevista e real, ou valores vencidos.</CardDescription></CardHeader>
+            <CardContent>
+              <div className="grid gap-3 md:grid-cols-3">
+                <div><Label>Benefício</Label><Select value={movement.benefitId} onValueChange={value => setMovement(v => ({ ...v, benefitId: value }))}><SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{(data?.benefits ?? []).map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div>
+                <div><Label>Movimentação</Label><Select value={movement.kind} onValueChange={value => setMovement(v => ({ ...v, kind: value }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="credit">Crédito / disponibilidade</SelectItem><SelectItem value="use">Utilização</SelectItem><SelectItem value="expiry">Vencimento</SelectItem></SelectContent></Select></div>
+                <div><Label>Competência prevista</Label><Input type="month" value={movement.period} onChange={e => setMovement(v => ({ ...v, period: e.target.value }))} /></div>
+                {movement.kind === "use" && <div><Label>Categoria atendida</Label><Select value={movement.categoryId} onValueChange={value => setMovement(v => ({ ...v, categoryId: value }))}><SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{selectedMovementCategories.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div>}
+                <div><Label>Valor previsto (R$)</Label><Input value={movement.planned} onChange={e => setMovement(v => ({ ...v, planned: e.target.value }))} placeholder="0,00" /></div>
+                <div><Label>Valor efetivo (R$)</Label><Input value={movement.actual} onChange={e => setMovement(v => ({ ...v, actual: e.target.value }))} placeholder="Deixe vazio se ainda não ocorreu" /></div>
+                <div><Label>Mês efetivo</Label><Input type="month" value={movement.actualPeriod} onChange={e => setMovement(v => ({ ...v, actualPeriod: e.target.value }))} /></div>
+                <div className="md:col-span-3"><Label>Observação</Label><Input value={movement.note} onChange={e => setMovement(v => ({ ...v, note: e.target.value }))} /></div>
+              </div>
+              <Button className="mt-4" disabled={busy} onClick={() => void addBenefitMovement()}>Registrar movimentação</Button>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Saldos de benefícios</CardTitle><CardDescription>Disponibilidade planejada e saldo efetivo não são tratados como dinheiro livre.</CardDescription></CardHeader>
+            <CardContent><div className="grid gap-3 md:grid-cols-2">{(data?.benefits ?? []).map(item => {
+              const rows = benefitLedger.balances.filter(row => row.benefitId === item.id);
+              const last = rows[rows.length - 1];
+              return <div key={item.id} className="rounded-lg border p-3"><p className="font-semibold">{item.name}</p><div className="mt-2 grid grid-cols-2 gap-2 text-sm"><div><p className="text-xs text-muted-foreground">Saldo previsto</p><p className="font-semibold">{formatBRL(last?.closingPlannedCents ?? item.openingBalanceCents)}</p></div><div><p className="text-xs text-muted-foreground">Saldo efetivo</p><p className="font-semibold">{formatBRL(last?.closingActualCents ?? item.openingBalanceCents)}</p></div></div></div>;
+            })}{!(data?.benefits ?? []).length && <p className="text-sm text-muted-foreground">Nenhum benefício cadastrado.</p>}</div></CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="credito" className="space-y-4">
+          <Card>
+            <CardHeader><CardTitle>Registrar uso de crédito</CardTitle><CardDescription>Identifique em qual mês foi necessário usar cartão, empréstimo ou cheque especial para fechar as contas, separado de compras planejadas.</CardDescription></CardHeader>
+            <CardContent>
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <div><Label>Mês de utilização</Label><Input type="month" value={credit.period} onChange={e => setCredit(v => ({ ...v, period: e.target.value }))} /></div>
+                <div><Label>Valor utilizado (R$)</Label><Input value={credit.amount} onChange={e => setCredit(v => ({ ...v, amount: e.target.value }))} placeholder="0,00" /></div>
+                <div><Label>Origem</Label><Select value={credit.source} onValueChange={value => setCredit(v => ({ ...v, source: value }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="credit-card">Cartão de crédito</SelectItem><SelectItem value="loan">Empréstimo</SelectItem><SelectItem value="overdraft">Cheque especial</SelectItem><SelectItem value="other">Outro</SelectItem></SelectContent></Select></div>
+                <div><Label>Finalidade</Label><Select value={credit.purpose} onValueChange={value => setCredit(v => ({ ...v, purpose: value }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="cover-month">Fechar o mês</SelectItem><SelectItem value="planned-purchase">Compra planejada</SelectItem><SelectItem value="other">Outra finalidade</SelectItem></SelectContent></Select></div>
+                <div className="md:col-span-2 xl:col-span-4"><Label>Observação</Label><Input value={credit.note} onChange={e => setCredit(v => ({ ...v, note: e.target.value }))} placeholder="Ex.: complemento de alimentação e contas domésticas" /></div>
+              </div>
+              <Button className="mt-4" disabled={busy} onClick={() => void addCreditUse()}>Registrar crédito utilizado</Button>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Histórico de utilização</CardTitle><CardDescription>Crédito não aumenta receitas nem apaga o déficit orçamentário que motivou sua utilização.</CardDescription></CardHeader>
+            <CardContent><div className="overflow-x-auto"><table className="w-full min-w-[600px] text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Mês</th><th className="p-2">Origem</th><th className="p-2">Finalidade</th><th className="p-2 text-right">Valor</th><th className="p-2">Observação</th></tr></thead><tbody>{(data?.creditUses ?? []).map(item => <tr key={item.id} className="border-b last:border-0"><td className="p-2">{monthTitle(item.period)}</td><td className="p-2">{item.source}</td><td className="p-2">{item.purpose === "cover-month" ? "Fechar o mês" : item.purpose === "planned-purchase" ? "Compra planejada" : "Outra"}</td><td className="p-2 text-right tabular-nums">{formatBRL(item.amountCents)}</td><td className="p-2">{item.note}</td></tr>)}</tbody></table></div></CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="categorias" className="space-y-4">
+          <Card>
+            <CardHeader><CardTitle>Estrutura de categorias</CardTitle><CardDescription>Personalize categorias e subcategorias sem alterar os lançamentos financeiros de origem.</CardDescription></CardHeader>
+            <CardContent>
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="space-y-2"><Label>Nova categoria</Label><Input value={categoryName} onChange={e => setCategoryName(e.target.value)} placeholder="Ex.: Educação" /><Button variant="outline" disabled={busy} onClick={() => void addCategory()}>Adicionar categoria</Button></div>
+                <div className="space-y-2"><Label>Nova subcategoria</Label><Select value={subcategoryCategory} onValueChange={setSubcategoryCategory}><SelectTrigger><SelectValue placeholder="Categoria principal" /></SelectTrigger><SelectContent>{categories.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select><Input value={subcategoryName} onChange={e => setSubcategoryName(e.target.value)} placeholder="Ex.: Combustível" /><Button variant="outline" disabled={busy} onClick={() => void addSubcategory()}>Adicionar subcategoria</Button></div>
+              </div>
+              {!categories.length && <div className="mt-4 rounded-lg border border-dashed p-4"><p className="text-sm text-muted-foreground">Comece com uma estrutura sugerida para moradia, alimentação, transporte, saúde, manutenção e reservas.</p><Button className="mt-3" variant="outline" disabled={busy} onClick={() => void seedCategories()}>Carregar categorias sugeridas</Button></div>}
+              <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{categories.map(item => <div key={item.id} className="rounded-lg border p-3"><p className="font-semibold">{item.name}</p><ul className="mt-2 space-y-1 text-sm text-muted-foreground">{subcategories.filter(sub => sub.category_id === item.id).map(sub => <li key={sub.id}>• {sub.name}</li>)}</ul></div>)}</div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  </AppShell>;
+}
