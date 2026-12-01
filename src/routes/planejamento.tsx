@@ -125,7 +125,7 @@ function PlanningPage() {
   }, [cardForecastQuery.data, data]);
   const benefitLedger = useMemo(() => calculateBenefitLedger({
     periods,
-    benefits: data?.benefits ?? [],
+    benefits: (data?.benefits ?? []).filter(item => item.active),
     movements: data?.benefitMovements ?? [],
   }), [periods, data?.benefits, data?.benefitMovements]);
   const monthly = useMemo(() => periods.map(period => calculatePlanningMonth({
@@ -150,7 +150,10 @@ function PlanningPage() {
   const categories = data?.categories ?? [];
   const subcategories = data?.subcategories ?? [];
   const selectedSubcategories = subcategories.filter(item => item.category_id === forecast.categoryId);
-  const selectedMovementCategories = movement.kind === "use" ? categories : categories;
+  const selectedBenefit = (data?.benefits ?? []).find(item => item.id === movement.benefitId);
+  const selectedMovementCategories = selectedBenefit?.eligibleCategoryIds.length
+    ? categories.filter(item => selectedBenefit.eligibleCategoryIds.includes(item.id))
+    : categories;
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ["planning-workspace", user?.email, year] });
@@ -401,6 +404,7 @@ function PlanningPage() {
               return <div key={profile.account_id} className="rounded-lg border p-3"><p className="font-semibold">{profile.display_name || profile.card_brand || "Cartão"}</p><div className="mt-2 grid grid-cols-3 gap-2 text-sm"><div><p className="text-xs text-muted-foreground">Limite</p><p className="font-medium">{total == null ? "—" : formatBRL(total)}</p></div><div><p className="text-xs text-muted-foreground">Utilizado</p><p className="font-medium">{used == null ? "—" : formatBRL(used)}</p></div><div><p className="text-xs text-muted-foreground">Disponível</p><p className="font-medium">{available == null ? "—" : formatBRL(available)}</p></div></div></div>;
             })}{!(data?.cardProfiles ?? []).length && <p className="text-sm text-muted-foreground">Nenhum cartão vinculado ao planejamento anual.</p>}</div>
             {cardForecastQuery.isError && <p className="mt-3 text-xs text-amber-600">Não foi possível consultar todas as parcelas futuras dos cartões. As obrigações já registradas continuam disponíveis na projeção.</p>}
+            {(cardForecastQuery.data?.warnings ?? []).map((warning, index) => <p key={index} className="mt-2 text-xs text-amber-600">{warning}</p>)}
             </CardContent>
           </Card>
           <Card>
