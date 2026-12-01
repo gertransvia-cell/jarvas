@@ -66,8 +66,8 @@ function ExtraIncomePage() {
     const group = rows.filter((r: any) => r.platform === name);
     return { platform: name, lucro: group.reduce((s: number,r: any)=>s+Number(r.net_profit_cents),0)/100, bruto: group.reduce((s: number,r: any)=>s+Number(r.gross_cents),0)/100 };
   }), [rows]);
-  const byDate = useMemo(() => [...new Set(rows.map((r: any)=>r.date))].sort().map(day => ({
-    date: day.slice(5), faturamento: rows.filter((r: any)=>r.date===day).reduce((s: number,r: any)=>s+Number(r.gross_cents),0)/100,
+  const byDate = useMemo(() => [...new Set(rows.map((r: any) => String(r.date)))].sort().map(day => ({
+    date: String(day).slice(5), faturamento: rows.filter((r: any)=>r.date===day).reduce((s: number,r: any)=>s+Number(r.gross_cents),0)/100,
     custos: rows.filter((r: any)=>r.date===day).reduce((s: number,r: any)=>s+Number(r.direct_expenses_cents)+Number(r.vehicle_cost_cents),0)/100,
   })), [rows]);
   const vehicleInput = () => ({

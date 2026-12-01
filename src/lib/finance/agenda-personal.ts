@@ -2,9 +2,9 @@ import { addDays, addMonths, addYears, differenceInCalendarDays, format, parseIS
 
 export const AGENDA_KINDS = { birthday: 'Aniversário', work: 'Trabalho', appointment: 'Compromisso', event: 'Evento', tasks: 'Lista de atividades', shopping: 'Lista de compras' } as const;
 export type PersonalKind = keyof typeof AGENDA_KINDS;
-export type ListItem = { key: string; description: string; quantity: number; cents: number };
+export type ListItem = { key: string; description: string; quantity: number; cents: number; store_name?: string };
 export type WorkDetails = { end_time?: string; break_start?: string; break_end?: string; schedule_name?: string; selected_dates?: string[] };
-export type PersonalRecord = { work_details?: WorkDetails; id: string; kind: PersonalKind; title: string; start_date: string; time: string; description: string; recurrence: string; favorite: boolean; reminder: boolean; items: ListItem[] };
+export type PersonalRecord = { work_details?: WorkDetails; contact_id?: string | null; id: string; kind: PersonalKind; title: string; start_date: string; time: string; description: string; recurrence: string; favorite: boolean; reminder: boolean; items: ListItem[] };
 export type PersonalOccurrence = { id: string; date: string; title: string; kind: 'personal'; record: PersonalRecord; reminderDays?: number };
 export function reminderOffsets(favorite: boolean, reminder: boolean) { return reminder ? favorite ? [15, 7, 3, 1, 0] : [0] : []; }
 export function occursOn(record: PersonalRecord, day: string): boolean {
@@ -31,4 +31,15 @@ export function personalOccurrences(month: string, records: PersonalRecord[]): P
     }
   }
   return result;
+}
+
+export function groupShoppingItems(items: ListItem[]): Record<string, ListItem[]> {
+  return items.reduce<Record<string, ListItem[]>>((groups, item) => {
+    const store = item.store_name?.trim() || 'Sem loja definida';
+    (groups[store] ??= []).push(item);
+    return groups;
+  }, {});
+}
+export function shoppingGroupTotalCents(items: ListItem[]): number {
+  return items.reduce((total, item) => total + Math.round(item.cents * item.quantity), 0);
 }

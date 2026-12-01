@@ -57,6 +57,13 @@
       "when": 1795068000000,
       "tag": "0012_finance_transaction_trace",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796155217858,
+      "tag": "0008_bind_cloud_docs_uploads_to_owner",
+      "breakpoints": true
     }
   ]
 }

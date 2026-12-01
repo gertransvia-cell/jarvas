@@ -17,6 +17,7 @@ import { Route as AuditoriaRouteImport } from './routes/auditoria'
 import { Route as CalculadoraRouteImport } from './routes/calculadora'
 import { Route as ComprasRouteImport } from './routes/compras'
 import { Route as ContasAReceberRouteImport } from './routes/contas-a-receber'
+import { Route as ContatosRouteImport } from './routes/contatos'
 import { Route as CorreiosRouteImport } from './routes/correios'
 import { Route as CotacoesRouteImport } from './routes/cotacoes'
 import { Route as CrediarioRouteImport } from './routes/crediario'
@@ -33,6 +34,7 @@ import { Route as PainelRouteImport } from './routes/painel'
 import { Route as PerfilRouteImport } from './routes/perfil'
 import { Route as ReceitasRouteImport } from './routes/receitas'
 import { Route as RelogioRouteImport } from './routes/relogio'
+import { Route as RendaExtraRouteImport } from './routes/renda-extra'
 import { Route as VeiculosRouteImport } from './routes/veiculos'
 import { Route as ViagensRouteImport } from './routes/viagens'
 import { Route as ConfiguracoesBackupRouteImport } from './routes/configuracoes/backup'
@@ -81,6 +83,11 @@ const ComprasRoute = ComprasRouteImport.update({
 const ContasAReceberRoute = ContasAReceberRouteImport.update({
   id: '/contas-a-receber',
   path: '/contas-a-receber',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContatosRoute = ContatosRouteImport.update({
+  id: '/contatos',
+  path: '/contatos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CorreiosRoute = CorreiosRouteImport.update({
@@ -163,6 +170,11 @@ const RelogioRoute = RelogioRouteImport.update({
   path: '/relogio',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RendaExtraRoute = RendaExtraRouteImport.update({
+  id: '/renda-extra',
+  path: '/renda-extra',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VeiculosRoute = VeiculosRouteImport.update({
   id: '/veiculos',
   path: '/veiculos',
@@ -220,6 +232,7 @@ export interface FileRoutesByFullPath {
   '/calculadora': typeof CalculadoraRoute
   '/compras': typeof ComprasRoute
   '/contas-a-receber': typeof ContasAReceberRoute
+  '/contatos': typeof ContatosRoute
   '/correios': typeof CorreiosRoute
   '/cotacoes': typeof CotacoesRoute
   '/crediario': typeof CrediarioRoute
@@ -236,6 +249,7 @@ export interface FileRoutesByFullPath {
   '/perfil': typeof PerfilRoute
   '/receitas': typeof ReceitasRoute
   '/relogio': typeof RelogioRoute
+  '/renda-extra': typeof RendaExtraRoute
   '/veiculos': typeof VeiculosRoute
   '/viagens': typeof ViagensRoute
   '/configuracoes/backup': typeof ConfiguracoesBackupRoute
@@ -255,6 +269,7 @@ export interface FileRoutesByTo {
   '/calculadora': typeof CalculadoraRoute
   '/compras': typeof ComprasRoute
   '/contas-a-receber': typeof ContasAReceberRoute
+  '/contatos': typeof ContatosRoute
   '/correios': typeof CorreiosRoute
   '/cotacoes': typeof CotacoesRoute
   '/crediario': typeof CrediarioRoute
@@ -271,6 +286,7 @@ export interface FileRoutesByTo {
   '/perfil': typeof PerfilRoute
   '/receitas': typeof ReceitasRoute
   '/relogio': typeof RelogioRoute
+  '/renda-extra': typeof RendaExtraRoute
   '/veiculos': typeof VeiculosRoute
   '/viagens': typeof ViagensRoute
   '/configuracoes/backup': typeof ConfiguracoesBackupRoute
@@ -291,6 +307,7 @@ export interface FileRoutesById {
   '/calculadora': typeof CalculadoraRoute
   '/compras': typeof ComprasRoute
   '/contas-a-receber': typeof ContasAReceberRoute
+  '/contatos': typeof ContatosRoute
   '/correios': typeof CorreiosRoute
   '/cotacoes': typeof CotacoesRoute
   '/crediario': typeof CrediarioRoute
@@ -307,6 +324,7 @@ export interface FileRoutesById {
   '/perfil': typeof PerfilRoute
   '/receitas': typeof ReceitasRoute
   '/relogio': typeof RelogioRoute
+  '/renda-extra': typeof RendaExtraRoute
   '/veiculos': typeof VeiculosRoute
   '/viagens': typeof ViagensRoute
   '/configuracoes/backup': typeof ConfiguracoesBackupRoute
@@ -328,6 +346,7 @@ export interface FileRouteTypes {
     | '/calculadora'
     | '/compras'
     | '/contas-a-receber'
+    | '/contatos'
     | '/correios'
     | '/cotacoes'
     | '/crediario'
@@ -344,6 +363,7 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/receitas'
     | '/relogio'
+    | '/renda-extra'
     | '/veiculos'
     | '/viagens'
     | '/configuracoes/backup'
@@ -363,6 +383,7 @@ export interface FileRouteTypes {
     | '/calculadora'
     | '/compras'
     | '/contas-a-receber'
+    | '/contatos'
     | '/correios'
     | '/cotacoes'
     | '/crediario'
@@ -379,6 +400,7 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/receitas'
     | '/relogio'
+    | '/renda-extra'
     | '/veiculos'
     | '/viagens'
     | '/configuracoes/backup'
@@ -398,6 +420,7 @@ export interface FileRouteTypes {
     | '/calculadora'
     | '/compras'
     | '/contas-a-receber'
+    | '/contatos'
     | '/correios'
     | '/cotacoes'
     | '/crediario'
@@ -414,6 +437,7 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/receitas'
     | '/relogio'
+    | '/renda-extra'
     | '/veiculos'
     | '/viagens'
     | '/configuracoes/backup'
@@ -434,6 +458,7 @@ export interface RootRouteChildren {
   CalculadoraRoute: typeof CalculadoraRoute
   ComprasRoute: typeof ComprasRoute
   ContasAReceberRoute: typeof ContasAReceberRoute
+  ContatosRoute: typeof ContatosRoute
   CorreiosRoute: typeof CorreiosRoute
   CotacoesRoute: typeof CotacoesRoute
   CrediarioRoute: typeof CrediarioRoute
@@ -450,6 +475,7 @@ export interface RootRouteChildren {
   PerfilRoute: typeof PerfilRoute
   ReceitasRoute: typeof ReceitasRoute
   RelogioRoute: typeof RelogioRoute
+  RendaExtraRoute: typeof RendaExtraRoute
   VeiculosRoute: typeof VeiculosRoute
   ViagensRoute: typeof ViagensRoute
   ConfiguracoesBackupRoute: typeof ConfiguracoesBackupRoute
@@ -515,6 +541,13 @@ declare module '@tanstack/react-router' {
       path: '/contas-a-receber'
       fullPath: '/contas-a-receber'
       preLoaderRoute: typeof ContasAReceberRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contatos': {
+      id: '/contatos'
+      path: '/contatos'
+      fullPath: '/contatos'
+      preLoaderRoute: typeof ContatosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/correios': {
@@ -629,6 +662,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RelogioRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/renda-extra': {
+      id: '/renda-extra'
+      path: '/renda-extra'
+      fullPath: '/renda-extra'
+      preLoaderRoute: typeof RendaExtraRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/veiculos': {
       id: '/veiculos'
       path: '/veiculos'
@@ -718,6 +758,7 @@ const rootRouteChildren: RootRouteChildren = {
   CalculadoraRoute: CalculadoraRoute,
   ComprasRoute: ComprasRoute,
   ContasAReceberRoute: ContasAReceberRoute,
+  ContatosRoute: ContatosRoute,
   CorreiosRoute: CorreiosRoute,
   CotacoesRoute: CotacoesRoute,
   CrediarioRoute: CrediarioRoute,
@@ -734,6 +775,7 @@ const rootRouteChildren: RootRouteChildren = {
   PerfilRoute: PerfilRoute,
   ReceitasRoute: ReceitasRoute,
   RelogioRoute: RelogioRoute,
+  RendaExtraRoute: RendaExtraRoute,
   VeiculosRoute: VeiculosRoute,
   ViagensRoute: ViagensRoute,
   ConfiguracoesBackupRoute: ConfiguracoesBackupRoute,

@@ -10,7 +10,7 @@ import {
   CalendarDays,
   Calculator,
   ClipboardList,
-  ChartNoAxesCombined,
+  ContactRound,
   StickyNote,
   CarFront,
   FileText,
@@ -55,6 +55,7 @@ export type AppPage =
   | "calculadora"
   | "compras"
   | "notas"
+  | "contatos"
   | "veiculos"
   | "viagens"
   | "notas-fiscais"
@@ -187,7 +188,7 @@ export function AppShell({
       <NavLink to="/home-broker" icon={LayoutDashboard} label="Painel Financeiro" active={active === "home-broker"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/receitas" icon={TrendingUp} label="Receitas" active={["receitas", "contas-a-receber", "historico-receitas", "crediario"].includes(active)} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/despesas/anuais" icon={TrendingDown} label="Despesas" active={despesasActive} indent={indent} onNavigate={onNavigate} />
-      <NavLink to="/planejamento" icon={ChartNoAxesCombined} label="Planejamento Orçamentário" active={active === "planejamento"} indent={indent} onNavigate={onNavigate} />
+      <NavLink to="/planejamento" icon={LineChart} label="Planejamento Orçamentário" active={active === "planejamento"} indent={indent} onNavigate={onNavigate} />
       <NavLink
         to="/renda-extra"
         icon={Truck}
@@ -200,6 +201,7 @@ export function AppShell({
       <NavLink to="/cotacoes" icon={LineChart} label="Bolsa de Valores" active={["cotacoes", "moedas"].includes(active)} indent={indent} onNavigate={onNavigate} />
       <div className="px-3 pt-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Organização pessoal</div>
       <NavLink to="/agenda" icon={CalendarDays} label="Agenda e calendário" active={active === "agenda"} indent={indent} onNavigate={onNavigate} />
+      <NavLink to="/contatos" icon={ContactRound} label="Diretório de contatos" active={active === "contatos"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/calculadora" icon={Calculator} label="Calculadora" active={active === "calculadora"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/compras" icon={ClipboardList} label="Lista de compras" active={active === "compras"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/notas-fiscais" icon={FolderArchive} label="Notas fiscais" active={active === "notas-fiscais"} indent={indent} onNavigate={onNavigate} />
