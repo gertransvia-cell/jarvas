@@ -107,6 +107,10 @@ CREATE TABLE IF NOT EXISTS public.planning_credit_uses (
   UNIQUE (user_id, id)
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS planning_categories_user_name_idx
+  ON public.planning_categories(user_id, lower(name)) WHERE archived_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS planning_subcategories_user_name_idx
+  ON public.planning_subcategories(user_id, category_id, lower(name)) WHERE archived_at IS NULL;
 CREATE INDEX IF NOT EXISTS planning_categories_user_position_idx
   ON public.planning_categories(user_id, position) WHERE archived_at IS NULL;
 CREATE INDEX IF NOT EXISTS planning_subcategories_user_category_idx
