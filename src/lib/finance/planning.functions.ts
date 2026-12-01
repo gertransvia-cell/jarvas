@@ -172,27 +172,53 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" })
     const installmentKeys = new Set(installments.map((entry: any) => entry.contract_id + ":" + entry.number));
     for (const entry of installments as any[]) {
       const period = monthOf(entry.due_date);
-      if (!inRange(period, data.fromPeriod, data.toPeriod)) continue;
+      const paidPeriod = monthOf(entry.paid_date);
+      const dueInRange = inRange(period, data.fromPeriod, data.toPeriod);
       const linkedAnnual = (annualRows as any[]).some(row => row.source_contract_id === entry.contract_id &&
         annualCellKeys.has(row.id + ":" + period));
-      if (linkedAnnual) continue;
-      obligations.push({
-        sourceKey: "installment:" + entry.id, period, expectedCents: Number(entry.expected_cents ?? 0),
-        paidCents: entry.paid_date ? Number(entry.paid_cents ?? 0) : null,
-        paidPeriod: monthOf(entry.paid_date),
-      });
+      if (dueInRange && !linkedAnnual) {
+        obligations.push({
+          sourceKey: "installment:" + entry.id, period, expectedCents: Number(entry.expected_cents ?? 0),
+          paidCents: entry.paid_date ? Number(entry.paid_cents ?? 0) : null,
+          paidPeriod,
+        });
+      } else if (!dueInRange && inRange(paidPeriod, data.fromPeriod, data.toPeriod) &&
+          Number(entry.paid_cents ?? 0) > 0) {
+        // Quitações de parcelas antigas entram no caixa do mês pago, mesmo fora do horizonte de vencimento.
+        obligations.push({
+          sourceKey: "payment:installment:" + entry.contract_id + ":" + entry.number,
+          period: period ?? paidPeriod!, expectedCents: 0,
+          paidCents: Number(entry.paid_cents), paidPeriod,
+        });
+      }
     }
     for (const bill of bills as any[]) {
       const period = monthOf(bill.due_date);
-      if (!inRange(period, data.fromPeriod, data.toPeriod)) continue;
-      if (bill.source_annual_id && annualCellKeys.has(bill.source_annual_id + ":" + (bill.source_period ?? period))) continue;
-      if (bill.contract_id && bill.installment_number != null &&
-        installmentKeys.has(bill.contract_id + ":" + bill.installment_number)) continue;
-      obligations.push({
-        sourceKey: "bill:" + bill.id, period, expectedCents: Number(bill.expected_cents ?? 0),
-        paidCents: bill.paid_date ? Number(bill.paid_cents ?? 0) : null,
-        paidPeriod: monthOf(bill.paid_date),
-      });
+      const paidPeriod = monthOf(bill.paid_date);
+      const dueInRange = inRange(period, data.fromPeriod, data.toPeriod);
+      const annualPeriod = bill.source_period ?? period;
+      const linkedAnnual = !!bill.source_annual_id && annualCellKeys.has(bill.source_annual_id + ":" + annualPeriod);
+      const linkedInstallment = !!bill.contract_id && bill.installment_number != null &&
+        installmentKeys.has(bill.contract_id + ":" + bill.installment_number);
+      if (dueInRange && !linkedAnnual && !linkedInstallment) {
+        obligations.push({
+          sourceKey: "bill:" + bill.id, period, expectedCents: Number(bill.expected_cents ?? 0),
+          paidCents: bill.paid_date ? Number(bill.paid_cents ?? 0) : null,
+          paidPeriod,
+        });
+      } else if (!dueInRange && inRange(paidPeriod, data.fromPeriod, data.toPeriod) &&
+          Number(bill.paid_cents ?? 0) > 0) {
+        // Baixas atrasadas são preservadas como fluxo efetivo sem recriar a obrigação original.
+        const paymentKey = bill.contract_id && bill.installment_number != null
+          ? "payment:installment:" + bill.contract_id + ":" + bill.installment_number
+          : bill.source_annual_id
+            ? "payment:annual:" + bill.source_annual_id + ":" + (annualPeriod ?? period ?? paidPeriod)
+            : "payment:bill:" + bill.id;
+        obligations.push({
+          sourceKey: paymentKey, period: period ?? paidPeriod!, expectedCents: 0,
+          paidCents: Number(bill.paid_cents), paidPeriod,
+        });
+      }
     }
 
     const debtLinkKeys = new Set((debtLinks as any[]).map(row => row.liability_key));
