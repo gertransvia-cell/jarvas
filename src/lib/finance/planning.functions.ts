@@ -435,3 +435,32 @@ export const savePlanningCreditUse = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { id: row.id };
   });
+
+
+export const archivePlanningCategory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: uuid }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as Ctx;
+    const archivedAt = new Date().toISOString();
+    const { data: category, error } = await supabase.from("planning_categories")
+      .update({ archived_at: archivedAt }).eq("id", data.id).eq("user_id", userId)
+      .is("archived_at", null).select("id").single();
+    if (error || !category) throw new Error(error?.message ?? "Categoria não encontrada.");
+    const { error: subcategoryError } = await supabase.from("planning_subcategories")
+      .update({ archived_at: archivedAt }).eq("category_id", data.id).eq("user_id", userId).is("archived_at", null);
+    if (subcategoryError) throw new Error(subcategoryError.message);
+    return { id: category.id };
+  });
+
+export const archivePlanningSubcategory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: uuid }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as Ctx;
+    const { data: subcategory, error } = await supabase.from("planning_subcategories")
+      .update({ archived_at: new Date().toISOString() }).eq("id", data.id).eq("user_id", userId)
+      .is("archived_at", null).select("id").single();
+    if (error || !subcategory) throw new Error(error?.message ?? "Subcategoria não encontrada.");
+    return { id: subcategory.id };
+  });
