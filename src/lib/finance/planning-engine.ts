@@ -97,7 +97,7 @@ export function calculateBenefitLedger(input: {
     cents(movement.plannedCents); cents(movement.actualCents);
     if (movement.kind === "use") {
       const benefit = benefitById.get(movement.benefitId)!;
-      if (benefit.eligibleCategoryIds.length && (!movement.categoryId ||
+      if (!movement.categoryId || (benefit.eligibleCategoryIds.length &&
         !benefit.eligibleCategoryIds.includes(movement.categoryId))) {
         throw new Error("Categoria não permitida para este benefício.");
       }
@@ -106,16 +106,26 @@ export function calculateBenefitLedger(input: {
   const balances: PlanningBenefitBalance[] = [];
   const offsets = new Map<string, PlanningBenefitOffset>();
   for (const benefit of input.benefits) {
+    if (benefit.validThrough) assertPeriod(benefit.validThrough);
     let plannedBalance = cents(benefit.openingBalanceCents);
     let actualBalance = cents(benefit.openingBalanceCents);
     for (const period of periods) {
-      if (benefit.validThrough && period > benefit.validThrough) {
-        plannedBalance = 0;
-        actualBalance = 0;
-      }
-      const openingPlannedCents = plannedBalance, openingActualCents = actualBalance;
       const current = input.movements.filter(m => m.benefitId === benefit.id && m.period === period)
         .sort((a, b) => a.id.localeCompare(b.id));
+      if (benefit.validThrough && period > benefit.validThrough) {
+        const expiredUses = current.filter(m => m.kind === "use");
+        balances.push({
+          benefitId: benefit.id, period, openingPlannedCents: 0, openingActualCents: 0,
+          creditedPlannedCents: 0, creditedActualCents: 0, usedPlannedCents: 0, usedActualCents: 0,
+          expiredPlannedCents: 0, expiredActualCents: 0, closingPlannedCents: 0, closingActualCents: 0,
+          unfulfilledPlannedUseCents: sum(expiredUses.map(m => cents(m.plannedCents))),
+          unfulfilledActualUseCents: sum(expiredUses.map(m => cents(m.actualCents))),
+        });
+        plannedBalance = 0;
+        actualBalance = 0;
+        continue;
+      }
+      const openingPlannedCents = plannedBalance, openingActualCents = actualBalance;
       const credits = current.filter(m => m.kind === "credit");
       const expiries = current.filter(m => m.kind === "expiry");
       const uses = current.filter(m => m.kind === "use");
