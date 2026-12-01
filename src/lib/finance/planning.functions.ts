@@ -9,11 +9,11 @@ const uuid = z.string().uuid();
 const cents = z.number().int().min(0).max(999999999999);
 
 function nextPeriod(period: string): string {
-  const [year, month] = period.split("-").map(Number);
+  const [year = 0, month = 1] = period.split("-").map(Number);
   return month === 12 ? String(year + 1) + "-01-01" : String(year) + "-" + String(month + 1).padStart(2, "0") + "-01";
 }
 function periodDistance(from: string, to: string): number {
-  const [fy, fm] = from.split("-").map(Number), [ty, tm] = to.split("-").map(Number);
+  const [fy = 0, fm = 1] = from.split("-").map(Number), [ty = 0, tm = 1] = to.split("-").map(Number);
   return (ty - fy) * 12 + tm - fm;
 }
 function mergeById<T extends { id: string }>(...groups: T[][]): T[] {
