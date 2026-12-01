@@ -134,12 +134,12 @@ export function evaluateMathExpression(rawExpression: string, angleUnit: AngleUn
   }
 
   function parseTerm(): number {
-    let left = parsePower();
+    let left = parseUnary();
     while (true) {
       const t = peek();
       if (t?.type === "op" && (t.value === "*" || t.value === "/")) {
         consume();
-        const right = parsePower();
+        const right = parseUnary();
         if (t.value === "/") {
           if (right === 0) throw new Error("Divisão por zero.");
           left = left / right;
