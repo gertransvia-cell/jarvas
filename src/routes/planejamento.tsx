@@ -47,6 +47,11 @@ function monthTitle(period: string): string {
   const [year, month] = period.split("-").map(Number);
   return MONTHS[(month ?? 1) - 1] + "/" + year;
 }
+function shiftPeriod(period: string, offset: number): string {
+  const [year, month] = period.split("-").map(Number);
+  const index = year * 12 + month - 1 + offset;
+  return String(Math.floor(index / 12)) + "-" + String(index % 12 + 1).padStart(2, "0");
+}
 function sumBy<T>(items: T[], pick: (item: T) => number): number {
   return items.reduce((sum, item) => sum + pick(item), 0);
 }
@@ -138,6 +143,10 @@ function PlanningPage() {
   const yearBudget = sumBy(yearMonths, item => item.budgetResultCents);
   const yearCash = sumBy(yearMonths, item => item.actualCashResultCents);
   const yearCredit = sumBy(yearMonths, item => item.creditUsedCents);
+  const horizonStart = year === Number(todayPeriod.slice(0, 4)) ? todayPeriod : String(year) + "-01";
+  const shortResult = sumBy(monthly.filter(item => item.period >= horizonStart && item.period <= shiftPeriod(horizonStart, 2)), item => item.budgetResultCents);
+  const mediumResult = sumBy(monthly.filter(item => item.period >= horizonStart && item.period <= shiftPeriod(horizonStart, 11)), item => item.budgetResultCents);
+  const longResult = sumBy(monthly, item => item.budgetResultCents);
   const categories = data?.categories ?? [];
   const subcategories = data?.subcategories ?? [];
   const selectedSubcategories = subcategories.filter(item => item.category_id === forecast.categoryId);
@@ -255,6 +264,11 @@ function PlanningPage() {
         <SummaryCard title={yearCash >= 0 ? "Superávit de caixa realizado" : "Déficit de caixa realizado"} cents={Math.abs(yearCash)} description="Recebimentos e pagamentos efetivos mais necessidades realizadas." tone={yearCash >= 0 ? "positive" : "negative"} />
         <SummaryCard title="Crédito utilizado" cents={yearCredit} description="Crédito usado para fechar meses e financiar compras, sem virar renda." />
         <CountCard title="Categorias cadastradas" value={categories.length} description="Estrutura própria para classificar necessidades e previsões." />
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        <SummaryCard title={shortResult >= 0 ? "Superávit — curto prazo" : "Déficit — curto prazo"} cents={Math.abs(shortResult)} description="Resultado previsto dos próximos três meses." tone={shortResult >= 0 ? "positive" : "negative"} />
+        <SummaryCard title={mediumResult >= 0 ? "Superávit — médio prazo" : "Déficit — médio prazo"} cents={Math.abs(mediumResult)} description="Resultado previsto dos próximos doze meses." tone={mediumResult >= 0 ? "positive" : "negative"} />
+        <SummaryCard title={longResult >= 0 ? "Superávit — longo prazo" : "Déficit — longo prazo"} cents={Math.abs(longResult)} description="Resultado acumulado do horizonte de cinco anos." tone={longResult >= 0 ? "positive" : "negative"} />
       </div>
 
       <Tabs defaultValue="visao" className="space-y-4">
