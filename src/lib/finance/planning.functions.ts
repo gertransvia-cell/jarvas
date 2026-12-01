@@ -138,27 +138,25 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" })
         const linkedInstallments = row.source_contract_id
           ? installments.filter((entry: any) => entry.contract_id === row.source_contract_id && monthOf(entry.due_date) === period)
           : [];
-        if (linkedInstallments.length) {
-          for (const entry of linkedInstallments) if (entry.paid_date && Number(entry.paid_cents ?? 0) > 0) {
-            obligations.push({
-              sourceKey: "payment:installment:" + entry.id, period, expectedCents: 0,
-              paidCents: Number(entry.paid_cents), paidPeriod: monthOf(entry.paid_date),
-            });
-          }
-        } else if (linkedBills.length) {
-          const paid = linkedBills.filter((bill: any) => bill.paid_date && Number(bill.paid_cents ?? 0) > 0);
-          if (paid.length) {
-            const best = paid.reduce((a: any, b: any) => Number(b.paid_cents) > Number(a.paid_cents) ? b : a);
-            obligations.push({
-              sourceKey: "payment:annual:" + row.id + ":" + period, period, expectedCents: 0,
-              paidCents: Number(best.paid_cents), paidPeriod: monthOf(best.paid_date),
-            });
-          }
+        for (const entry of linkedInstallments) if (entry.paid_date && Number(entry.paid_cents ?? 0) > 0) {
+          obligations.push({
+            sourceKey: "payment:installment:" + entry.contract_id + ":" + entry.number,
+            period, expectedCents: 0, paidCents: Number(entry.paid_cents),
+            paidPeriod: monthOf(entry.paid_date),
+          });
+        }
+        for (const bill of linkedBills) if (bill.paid_date && Number(bill.paid_cents ?? 0) > 0) {
+          const paymentKey = bill.contract_id && bill.installment_number != null
+            ? "payment:installment:" + bill.contract_id + ":" + bill.installment_number
+            : "payment:annual:" + row.id + ":" + period;
+          obligations.push({
+            sourceKey: paymentKey, period, expectedCents: 0,
+            paidCents: Number(bill.paid_cents), paidPeriod: monthOf(bill.paid_date),
+          });
         }
       }
     }
 
-    const contractById = new Map((contracts as any[]).map(row => [row.id, row]));
     const installmentKeys = new Set(installments.map((entry: any) => entry.contract_id + ":" + entry.number));
     for (const entry of installments as any[]) {
       const period = monthOf(entry.due_date);
