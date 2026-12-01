@@ -48,9 +48,37 @@ function Activities({ items }: { items: AgendaItem[] }) {
 
 function PersonalActivities({items, checks, onCheck, onEdit}: {items:PersonalOccurrence[]; checks:{record_id:string;occurrence_date:string;item_key:string;done:boolean}[]; onCheck:(record:string,date:string,key:string,done:boolean)=>Promise<void>; onEdit:(record:PersonalRecord)=>void}) {
   const [pending,setPending] = useState<string | null>(null), [error,setError] = useState('');
-  return <div className="divide-y">{items.map(it => <div key={it.id} className="py-3 text-sm"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="break-words font-semibold">{it.title}</div><div className="flex items-center gap-1 text-xs text-muted-foreground">{it.record.favorite && <Star className="size-3 fill-primary text-primary" />}{it.reminderDays ? `Lembrete · em ${it.reminderDays} ${it.reminderDays === 1 ? 'dia' : 'dias'}` : `${it.record.kind === 'work' ? `Trabalho${it.record.time ? ` · ${it.record.time}${it.record.work_details?.end_time ? `–${it.record.work_details.end_time}` : ''}` : ''}` : `${AGENDA_KINDS[it.record.kind]}${it.record.time ? ` · ${it.record.time}` : ''}`}`}</div></div><Button variant="ghost" size="icon" aria-label={`Editar ${it.title}`} onClick={() => onEdit(it.record)}><Pencil className="size-3.5" /></Button></div>{!it.reminderDays && <>{it.record.description && <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{it.record.description}</p>}{it.record.items.map(row => {const done = checks.some(c => c.record_id === it.record.id && c.occurrence_date === it.date && c.item_key === row.key && c.done);return <label key={row.key} className="mt-3 flex items-start gap-2"><Checkbox aria-label={row.description} checked={done} disabled={pending === row.key} onCheckedChange={async v => {setPending(row.key);setError('');try {await onCheck(it.record.id,it.date,row.key,v === true);} catch {setError('Não foi possível confirmar o item.');} finally {setPending(null);}}} className="mt-0.5 data-[state=checked]:bg-success data-[state=checked]:border-success" /><span className={`min-w-0 flex-1 break-words ${done ? 'line-through text-muted-foreground' : ''}`}>{row.description}{it.record.kind === 'shopping' && <span className="block text-xs text-muted-foreground">{row.quantity} · {formatBRL(row.cents)}</span>}</span>{done && <Check className="size-4 shrink-0 text-success" />}</label>;})}</>}</div>)}{error && <p role="alert" className="text-destructive">{error}</p>}</div>;
+  return <div className="divide-y">{items.map(it => {
+    const groups = it.record.kind === 'shopping' ? it.record.items.reduce<Record<string, typeof it.record.items>>((acc,row) => {
+      const store = row.store_name?.trim() || 'Sem loja definida';
+      (acc[store] ??= []).push(row);
+      return acc;
+    }, {}) : {};
+    return <div key={it.id} className="py-3 text-sm">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0"><div className="break-words font-semibold">{it.title}</div><div className="flex items-center gap-1 text-xs text-muted-foreground">{it.record.favorite && <Star className="size-3 fill-primary text-primary" />}{it.reminderDays ? `Lembrete · em ${it.reminderDays} ${it.reminderDays === 1 ? 'dia' : 'dias'}` : `${it.record.kind === 'work' ? `Trabalho${it.record.time ? ` · ${it.record.time}${it.record.work_details?.end_time ? `–${it.record.work_details.end_time}` : ''}` : ''}` : `${AGENDA_KINDS[it.record.kind]}${it.record.time ? ` · ${it.record.time}` : ''}`}`}</div></div>
+        <Button variant="ghost" size="icon" aria-label={`Editar ${it.title}`} onClick={() => onEdit(it.record)}><Pencil className="size-3.5" /></Button>
+      </div>
+      {!it.reminderDays && <>
+        {it.record.description && <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{it.record.description}</p>}
+        {it.record.kind === 'shopping' ? Object.entries(groups).map(([store,rows]) => <section key={store} className="mt-3 rounded-lg border p-2">
+          <div className="mb-2 flex items-center justify-between gap-2"><strong className="text-xs">{store}</strong><span className="text-xs text-muted-foreground">Subtotal previsto: {formatBRL(rows.reduce((sum,row) => sum + Math.round(row.cents * row.quantity),0))}</span></div>
+          {rows.map(row => {
+            const done = checks.some(c => c.record_id === it.record.id && c.occurrence_date === it.date && c.item_key === row.key && c.done);
+            return <label key={row.key} className="mt-2 flex items-start gap-2">
+              <Checkbox aria-label={row.description} checked={done} disabled={pending === row.key} onCheckedChange={async v => {setPending(row.key);setError('');try {await onCheck(it.record.id,it.date,row.key,v === true);} catch {setError('Não foi possível confirmar o item.');} finally {setPending(null);}}} className="mt-0.5 data-[state=checked]:bg-success data-[state=checked]:border-success" />
+              <span className={`min-w-0 flex-1 break-words ${done ? 'line-through text-muted-foreground' : ''}`}>{row.description}<span className="block text-xs text-muted-foreground">{row.quantity} × {formatBRL(row.cents)} · Total {formatBRL(Math.round(row.quantity * row.cents))}</span></span>
+              {done && <Check className="size-4 shrink-0 text-success" />}
+            </label>;
+          })}
+        </section>) : it.record.items.map(row => {
+          const done = checks.some(c => c.record_id === it.record.id && c.occurrence_date === it.date && c.item_key === row.key && c.done);
+          return <label key={row.key} className="mt-3 flex items-start gap-2"><Checkbox aria-label={row.description} checked={done} disabled={pending === row.key} onCheckedChange={async v => {setPending(row.key);setError('');try {await onCheck(it.record.id,it.date,row.key,v === true);} catch {setError('Não foi possível confirmar o item.');} finally {setPending(null);}}} className="mt-0.5 data-[state=checked]:bg-success data-[state=checked]:border-success" /><span className={`min-w-0 flex-1 break-words ${done ? 'line-through text-muted-foreground' : ''}`}>{row.description}</span>{done && <Check className="size-4 shrink-0 text-success" />}</label>;
+        })}
+      </>}
+    </div>;
+  })}{error && <p role="alert" className="text-destructive">{error}</p>}</div>;
 }
-
 function shift(month: string, d: number) {
   const [y = 0, m = 1] = month.split("-").map(Number);
   const dt = new Date(Date.UTC(y, m - 1 + d, 1));
