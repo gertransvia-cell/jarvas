@@ -18,6 +18,19 @@ describe("planning engine", () => {
     expect(isCashIncomeCategory("Crédito recebido")).toBe(false);
     expect(isCashIncomeCategory("Cancelado")).toBe(false);
   });
+  it("separates fixed, variable and seasonal income without changing the total", () => {
+    const result = calculatePlanningMonth(base({
+      incomes: [
+        { sourceKey: "salary", period: "2026-01", expectedCents: 300000, confidence: "confirmed", incomeType: "fixed" },
+        { sourceKey: "extra", period: "2026-01", expectedCents: 50000, confidence: "probable", incomeType: "variable" },
+        { sourceKey: "bonus", period: "2026-01", expectedCents: 100000, confidence: "probable", incomeType: "seasonal" },
+      ],
+    }));
+    expect(result.incomeExpectedCents).toBe(450000);
+    expect(result.fixedIncomeExpectedCents).toBe(300000);
+    expect(result.variableIncomeExpectedCents).toBe(50000);
+    expect(result.seasonalIncomeExpectedCents).toBe(100000);
+  });
   it("calculates budget surplus after monthly needs and existing obligations", () => {
     const result = calculatePlanningMonth(base());
     expect(result.budgetResultCents).toBe(250000);
