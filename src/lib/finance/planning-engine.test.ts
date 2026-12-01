@@ -120,6 +120,16 @@ describe("planning engine", () => {
     expect(result.balances[1]?.openingPlannedCents).toBe(30000);
     expect(result.balances[1]?.openingActualCents).toBe(30000);
   });
+  it("excludes cancelled needs from budget and realized cash totals", () => {
+    const result = calculatePlanningMonth(base({
+      forecasts: [{
+        id: "cancelled-maintenance", period: "2026-01", categoryId: "home",
+        plannedCents: 120000, actualCents: 30000, status: "cancelled",
+      }],
+    }));
+    expect(result.needsPlannedCents).toBe(0);
+    expect(result.needsActualCents).toBe(0);
+  });
   it("does not treat planned credit-card purchases as month-covering credit", () => {
     const result = calculatePlanningMonth(base({
       creditUses: [{ id: "durable", period: "2026-01", amountCents: 80000, purpose: "planned-purchase", source: "credit-card" }],
