@@ -83,8 +83,8 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" })
         .eq("user_id", userId).gte("period", data.fromPeriod).lte("period", data.toPeriod).order("period")),
       pages(() => supabase.from("finance_card_limit_overrides").select("account_id,limit_cents,used_cents")
         .eq("user_id", userId).order("account_id")),
-      pages(() => supabase.from("planning_categories").select("*").eq("user_id", userId).is("archived_at", null).order("position").order("name")),
-      pages(() => supabase.from("planning_subcategories").select("*").eq("user_id", userId).is("archived_at", null).order("position").order("name")),
+      pages(() => supabase.from("planning_categories").select("*").eq("user_id", userId).order("position").order("name")),
+      pages(() => supabase.from("planning_subcategories").select("*").eq("user_id", userId).order("position").order("name")),
       pages(() => supabase.from("planning_forecasts").select("*").eq("user_id", userId)
         .gte("period", data.fromPeriod).lte("period", data.toPeriod).order("period").order("created_at")),
       pages(() => supabase.from("planning_forecasts").select("*").eq("user_id", userId)
