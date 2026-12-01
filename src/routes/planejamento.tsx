@@ -160,6 +160,41 @@ function PlanningPage() {
   const longResult = sumBy(monthly, item => item.budgetResultCents);
   const categories = data?.categories ?? [];
   const subcategories = data?.subcategories ?? [];
+  const categoryReport = categories.map(category => {
+    const entries = (data?.forecasts ?? []).filter(item => item.categoryId === category.id && item.period.startsWith(String(year) + "-"));
+    const planned = sumBy(entries, item => item.plannedCents);
+    const actual = sumBy(entries, item => item.actualCents ?? 0);
+    const offsets = benefitLedger.offsets.filter(item => item.categoryId === category.id && item.period.startsWith(String(year) + "-"));
+    const plannedBenefit = sumBy(offsets, item => item.plannedCents);
+    const actualBenefit = sumBy(offsets, item => item.actualCents);
+    return {
+      id: category.id, name: category.name, planned, actual, plannedBenefit, actualBenefit,
+      plannedNet: Math.max(0, planned - plannedBenefit),
+      actualNet: Math.max(0, actual - actualBenefit),
+    };
+  }).filter(item => item.planned || item.actual || item.plannedBenefit || item.actualBenefit);
+  const planningAlerts = [
+    ...yearMonths.filter(item => item.budgetDeficitCents > 0).map(item => ({
+      id: "budget-" + item.period, title: "Déficit orçamentário projetado",
+      description: monthTitle(item.period) + ": as receitas previstas não cobrem obrigações e necessidades.",
+      amount: item.budgetDeficitCents,
+    })),
+    ...yearMonths.filter(item => item.actualCashDeficitCents > 0).map(item => ({
+      id: "cash-" + item.period, title: "Déficit de caixa realizado",
+      description: monthTitle(item.period) + ": os recebimentos e recursos efetivos não cobriram as saídas.",
+      amount: item.actualCashDeficitCents,
+    })),
+    ...yearMonths.filter(item => item.creditUsedToCoverMonthCents > 0).map(item => ({
+      id: "credit-" + item.period, title: "Crédito utilizado para fechar o mês",
+      description: monthTitle(item.period) + ": houve necessidade de financiar parte das despesas.",
+      amount: item.creditUsedToCoverMonthCents,
+    })),
+    ...benefitLedger.balances.filter(item => item.period.startsWith(String(year) + "-") && item.unfulfilledPlannedUseCents > 0).map(item => ({
+      id: "benefit-" + item.benefitId + "-" + item.period, title: "Benefício insuficiente para a previsão",
+      description: monthTitle(item.period) + ": parte da utilização planejada não possui saldo previsto.",
+      amount: item.unfulfilledPlannedUseCents,
+    })),
+  ].slice(0, 12);
   const selectedSubcategories = subcategories.filter(item => item.category_id === forecast.categoryId);
   const selectedBenefit = (data?.benefits ?? []).find(item => item.id === movement.benefitId);
   const selectedMovementCategories = selectedBenefit?.eligibleCategoryIds.length
@@ -285,12 +320,28 @@ function PlanningPage() {
         <SummaryCard title={longResult >= 0 ? "Superávit — longo prazo" : "Déficit — longo prazo"} cents={Math.abs(longResult)} description="Resultado acumulado do horizonte de cinco anos." tone={longResult >= 0 ? "positive" : "negative"} />
       </div>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>Alertas do planejamento</CardTitle>
+          <CardDescription>Riscos e necessidades que merecem atenção no ano selecionado.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {planningAlerts.length ? <div className="space-y-3">
+            {planningAlerts.map(item => <div key={item.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border-l-4 border-amber-500 bg-muted/30 p-3">
+              <div><p className="text-sm font-semibold">{item.title}</p><p className="text-xs text-muted-foreground">{item.description}</p></div>
+              <p className="text-sm font-semibold tabular-nums">{formatBRL(item.amount)}</p>
+            </div>)}
+          </div> : <p className="text-sm text-muted-foreground">Nenhum alerta calculado para o período. Isso não substitui a conferência dos dados e das previsões.</p>}
+        </CardContent>
+      </Card>
+
       <Tabs defaultValue="visao" className="space-y-4">
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="visao">Visão mensal</TabsTrigger>
           <TabsTrigger value="previsoes">Necessidades e previsões</TabsTrigger>
           <TabsTrigger value="beneficios">Benefícios</TabsTrigger>
           <TabsTrigger value="credito">Uso de crédito</TabsTrigger>
+          <TabsTrigger value="relatorios">Relatórios e alertas</TabsTrigger>
           <TabsTrigger value="categorias">Categorias</TabsTrigger>
         </TabsList>
 
@@ -421,6 +472,51 @@ function PlanningPage() {
           <Card>
             <CardHeader><CardTitle>Histórico de utilização</CardTitle><CardDescription>Crédito não aumenta receitas nem apaga o déficit orçamentário que motivou sua utilização.</CardDescription></CardHeader>
             <CardContent><div className="overflow-x-auto"><table className="w-full min-w-[600px] text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Mês</th><th className="p-2">Origem</th><th className="p-2">Finalidade</th><th className="p-2 text-right">Valor</th><th className="p-2">Observação</th></tr></thead><tbody>{(data?.creditUses ?? []).map(item => <tr key={item.id} className="border-b last:border-0"><td className="p-2">{monthTitle(item.period)}</td><td className="p-2">{item.source}</td><td className="p-2">{item.purpose === "cover-month" ? "Fechar o mês" : item.purpose === "planned-purchase" ? "Compra planejada" : "Outra"}</td><td className="p-2 text-right tabular-nums">{formatBRL(item.amountCents)}</td><td className="p-2">{item.note}</td></tr>)}</tbody></table></div></CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="relatorios" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Necessidades por categoria</CardTitle>
+              <CardDescription>Comparação entre previsões, realização e cobertura por benefícios. Os compromissos existentes permanecem discriminados na visão mensal.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px] text-sm">
+                  <thead><tr className="border-b text-left text-xs text-muted-foreground">
+                    <th className="p-2">Categoria</th><th className="p-2 text-right">Previsto</th>
+                    <th className="p-2 text-right">Benefício previsto</th><th className="p-2 text-right">Necessidade em dinheiro</th>
+                    <th className="p-2 text-right">Realizado</th><th className="p-2 text-right">Benefício utilizado</th>
+                  </tr></thead>
+                  <tbody>{categoryReport.map(item => <tr key={item.id} className="border-b last:border-0">
+                    <td className="p-2 font-medium">{item.name}</td>
+                    <td className="p-2 text-right tabular-nums">{formatBRL(item.planned)}</td>
+                    <td className="p-2 text-right tabular-nums">{formatBRL(item.plannedBenefit)}</td>
+                    <td className="p-2 text-right tabular-nums">{formatBRL(item.plannedNet)}</td>
+                    <td className="p-2 text-right tabular-nums">{formatBRL(item.actual)}</td>
+                    <td className="p-2 text-right tabular-nums">{formatBRL(item.actualBenefit)}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div>
+              {!categoryReport.length && <p className="mt-3 text-sm text-muted-foreground">Ainda não há previsões ou realizações cadastradas nas categorias deste ano.</p>}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Resultado mensal e uso de crédito</CardTitle><CardDescription>Identifica quando o crédito foi utilizado para cobrir o mês, sem confundi-lo com renda.</CardDescription></CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[600px] text-sm">
+                  <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Mês</th><th className="p-2 text-right">Superávit / déficit</th><th className="p-2 text-right">Crédito para fechar o mês</th><th className="p-2 text-right">Crédito para compras</th></tr></thead>
+                  <tbody>{yearMonths.map(item => <tr key={item.period} className="border-b last:border-0">
+                    <td className="p-2">{monthTitle(item.period)}</td>
+                    <td className={"p-2 text-right tabular-nums " + (item.budgetResultCents < 0 ? "text-destructive" : "text-emerald-600")}>{formatBRL(item.budgetResultCents)}</td>
+                    <td className="p-2 text-right tabular-nums">{formatBRL(item.creditUsedToCoverMonthCents)}</td>
+                    <td className="p-2 text-right tabular-nums">{formatBRL(item.creditUsedForPurchasesCents)}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div>
+            </CardContent>
           </Card>
         </TabsContent>
 
