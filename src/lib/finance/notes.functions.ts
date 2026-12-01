@@ -26,7 +26,7 @@ export const savePersonalNote = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((value: unknown) => noteInput.parse(value))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as any;
+    const db = asUserScopedQuery(context.supabase);
     const { id, ...fields } = data;
     const result = id
       ? await db.from('personal_notes').update(fields).eq('id', id).select('*').single()
@@ -39,7 +39,7 @@ export const deletePersonalNote = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((value: unknown) => z.object({ id: z.string().uuid() }).parse(value))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as any;
+    const db = asUserScopedQuery(context.supabase);
     const { error } = await db.from('personal_notes').delete().eq('id', data.id);
     if (error) throw new Error('Não foi possível excluir a anotação.');
     return { ok: true };
