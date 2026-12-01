@@ -8,6 +8,11 @@ export type PlanningPeriod = string;
 export type IncomeConfidence = "confirmed" | "probable" | "possible";
 export type CreditPurpose = "cover-month" | "planned-purchase" | "other";
 
+/** Benefícios e crédito recebido não representam renda em dinheiro disponível. */
+export function isCashIncomeCategory(category: string): boolean {
+  return category !== "Benefício" && category !== "Crédito recebido" && category !== "Cancelado";
+}
+
 export type PlanningIncome = {
   sourceKey: string; period: PlanningPeriod; expectedCents: number;
   receivedCents?: number | null; receivedPeriod?: PlanningPeriod | null; confidence: IncomeConfidence;
