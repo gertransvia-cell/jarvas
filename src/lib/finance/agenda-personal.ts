@@ -32,3 +32,14 @@ export function personalOccurrences(month: string, records: PersonalRecord[]): P
   }
   return result;
 }
+
+export function groupShoppingItems(items: ListItem[]): Record<string, ListItem[]> {
+  return items.reduce<Record<string, ListItem[]>>((groups, item) => {
+    const store = item.store_name?.trim() || 'Sem loja definida';
+    (groups[store] ??= []).push(item);
+    return groups;
+  }, {});
+}
+export function shoppingGroupTotalCents(items: ListItem[]): number {
+  return items.reduce((total, item) => total + Math.round(item.cents * item.quantity), 0);
+}
