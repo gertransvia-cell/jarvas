@@ -18,9 +18,9 @@ describe("planning engine", () => {
   });
   it("keeps credit out of income and preserves the underlying budget deficit", () => {
     const result = calculatePlanningMonth(base({
-      incomes: [{ sourceKey: "salary", period: "2026-01", expectedCents: 100000, confidence: "confirmed" }],
-      obligations: [{ sourceKey: "loan", period: "2026-01", expectedCents: 160000 }],
-      forecasts: [{ id: "medicine", period: "2026-01", categoryId: "health", plannedCents: 60000 }],
+      incomes: [{ sourceKey: "salary", period: "2026-01", expectedCents: 100000, receivedCents: 100000, confidence: "confirmed" }],
+      obligations: [{ sourceKey: "loan", period: "2026-01", expectedCents: 160000, paidCents: 160000 }],
+      forecasts: [{ id: "medicine", period: "2026-01", categoryId: "health", plannedCents: 60000, actualCents: 40000 }],
       creditUses: [{ id: "card-cover", period: "2026-01", amountCents: 50000, purpose: "cover-month", source: "credit-card" }],
     }));
     expect(result.incomeExpectedCents).toBe(100000);
@@ -31,11 +31,12 @@ describe("planning engine", () => {
   it("does not add duplicated mirrors of the same financial source", () => {
     const result = calculatePlanningMonth(base({
       obligations: [
-        { sourceKey: "annual:loan:2026-01", period: "2026-01", expectedCents: 200000 },
-        { sourceKey: "annual:loan:2026-01", period: "2026-01", expectedCents: 200000 },
+        { sourceKey: "annual:loan:2026-01", period: "2026-01", expectedCents: 200000, paidCents: 50000 },
+        { sourceKey: "annual:loan:2026-01", period: "2026-01", expectedCents: 200000, paidCents: 100000 },
       ],
     }));
     expect(result.obligationsExpectedCents).toBe(200000);
+    expect(result.obligationsPaidCents).toBe(100000);
   });
   it("excludes possible income from the base projection", () => {
     const result = calculatePlanningMonth(base({
@@ -68,6 +69,16 @@ describe("planning engine", () => {
       benefits: [{ id: "transport", name: "Vale-transporte", openingBalanceCents: 0, eligibleCategoryIds: ["transport"] }],
       movements: [{ id: "bad-use", benefitId: "transport", period: "2026-01", kind: "use", categoryId: "food", plannedCents: 100, actualCents: 0 }],
     })).toThrow("Categoria não permitida");
+  });
+  it("expires the remaining benefit balance after its final valid month", () => {
+    const result = calculateBenefitLedger({
+      periods: ["2026-01", "2026-02"],
+      benefits: [{ id: "gas", name: "Vale-gás", openingBalanceCents: 30000, eligibleCategoryIds: ["home"], validThrough: "2026-01" }],
+      movements: [],
+    });
+    expect(result.balances[0]?.expiredPlannedCents).toBe(30000);
+    expect(result.balances[0]?.closingPlannedCents).toBe(0);
+    expect(result.balances[1]?.openingPlannedCents).toBe(0);
   });
   it("does not treat planned credit-card purchases as month-covering credit", () => {
     const result = calculatePlanningMonth(base({
