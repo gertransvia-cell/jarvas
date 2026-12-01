@@ -1,6 +1,9 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { asUserScopedQuery } from './user-scoped-query';
+
+type ContactRow = { id: string; name: string; phone: string; email: string; category: string; subcategory: string; birthday: string | null; notes: string };
 
 const contactInput = z.object({
   id: z.string().uuid().optional(),
@@ -16,10 +19,10 @@ const contactInput = z.object({
 export const getPersonalContacts = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const db = context.supabase as any;
+    const db = asUserScopedQuery(context.supabase);
     const { data, error } = await db.from('personal_contacts').select('*').order('name');
     if (error) throw new Error('Não foi possível carregar os contatos.');
-    return data ?? [];
+    return Array.isArray(data) ? data as ContactRow[] : [];
   });
 
 export const savePersonalContact = createServerFn({ method: 'POST' })
@@ -33,7 +36,7 @@ export const savePersonalContact = createServerFn({ method: 'POST' })
       ? await db.from('personal_contacts').update(fields).eq('id', id).select('*').single()
       : await db.from('personal_contacts').insert({ ...fields, user_id: context.userId }).select('*').single();
     if (saved.error || !saved.data) throw new Error('Não foi possível salvar o contato.');
-    const contact = saved.data;
+    const contact = saved.data as ContactRow;
     if (contact.birthday) {
       const [year, month, day] = contact.birthday.split('-');
       const birthdayDate = `${year}-${month}-${day}`;
