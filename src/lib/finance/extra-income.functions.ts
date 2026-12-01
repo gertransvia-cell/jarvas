@@ -32,7 +32,7 @@ const expenseSchema = z.object({
 
 export const getExtraIncomeData = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => z.object({ from: date, to: date }).parse(v))
-  
+  .handler(async ({ data, context }) => {
     const db = context.supabase as any;
     const [vehicles, shifts, expenses] = await Promise.all([
       db.from("extra_income_vehicle_costs").select("*").order("created_at", { ascending: false }),
