@@ -40,7 +40,7 @@ export function NewRevenueDialog({ onClose, onSaved, month, contractOnly=false, 
   const [count,setCount] = useState(detail('installments') || '12'); const [interest,setInterest] = useState('0'); const [fine,setFine] = useState('0');
   const [index,setIndex] = useState('Sem correção'); const [other,setOther] = useState('');
   const [source,setSource] = useState(detail('source')); const [benefit,setBenefit] = useState(detail('benefit')); const [original,setOriginal] = useState(detail('original'));
-  const [notes,setNotes] = useState(detail('notes')); const [incomeType,setIncomeType] = useState<'fixed'|'variable'|'seasonal'>(detail('planning_income_type')==='fixed'||detail('planning_income_type')==='seasonal'?detail('planning_income_type') as 'fixed'|'seasonal':'variable'); const [files,setFiles] = useState<File[]>([]); const [busy,setBusy] = useState(false);
+  const [notes,setNotes] = useState(detail('notes')); const [incomeType,setIncomeType] = useState<'fixed'|'variable'|'seasonal'>(detail('planning_income_type')==='fixed'||detail('planning_income_type')==='seasonal'?detail('planning_income_type') as 'fixed'|'seasonal':(editing?.category==='Salário'&&editing.recurring?'fixed':'variable')); const [files,setFiles] = useState<File[]>([]); const [busy,setBusy] = useState(false);
   const create = useServerFn(createRevenue); const edit = useServerFn(editRevenue); const contract = useServerFn(createRevenueContract); const upload = useServerFn(uploadRevenueFile);
   const isContract=category==='Crediário';
   async function save(e:React.FormEvent) {
@@ -67,7 +67,7 @@ export function NewRevenueDialog({ onClose, onSaved, month, contractOnly=false, 
   if(contractOnly)return <ContractForm month={month} onClose={onClose} onSaved={onSaved} />;
   return <Dialog open onOpenChange={o=>!o&&!busy&&onClose()}><DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto"><DialogHeader><DialogTitle>{editing?'Editar Receita':isContract?'Novo contrato — venda parcelada':'Nova Receita'}</DialogTitle><DialogDescription>{editing?'Recebimentos confirmados serão preservados.':isContract?'Dados da venda e do comprador':'Lançamento previsto'}</DialogDescription></DialogHeader>
     <form onSubmit={save} className="space-y-4">
-      {!contractOnly&&<Choice label="Categoria" value={category} onChange={v=>{setCategory(v);setRecurring(v==='Salário');}} options={REVENUE_CATEGORIES.filter(v=>v!=='Crediário')} />}
+      {!contractOnly&&<Choice label="Categoria" value={category} onChange={v=>{setCategory(v);setRecurring(v==='Salário');setIncomeType(v==='Salário'?'fixed':'variable');}} options={REVENUE_CATEGORIES.filter(v=>v!=='Crediário')} />}
       <Field label="Fonte de renda / descrição"><Input required maxLength={200} value={title} onChange={e=>setTitle(e.target.value)} /></Field>
       {isContract&&<><Field label="Nome do comprador"><Input required value={buyer} onChange={e=>setBuyer(e.target.value)} /></Field><div className="grid gap-4 sm:grid-cols-2"><Field label="CPF"><Input value={cpf} onChange={e=>setCpf(e.target.value)} /></Field><Field label="RG"><Input value={rg} onChange={e=>setRg(e.target.value)} /></Field></div></>}
       <div className="grid gap-4 sm:grid-cols-2"><Field label={isContract?'Valor total do contrato (R$)':'Valor previsto (R$)'}><Input required inputMode="decimal" value={value} onChange={e=>setValue(e.target.value)} placeholder="0,00" /></Field><Field label={isContract?'Primeiro vencimento':'Vencimento previsto'}><Input required type="date" value={due} onChange={e=>setDue(e.target.value)} /></Field></div>
