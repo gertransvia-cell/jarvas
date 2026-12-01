@@ -61,7 +61,7 @@ function CalculatorPage() {
     const cloudHistory = historyState.data.payload?.history;
     if (Array.isArray(cloudHistory)) {
       setHistory(cloudHistory.filter((entry): entry is HistoryEntry =>
-        !!entry && typeof entry === "object" && typeof entry.id === "string" &&
+        !!entry && typeof entry === "object" && !Array.isArray(entry) && typeof entry.id === "string" &&
         typeof entry.expression === "string" && typeof entry.result === "string"
       ).slice(0, 100));
       const savedMode = historyState.data.payload?.mode;
