@@ -1,9 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import type { KeyboardEvent } from "react";
 import { Calculator, Copy, History, Trash2 } from "lucide-react";
 import { AppShell, useRequireUser } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
+import { getPersonalToolState, savePersonalToolState } from "@/lib/finance/tool-state.functions";
 import {
   evaluateMathExpression,
   formatCalculatorResult,
@@ -48,24 +51,45 @@ function CalculatorPage() {
   const [error, setError] = useState("");
 
   const storageKey = `orion-calculator-history:${user?.email ?? "guest"}`;
+  const fetchToolState = useServerFn(getPersonalToolState);
+  const persistToolState = useServerFn(savePersonalToolState);
+  const historyState = useQuery({ queryKey: ["personal-tool-state", user?.email, "calculator_history"], enabled: !!user, queryFn: () => fetchToolState({ data: { key: "calculator_history" } }) });
+  const [historyLoaded, setHistoryLoaded] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
-      if (Array.isArray(raw)) {
-        setHistory(raw.filter((entry): entry is HistoryEntry =>
-          !!entry && typeof entry.id === "string" &&
-          typeof entry.expression === "string" && typeof entry.result === "string"
+    if (!user?.email || !historyState.isSuccess) return;
+    const cloudHistory = historyState.data.payload?.history;
+    if (Array.isArray(cloudHistory)) {
+      setHistory(cloudHistory.filter((entry): entry is HistoryEntry =>
+        !!entry && typeof entry === "object" && typeof entry.id === "string" &&
+        typeof entry.expression === "string" && typeof entry.result === "string"
+      ).slice(0, 100));
+      const savedMode = historyState.data.payload?.mode;
+      const savedAngle = historyState.data.payload?.angleUnit;
+      if (savedMode === "normal" || savedMode === "scientific") setMode(savedMode);
+      if (savedAngle === "DEG" || savedAngle === "RAD") setAngleUnit(savedAngle);
+    } else if (!localStorage.getItem("orion:calculator-cloud-migrated:" + user.email)) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+        if (Array.isArray(raw)) setHistory(raw.filter((entry): entry is HistoryEntry =>
+          !!entry && typeof entry.id === "string" && typeof entry.expression === "string" && typeof entry.result === "string"
         ).slice(0, 100));
-      }
-    } catch {
-      setHistory([]);
+      } catch { setHistory([]); }
     }
-  }, [storageKey]);
+    localStorage.setItem("orion:calculator-cloud-migrated:" + user.email, "1");
+    setHistoryLoaded(true);
+  }, [historyState.data, historyState.isSuccess, storageKey, user?.email]);
+
+  useEffect(() => {
+    if (!historyLoaded || !user?.email) return;
+    const timeout = window.setTimeout(() => {
+      void persistToolState({ data: { key: "calculator_history", payload: { history: history.slice(0, 100), mode, angleUnit } } }).catch(() => setError("Não foi possível sincronizar o histórico com sua conta."));
+    }, 400);
+    return () => window.clearTimeout(timeout);
+  }, [history, historyLoaded, mode, angleUnit, persistToolState, user?.email]);
 
   function saveHistory(next: HistoryEntry[]) {
-    setHistory(next);
-    localStorage.setItem(storageKey, JSON.stringify(next.slice(0, 100)));
+    setHistory(next.slice(0, 100));
   }
 
   function clear() {
