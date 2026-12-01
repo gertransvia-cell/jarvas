@@ -53,7 +53,7 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" })
     const fromYear = Number(data.fromPeriod.slice(0, 4));
     const toYear = Number(data.toPeriod.slice(0, 4));
 
-    const [revenueDue, revenueReceived, annualRows, billsDue, billsPaid, installmentsDue,
+    const [revenueDue, revenueReceived, revenueSources, annualRows, billsDue, billsPaid, installmentsDue,
       installmentsPaid, cardInvoices, contracts, profiles, debtLinks, cardSnapshots,
       cardLimits, categories, subcategories, forecastsDue, forecastsActual, benefits, benefitCategories,
       benefitMovesByPlan, benefitMovesByActual, creditUses] = await Promise.all([
@@ -61,6 +61,7 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" })
         .eq("user_id", userId).gte("due_date", startDate).lt("due_date", endDate).order("due_date").order("id")),
       pages(() => supabase.from("revenue_entries").select("id,category,due_date,expected_cents,received_cents,received_date,title,contract_id,source_id")
         .eq("user_id", userId).gte("received_date", startDate).lt("received_date", endDate).order("received_date").order("id")),
+      pages(() => supabase.from("revenue_sources").select("id,category,recurring,details").eq("user_id", userId)),
       pages(() => supabase.from("annual_expenses").select("id,year,creditor,expense_kind,expense_source,source_contract_id,source_template_id,consumption_value_type")
         .eq("user_id", userId).gte("year", fromYear).lte("year", toYear).order("year").order("position")),
       pages(() => supabase.from("finance_bills").select("id,source_annual_id,source_period,contract_id,installment_number,creditor,description,due_date,expected_cents,paid_cents,paid_date,is_settled,expense_kind")
@@ -100,6 +101,7 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" })
     ]);
 
     const revenues = mergeById(revenueDue, revenueReceived);
+    const sourceById = new Map((revenueSources as any[]).map(source => [source.id, source]));
     const bills = mergeById(billsDue, billsPaid);
     const installments = mergeById(installmentsDue, installmentsPaid);
     const movements = mergeById(benefitMovesByPlan, benefitMovesByActual);
@@ -109,6 +111,12 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" })
         sourceKey: "revenue:" + row.id, period: monthOf(row.due_date)!,
         expectedCents: Number(row.expected_cents ?? 0), receivedCents: row.received_cents == null ? null : Number(row.received_cents),
         receivedPeriod: monthOf(row.received_date), confidence: row.contract_id ? "confirmed" as const : "probable" as const,
+        incomeType: (() => { const source: any = row.source_id ? sourceById.get(row.source_id) : null;
+          const details = source?.details && typeof source.details === "object" ? source.details : {};
+          const explicit = details.planning_income_type;
+          if (explicit === "fixed" || explicit === "seasonal" || explicit === "variable") return explicit;
+          return source?.category === "Salário" && source?.recurring ? "fixed" as const : "variable" as const;
+        })(),
       })).filter(row => inRange(row.period, data.fromPeriod, data.toPeriod) ||
         inRange(row.receivedPeriod, data.fromPeriod, data.toPeriod));
 
