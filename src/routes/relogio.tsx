@@ -80,6 +80,7 @@ function ClockPage() {
   const [repeatDays,setRepeatDays] = useState<number[]>([]);
   const [soundTone,setSoundTone] = useState<AlarmTone>("bell");
   const [alarms,setAlarms] = useState<Alarm[]>([]);
+  const [alarmsLoaded,setAlarmsLoaded] = useState(false);
   const [notice,setNotice] = useState<string | null>(null);
   const [ringing,setRinging] = useState<Alarm | null>(null);
   const [notificationPermission,setNotificationPermission] = useState<NotificationPermission | "unsupported">("default");
@@ -91,12 +92,13 @@ function ClockPage() {
       const parsed = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
       if (Array.isArray(parsed)) setAlarms(parsed.filter((item): item is Alarm => item && typeof item.id === "string" && /^\d{2}:\d{2}$/.test(item.time)));
     } catch { setAlarms([]); }
+    setAlarmsLoaded(true);
     setNotificationPermission(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
   },[storageKey]);
 
   useEffect(() => {
-    localStorage.setItem(storageKey,JSON.stringify(alarms));
-  },[alarms,storageKey]);
+    if(alarmsLoaded) localStorage.setItem(storageKey,JSON.stringify(alarms));
+  },[alarms,alarmsLoaded,storageKey]);
 
   useEffect(() => {
     const timer=window.setInterval(()=>{
