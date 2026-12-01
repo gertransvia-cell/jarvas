@@ -72,10 +72,12 @@ function PlanningPage() {
   const user = useRequireUser();
   const queryClient = useQueryClient();
   const [year, setYear] = useState(Number(todayPeriod.slice(0, 4)));
-  const [forecast, setForecast] = useState(emptyForecast);
+  const [forecast, setForecast] = useState({ ...emptyForecast, id: undefined as string | undefined });
   const [categoryName, setCategoryName] = useState("");
+  const [editingCategoryId, setEditingCategoryId] = useState<string | undefined>();
   const [subcategoryCategory, setSubcategoryCategory] = useState("");
   const [subcategoryName, setSubcategoryName] = useState("");
+  const [editingSubcategoryId, setEditingSubcategoryId] = useState<string | undefined>();
   const [benefit, setBenefit] = useState(emptyBenefit);
   const [movement, setMovement] = useState(emptyMovement);
   const [credit, setCredit] = useState(emptyCredit);
@@ -217,16 +219,18 @@ function PlanningPage() {
   async function addCategory() {
     if (!categoryName.trim()) return toast.error("Informe o nome da categoria.");
     await runSave(async () => {
-      await categoryFn({ data: { name: categoryName.trim(), position: categories.length } });
+      await categoryFn({ data: { id: editingCategoryId, name: categoryName.trim(), position: categories.findIndex(item => item.id === editingCategoryId) >= 0 ? categories.findIndex(item => item.id === editingCategoryId) : categories.length } });
       setCategoryName("");
-    }, "Categoria cadastrada.");
+      setEditingCategoryId(undefined);
+    }, editingCategoryId ? "Categoria atualizada." : "Categoria cadastrada.");
   }
   async function addSubcategory() {
     if (!subcategoryCategory || !subcategoryName.trim()) return toast.error("Selecione a categoria e informe a subcategoria.");
     await runSave(async () => {
-      await subcategoryFn({ data: { categoryId: subcategoryCategory, name: subcategoryName.trim(), position: subcategories.length } });
+      await subcategoryFn({ data: { id: editingSubcategoryId, categoryId: subcategoryCategory, name: subcategoryName.trim(), position: subcategories.findIndex(item => item.id === editingSubcategoryId) >= 0 ? subcategories.findIndex(item => item.id === editingSubcategoryId) : subcategories.length } });
       setSubcategoryName("");
-    }, "Subcategoria cadastrada.");
+      setEditingSubcategoryId(undefined);
+    }, editingSubcategoryId ? "Subcategoria atualizada." : "Subcategoria cadastrada.");
   }
   async function seedCategories() {
     await runSave(async () => { const result = await seedFn(); toast.message(result.created + " categorias sugeridas adicionadas."); }, "Estrutura de categorias atualizada.");
@@ -238,13 +242,33 @@ function PlanningPage() {
         (forecast.actual.trim() && actualCents == null)) return toast.error("Preencha categoria, descrição e valores válidos.");
     await runSave(async () => {
       await forecastFn({ data: {
-        categoryId: forecast.categoryId, subcategoryId: forecast.subcategoryId || null,
+        id: forecast.id, categoryId: forecast.categoryId, subcategoryId: forecast.subcategoryId || null,
         period: forecast.period, title: forecast.title.trim(), plannedCents,
         actualCents, actualPeriod: actualCents == null ? null : forecast.actualPeriod,
         status: actualCents == null ? "estimated" : "realized", note: "",
       } });
-      setForecast({ ...emptyForecast, period: String(year) + "-01", categoryId: forecast.categoryId });
-    }, "Previsão cadastrada.");
+      setForecast({ ...emptyForecast, id: undefined, period: String(year) + "-01", categoryId: forecast.categoryId });
+    }, forecast.id ? "Previsão atualizada." : "Previsão cadastrada.");
+  }
+  function editForecast(item: NonNullable<typeof data>["forecasts"][number]) {
+    setForecast({
+      id: item.id, period: item.period, categoryId: item.categoryId,
+      subcategoryId: item.subcategoryId ?? "", title: item.title,
+      planned: (item.plannedCents / 100).toFixed(2).replace(".", ","),
+      actual: item.actualCents == null ? "" : (item.actualCents / 100).toFixed(2).replace(".", ","),
+      actualPeriod: item.actualPeriod ?? item.period,
+    });
+  }
+  async function cancelForecast(item: NonNullable<typeof data>["forecasts"][number]) {
+    await runSave(async () => {
+      await forecastFn({ data: {
+        id: item.id, categoryId: item.categoryId, subcategoryId: item.subcategoryId ?? null,
+        period: item.period, title: item.title, plannedCents: item.plannedCents,
+        actualCents: item.actualCents, actualPeriod: item.actualPeriod,
+        status: "cancelled", note: item.note ?? "",
+      } });
+      if (forecast.id === item.id) setForecast({ ...emptyForecast, id: undefined });
+    }, "Previsão cancelada no planejamento.");
   }
   async function addBenefit() {
     const openingBalanceCents = parseBRL(benefit.opening);
@@ -389,14 +413,14 @@ function PlanningPage() {
                 <div><Label>Valor realizado (opcional)</Label><Input value={forecast.actual} onChange={e => setForecast(v => ({ ...v, actual: e.target.value }))} placeholder="0,00" /></div>
                 <div><Label>Mês realizado (se diferente)</Label><Input type="month" value={forecast.actualPeriod} onChange={e => setForecast(v => ({ ...v, actualPeriod: e.target.value }))} /></div>
               </div>
-              <Button className="mt-4" disabled={busy} onClick={() => void addForecast()}>Salvar previsão</Button>
+              <div className="mt-4 flex flex-wrap gap-2"><Button disabled={busy} onClick={() => void addForecast()}>{forecast.id ? "Salvar alterações" : "Salvar previsão"}</Button>{forecast.id && <Button variant="ghost" onClick={() => setForecast({ ...emptyForecast, id: undefined })}>Cancelar edição</Button>}</div>
             </CardContent>
           </Card>
           <Card>
             <CardHeader><CardTitle>Previsões cadastradas</CardTitle><CardDescription>Registros próprios do planejamento; não alteram despesas ou receitas dos módulos de origem.</CardDescription></CardHeader>
             <CardContent><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-sm">
-              <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Mês</th><th className="p-2">Categoria</th><th className="p-2">Necessidade</th><th className="p-2 text-right">Previsto</th><th className="p-2 text-right">Realizado</th><th className="p-2">Situação</th></tr></thead>
-              <tbody>{(data?.forecasts ?? []).map(item => <tr key={item.id} className="border-b last:border-0"><td className="p-2">{monthTitle(item.period)}</td><td className="p-2">{categories.find(c => c.id === item.categoryId)?.name ?? "—"}{item.subcategoryId ? " / " + (subcategories.find(s => s.id === item.subcategoryId)?.name ?? "") : ""}</td><td className="p-2">{item.title}</td><td className="p-2 text-right tabular-nums">{formatBRL(item.plannedCents)}</td><td className="p-2 text-right tabular-nums">{item.actualCents == null ? "—" : formatBRL(item.actualCents)}</td><td className="p-2">{item.status}</td></tr>)}</tbody>
+              <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Mês</th><th className="p-2">Categoria</th><th className="p-2">Necessidade</th><th className="p-2 text-right">Previsto</th><th className="p-2 text-right">Realizado</th><th className="p-2">Situação</th><th className="p-2">Ações</th></tr></thead>
+              <tbody>{(data?.forecasts ?? []).map(item => <tr key={item.id} className="border-b last:border-0"><td className="p-2">{monthTitle(item.period)}</td><td className="p-2">{categories.find(c => c.id === item.categoryId)?.name ?? "—"}{item.subcategoryId ? " / " + (subcategories.find(s => s.id === item.subcategoryId)?.name ?? "") : ""}</td><td className="p-2">{item.title}</td><td className="p-2 text-right tabular-nums">{formatBRL(item.plannedCents)}</td><td className="p-2 text-right tabular-nums">{item.actualCents == null ? "—" : formatBRL(item.actualCents)}</td><td className="p-2">{item.status === "estimated" ? "Prevista" : item.status === "confirmed" ? "Confirmada" : item.status === "changed" ? "Alterada" : item.status === "cancelled" ? "Cancelada" : "Realizada"}</td><td className="p-2"><div className="flex gap-1"><Button size="sm" variant="ghost" onClick={() => editForecast(item)}>Editar</Button>{item.status !== "cancelled" && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void cancelForecast(item)}>Cancelar</Button>}</div></td></tr>)}</tbody>
             </table></div></CardContent>
           </Card>
         </TabsContent>
@@ -528,11 +552,11 @@ function PlanningPage() {
             <CardHeader><CardTitle>Estrutura de categorias</CardTitle><CardDescription>Personalize categorias e subcategorias sem alterar os lançamentos financeiros de origem.</CardDescription></CardHeader>
             <CardContent>
               <div className="grid gap-3 md:grid-cols-2">
-                <div className="space-y-2"><Label>Nova categoria</Label><Input value={categoryName} onChange={e => setCategoryName(e.target.value)} placeholder="Ex.: Educação" /><Button variant="outline" disabled={busy} onClick={() => void addCategory()}>Adicionar categoria</Button></div>
-                <div className="space-y-2"><Label>Nova subcategoria</Label><Select value={subcategoryCategory} onValueChange={setSubcategoryCategory}><SelectTrigger><SelectValue placeholder="Categoria principal" /></SelectTrigger><SelectContent>{categories.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select><Input value={subcategoryName} onChange={e => setSubcategoryName(e.target.value)} placeholder="Ex.: Combustível" /><Button variant="outline" disabled={busy} onClick={() => void addSubcategory()}>Adicionar subcategoria</Button></div>
+                <div className="space-y-2"><Label>{editingCategoryId ? "Editar categoria" : "Nova categoria"}</Label><Input value={categoryName} onChange={e => setCategoryName(e.target.value)} placeholder="Ex.: Educação" /><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={() => void addCategory()}>{editingCategoryId ? "Salvar categoria" : "Adicionar categoria"}</Button>{editingCategoryId && <Button variant="ghost" onClick={() => { setEditingCategoryId(undefined); setCategoryName(""); }}>Cancelar</Button>}</div></div>
+                <div className="space-y-2"><Label>{editingSubcategoryId ? "Editar subcategoria" : "Nova subcategoria"}</Label><Select value={subcategoryCategory} onValueChange={setSubcategoryCategory}><SelectTrigger><SelectValue placeholder="Categoria principal" /></SelectTrigger><SelectContent>{categories.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select><Input value={subcategoryName} onChange={e => setSubcategoryName(e.target.value)} placeholder="Ex.: Combustível" /><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={() => void addSubcategory()}>{editingSubcategoryId ? "Salvar subcategoria" : "Adicionar subcategoria"}</Button>{editingSubcategoryId && <Button variant="ghost" onClick={() => { setEditingSubcategoryId(undefined); setSubcategoryName(""); }}>Cancelar</Button>}</div></div>
               </div>
               {!categories.length && <div className="mt-4 rounded-lg border border-dashed p-4"><p className="text-sm text-muted-foreground">Comece com uma estrutura sugerida para moradia, alimentação, transporte, saúde, manutenção e reservas.</p><Button className="mt-3" variant="outline" disabled={busy} onClick={() => void seedCategories()}>Carregar categorias sugeridas</Button></div>}
-              <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{categories.map(item => <div key={item.id} className="rounded-lg border p-3"><p className="font-semibold">{item.name}</p><ul className="mt-2 space-y-1 text-sm text-muted-foreground">{subcategories.filter(sub => sub.category_id === item.id).map(sub => <li key={sub.id}>• {sub.name}</li>)}</ul></div>)}</div>
+              <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{categories.map(item => <div key={item.id} className="rounded-lg border p-3"><div className="flex items-start justify-between gap-2"><p className="font-semibold">{item.name}</p><Button size="sm" variant="ghost" onClick={() => { setEditingCategoryId(item.id); setCategoryName(item.name); }}>Editar</Button></div><ul className="mt-2 space-y-1 text-sm text-muted-foreground">{subcategories.filter(sub => sub.category_id === item.id).map(sub => <li key={sub.id} className="flex items-center justify-between gap-2"><span>• {sub.name}</span><Button size="sm" variant="ghost" onClick={() => { setEditingSubcategoryId(sub.id); setSubcategoryCategory(item.id); setSubcategoryName(sub.name); }}>Editar</Button></li>)}</ul></div>)}</div>
             </CardContent>
           </Card>
         </TabsContent>
