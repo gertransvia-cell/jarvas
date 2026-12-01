@@ -40,7 +40,7 @@ export function NewRevenueDialog({ onClose, onSaved, month, contractOnly=false, 
   const [count,setCount] = useState(detail('installments') || '12'); const [interest,setInterest] = useState('0'); const [fine,setFine] = useState('0');
   const [index,setIndex] = useState('Sem correção'); const [other,setOther] = useState('');
   const [source,setSource] = useState(detail('source')); const [benefit,setBenefit] = useState(detail('benefit')); const [original,setOriginal] = useState(detail('original'));
-  const [notes,setNotes] = useState(detail('notes')); const [files,setFiles] = useState<File[]>([]); const [busy,setBusy] = useState(false);
+  const [notes,setNotes] = useState(detail('notes')); const [incomeType,setIncomeType] = useState<'fixed'|'variable'|'seasonal'>(detail('planning_income_type')==='fixed'||detail('planning_income_type')==='seasonal'?detail('planning_income_type') as 'fixed'|'seasonal':'variable'); const [files,setFiles] = useState<File[]>([]); const [busy,setBusy] = useState(false);
   const create = useServerFn(createRevenue); const edit = useServerFn(editRevenue); const contract = useServerFn(createRevenueContract); const upload = useServerFn(uploadRevenueFile);
   const isContract=category==='Crediário';
   async function save(e:React.FormEvent) {
@@ -54,7 +54,7 @@ export function NewRevenueDialog({ onClose, onSaved, month, contractOnly=false, 
       } else {
         if (category==='Benefício' && (!source.trim() || !benefit.trim())) throw new Error('Informe fonte e número do benefício.');
         if (category==='Empréstimo Devolvido' && (!source.trim() || !original)) throw new Error('Informe de quem e a data original do empréstimo.');
-        const data = {title,category:category as typeof REVENUE_CATEGORIES[number],expected_cents:cents,first_due:due,recurring:category==='Empréstimo Devolvido'?true:recurring,details:{source,benefit,original,notes,installments:count}};
+        const data = {title,category:category as typeof REVENUE_CATEGORIES[number],expected_cents:cents,first_due:due,recurring:category==='Empréstimo Devolvido'?true:recurring,details:{source,benefit,original,notes,installments:count,planning_income_type:incomeType}};
         if (editing) await edit({ data: { ...data, id: editing.id } });
         else {
           const { id } = await create({ data });
@@ -71,6 +71,7 @@ export function NewRevenueDialog({ onClose, onSaved, month, contractOnly=false, 
       <Field label="Fonte de renda / descrição"><Input required maxLength={200} value={title} onChange={e=>setTitle(e.target.value)} /></Field>
       {isContract&&<><Field label="Nome do comprador"><Input required value={buyer} onChange={e=>setBuyer(e.target.value)} /></Field><div className="grid gap-4 sm:grid-cols-2"><Field label="CPF"><Input value={cpf} onChange={e=>setCpf(e.target.value)} /></Field><Field label="RG"><Input value={rg} onChange={e=>setRg(e.target.value)} /></Field></div></>}
       <div className="grid gap-4 sm:grid-cols-2"><Field label={isContract?'Valor total do contrato (R$)':'Valor previsto (R$)'}><Input required inputMode="decimal" value={value} onChange={e=>setValue(e.target.value)} placeholder="0,00" /></Field><Field label={isContract?'Primeiro vencimento':'Vencimento previsto'}><Input required type="date" value={due} onChange={e=>setDue(e.target.value)} /></Field></div>
+      {!isContract&&category!=="Benefício"&&<Choice label="Classificação no planejamento" value={incomeType} onChange={v=>setIncomeType(v as "fixed"|"variable"|"seasonal")} options={[{value:"fixed",label:"Fixa"},{value:"variable",label:"Variável"},{value:"seasonal",label:"Sazonal"}].map(o=>o.label)} />}
       {!isContract&&<label className="flex items-center gap-2 text-sm"><Checkbox checked={recurring} onCheckedChange={v=>setRecurring(v===true)} />Repetição mensal</label>}
       {category==='Benefício'&&<div className="grid gap-4 sm:grid-cols-2"><Field label="Fonte do benefício"><Input required value={source} onChange={e=>setSource(e.target.value)} /></Field><Field label="Número do benefício"><Input required value={benefit} onChange={e=>setBenefit(e.target.value)} /></Field></div>}
       {category==='Empréstimo Devolvido'&&<div className="grid gap-4 sm:grid-cols-2"><Field label="De quem"><Input required value={source} onChange={e=>setSource(e.target.value)} /></Field><Field label="Data original do empréstimo"><Input required type="date" value={original} onChange={e=>setOriginal(e.target.value)} /></Field><Field label="Número de parcelas"><Input type="number" min="1" value={count} onChange={e=>setCount(e.target.value)} /></Field></div>}
