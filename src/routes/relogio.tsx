@@ -103,11 +103,11 @@ function ClockPage() {
     if (!user?.email || !alarmState.isSuccess) return;
     const cloudAlarms = alarmState.data.payload?.alarms;
     if (Array.isArray(cloudAlarms)) {
-      setAlarms(cloudAlarms.filter((item): item is Alarm => !!item && typeof item.id === "string" && typeof item.time === "string" && /^\\d{2}:\\d{2}$/.test(item.time)));
+      setAlarms(cloudAlarms.filter((item): item is Alarm => !!item && typeof item.id === "string" && typeof item.time === "string" && /^\d{2}:\d{2}$/.test(item.time)));
     } else if (!localStorage.getItem("orion:clock-cloud-migrated:" + user.email)) {
       try {
         const parsed = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
-        if (Array.isArray(parsed)) setAlarms(parsed.filter((item): item is Alarm => item && typeof item.id === "string" && /^\\d{2}:\\d{2}$/.test(item.time)));
+        if (Array.isArray(parsed)) setAlarms(parsed.filter((item): item is Alarm => item && typeof item.id === "string" && /^\d{2}:\d{2}$/.test(item.time)));
       } catch { setAlarms([]); }
     }
     localStorage.setItem("orion:clock-cloud-migrated:" + user.email, "1");
