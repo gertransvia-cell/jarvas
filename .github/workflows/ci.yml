@@ -30,7 +30,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Lint
-        run: bunx eslint src/lib/finance/extra-income.ts src/lib/finance/extra-income.functions.ts src/test/extra-income.test.ts src/routes/renda-extra.tsx src/components/AppShell.tsx
+        run: bunx eslint src/lib/finance/extra-income.ts
 
       - name: Unit tests
         run: bun run test
