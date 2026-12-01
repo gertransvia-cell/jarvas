@@ -32,11 +32,12 @@ const expenseSchema = z.object({
 
 export const getExtraIncomeData = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => z.object({ from: date, to: date }).parse(v))
-  .handler(async ({ data, context }) => {
+  
+    const db = context.supabase as any;
     const [vehicles, shifts, expenses] = await Promise.all([
-      context.supabase.from("extra_income_vehicle_costs").select("*").order("created_at", { ascending: false }),
-      context.supabase.from("extra_income_shifts").select("*").gte("date", data.from).lte("date", data.to).order("date", { ascending: false }),
-      context.supabase.from("extra_income_expenses").select("*").gte("date", data.from).lte("date", data.to).order("date", { ascending: false }),
+      db.from("extra_income_vehicle_costs").select("*").order("created_at", { ascending: false }),
+      db.from("extra_income_shifts").select("*").gte("date", data.from).lte("date", data.to).order("date", { ascending: false }),
+      db.from("extra_income_expenses").select("*").gte("date", data.from).lte("date", data.to).order("date", { ascending: false }),
     ]);
     for (const result of [vehicles, shifts, expenses]) if (result.error) throw new Error(result.error.message);
     return { vehicles: vehicles.data ?? [], shifts: shifts.data ?? [], expenses: expenses.data ?? [] };
@@ -45,12 +46,13 @@ export const getExtraIncomeData = createServerFn({ method: "POST" }).middleware(
 export const saveExtraIncomeVehicle = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => vehicleSchema.extend({ id: z.string().uuid().optional() }).parse(v))
   .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
     const { id, ...values } = data;
     const cost = calculateVehicleCost(values as VehicleCostInput);
     const payload = { ...values, user_id: context.userId, calculated_cost_per_km_cents: cost.total_cents_per_km };
     const result = id
-      ? await context.supabase.from("extra_income_vehicle_costs").update(payload).eq("id", id).select("*").single()
-      : await context.supabase.from("extra_income_vehicle_costs").insert(payload).select("*").single();
+      ? await db.from("extra_income_vehicle_costs").update(payload).eq("id", id).select("*").single()
+      : await db.from("extra_income_vehicle_costs").insert(payload).select("*").single();
     if (result.error) throw new Error(result.error.message);
     return result.data;
   });
@@ -58,15 +60,16 @@ export const saveExtraIncomeVehicle = createServerFn({ method: "POST" }).middlew
 export const saveExtraIncomeShift = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => shiftSchema.parse(v))
   .handler(async ({ data, context }) => {
-    const { data: vehicle, error: vehicleError } = await context.supabase.from("extra_income_vehicle_costs")
+    const db = context.supabase as any;
+    const { data: vehicle, error: vehicleError } = await db.from("extra_income_vehicle_costs")
       .select("calculated_cost_per_km_cents").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (vehicleError) throw new Error(vehicleError.message);
     const cost = calculateShiftProfit(data.gross_cents, data.direct_expenses_cents, data.km_driven, vehicle?.calculated_cost_per_km_cents ?? 0, data.hours_worked);
     const { id, ...values } = data;
     const payload = { ...values, user_id: context.userId, ...cost };
     const result = id
-      ? await context.supabase.from("extra_income_shifts").update(payload).eq("id", id).select("*").single()
-      : await context.supabase.from("extra_income_shifts").insert(payload).select("*").single();
+      ? await db.from("extra_income_shifts").update(payload).eq("id", id).select("*").single()
+      : await db.from("extra_income_shifts").insert(payload).select("*").single();
     if (result.error) throw new Error(result.error.message);
     return result.data;
   });
@@ -74,19 +77,20 @@ export const saveExtraIncomeShift = createServerFn({ method: "POST" }).middlewar
 export const markExtraIncomeShiftPaid = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => z.object({ id: z.string().uuid(), payment_date: date }).parse(v))
   .handler(async ({ data, context }) => {
-    const { data: shift, error } = await context.supabase.from("extra_income_shifts").select("*").eq("id", data.id).single();
+    const db = context.supabase as any;
+    const { data: shift, error } = await db.from("extra_income_shifts").select("*").eq("id", data.id).single();
     if (error || !shift) throw new Error(error?.message ?? "Rota não encontrada.");
     const receivedCents = Number(shift.gross_cents);
     let revenueId = shift.revenue_entry_id as string | null;
     if (revenueId) {
-      const { error: updateError } = await context.supabase.from("revenue_entries").update({
+      const { error: updateError } = await db.from("revenue_entries").update({
         title: `Renda Extra — ${shift.platform} — ${shift.date}`, category: "Renda Extra",
         expected_cents: receivedCents, received_cents: receivedCents, due_date: shift.date,
         received_date: data.payment_date, note: `Rota Órion ${shift.id}`,
       }).eq("id", revenueId).eq("user_id", context.userId);
       if (updateError) throw new Error(updateError.message);
     } else {
-      const { data: entry, error: insertError } = await context.supabase.from("revenue_entries").insert({
+      const { data: entry, error: insertError } = await db.from("revenue_entries").insert({
         user_id: context.userId, title: `Renda Extra — ${shift.platform} — ${shift.date}`,
         category: "Renda Extra", expected_cents: receivedCents, due_date: shift.date,
         received_cents: receivedCents, received_date: data.payment_date, note: `Rota Órion ${shift.id}`,
@@ -94,7 +98,7 @@ export const markExtraIncomeShiftPaid = createServerFn({ method: "POST" }).middl
       if (insertError || !entry) throw new Error(insertError?.message ?? "Falha ao consolidar receita.");
       revenueId = entry.id;
     }
-    const { error: updateShiftError } = await context.supabase.from("extra_income_shifts").update({
+    const { error: updateShiftError } = await db.from("extra_income_shifts").update({
       status: "paga", payment_date: data.payment_date, revenue_entry_id: revenueId,
     }).eq("id", data.id).eq("user_id", context.userId);
     if (updateShiftError) throw new Error(updateShiftError.message);
@@ -104,7 +108,8 @@ export const markExtraIncomeShiftPaid = createServerFn({ method: "POST" }).middl
 export const createExtraIncomeExpense = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => expenseSchema.parse(v))
   .handler(async ({ data, context }) => {
-    const { data: expense, error } = await context.supabase.from("extra_income_expenses")
+    const db = context.supabase as any;
+    const { data: expense, error } = await db.from("extra_income_expenses")
       .insert({ ...data, user_id: context.userId }).select("*").single();
     if (error) throw new Error(error.message);
     return expense;
@@ -117,9 +122,10 @@ export const uploadExtraIncomeReceipt = createServerFn({ method: "POST" }).middl
     base64: z.string().max(2_000_000),
   }).refine(v => Boolean(v.shift_id) !== Boolean(v.expense_id)).parse(v))
   .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
     const table = data.shift_id ? "extra_income_shifts" : "extra_income_expenses";
     const id = data.shift_id ?? data.expense_id;
-    const { data: owner } = await context.supabase.from(table).select("id").eq("id", id).single();
+    const { data: owner } = await db.from(table).select("id").eq("id", id).single();
     if (!owner) throw new Error("Registro não encontrado.");
     const bytes = Uint8Array.from(atob(data.base64), c => c.charCodeAt(0));
     const prefix = data.mime === "application/pdf" ? [37,80,68,70] : data.mime === "image/png" ? [137,80,78,71,13,10,26,10] : data.mime === "image/jpeg" ? [255,216,255] : [82,73,70,70];
@@ -128,7 +134,7 @@ export const uploadExtraIncomeReceipt = createServerFn({ method: "POST" }).middl
     const path = `renda-extra/${context.userId}/${crypto.randomUUID()}-${data.name.replace(/[^\w.-]/g,"_")}`;
     const { error: uploadError } = await context.supabase.storage.from("comprovantes").upload(path, bytes, { contentType: data.mime, upsert: false });
     if (uploadError) throw new Error(uploadError.message);
-    const { error: updateError } = await context.supabase.from(table).update({ receipt_storage_path: path }).eq("id", id);
+    const { error: updateError } = await db.from(table).update({ receipt_storage_path: path }).eq("id", id);
     if (updateError) throw new Error(updateError.message);
     const { data: signed, error: signedError } = await context.supabase.storage.from("comprovantes").createSignedUrl(path, 3600);
     if (signedError) throw new Error(signedError.message);

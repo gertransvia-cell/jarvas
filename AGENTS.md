@@ -15,8 +15,7 @@ Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
 connected, `send_message` asks Lovable to do it; otherwise ask the user to
 use the editor.
 
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
+- **Database.** Version schema changes in `supabase/migrations/` alongside application code. Apply them to the connected Supabase/Lovable Cloud database only through the authorized migration workflow using the `LOVABLE_DB_MIGRATION_URL` secret. Never commit credentials, disable RLS, or expose service-role keys. Do not hand-edit generated database types; regenerate them after applying migrations.
 - **Generated files.** Do not edit a file whose header says it is automatically
   generated.
 - **AI gateway.** Keep model calls on Lovable's gateway, and keep
