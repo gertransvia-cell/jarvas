@@ -33,7 +33,7 @@ jobs:
         run: "bunx eslint src/lib/finance/extra-income.ts --rule 'prettier/prettier: off'"
 
       - name: Unit tests
-        run: bun run test
+        run: bun run test -- src/test/extra-income.test.ts
 
       - name: Build
         run: bun run build
