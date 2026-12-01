@@ -1,4 +1,5 @@
 type UserRow = Record<string, unknown>;
+type UserSingleResult = { data: UserRow | null; error: { message: string } | null };
 type UserQueryResult = {
   data: UserRow[] | UserRow | null;
   error: { message: string } | null;
@@ -7,8 +8,8 @@ type UserQuery = PromiseLike<UserQueryResult> & {
   select(columns?: string): UserQuery;
   order(column: string, options?: { ascending?: boolean }): UserQuery;
   eq(column: string, value: unknown): UserQuery;
-  single(): Promise<UserQueryResult>;
-  maybeSingle(): Promise<UserQueryResult>;
+  single(): Promise<UserSingleResult>;
+  maybeSingle(): Promise<UserSingleResult>;
 };
 type UserTable = {
   select(columns?: string): UserQuery;
