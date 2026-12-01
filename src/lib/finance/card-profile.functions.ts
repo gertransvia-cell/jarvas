@@ -154,7 +154,10 @@ export const getConfirmedCardInvoiceLinks = createServerFn({ method: "GET" })
  */
 export const previewFutureCardInstallments = createServerFn({method:"GET"})
   .middleware([requireSupabaseAuth])
-  .inputValidator((input:unknown)=>z.object({year:z.number().int().min(2026).max(2100)}).parse(input))
+  .inputValidator((input:unknown)=>z.object({
+    year:z.number().int().min(2026).max(2100),
+    throughYear:z.number().int().min(2026).max(2100).optional(),
+  }).refine(v=>(v.throughYear??v.year)>=v.year,"Horizonte de projeção inválido.").parse(input))
   .handler(async({data,context})=>{
     const {supabase,userId}=context;
     const {data:profiles,error}=await (supabase as any).from("finance_account_profiles")
@@ -176,11 +179,12 @@ export const previewFutureCardInstallments = createServerFn({method:"GET"})
       linkedCards.push({accountId:profile.account_id,annualExpenseId:profile.annual_expense_id,templateId:row.source_template_id??row.id,creditor:row.creditor,dueDay:row.due_day??null});
       try{
         const txs=await fetchAuthorizedCardInstallments(userId,profile.account_id);
-        for(const item of projectCardInstallments(txs,data.year,data.year).filter(x=>x.year===data.year))
-          forecasts.push({accountId:profile.account_id,annualExpenseId:profile.annual_expense_id,creditor:row.creditor,month:item.month,
+        const throughYear=data.throughYear??data.year;
+        for(const item of projectCardInstallments(txs,data.year,throughYear).filter(x=>x.year>=data.year&&x.year<=throughYear))
+          forecasts.push({accountId:profile.account_id,annualExpenseId:profile.annual_expense_id,creditor:row.creditor,year:item.year,month:item.month,
             expected_cents:item.expected_cents,installments:item.installments});
       }catch(e){warnings.push(`${row.creditor}: ${e instanceof Error?e.message:"falha ao consultar parcelas"}`);}
     }
-    return {year:data.year,forecasts,linkedCards,warnings,
+    return {year:data.year,throughYear:data.throughYear??data.year,forecasts,linkedCards,warnings,
       note:"Previsão informativa de parcelas conhecidas, sujeita a revisão. Não substitui faturas fechadas nem lançamentos manuais."};
   });
