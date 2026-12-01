@@ -16,7 +16,7 @@ import { previewFutureCardInstallments } from "@/lib/finance/card-profile.functi
 import {
   getPlanningWorkspace, savePlanningCategory, savePlanningSubcategory,
   archivePlanningCategory, archivePlanningSubcategory,
-  seedPlanningCategories, savePlanningForecast, savePlanningBenefit,
+  seedPlanningCategories, savePlanningForecast, savePlanningForecastBatch, savePlanningBenefit,
   savePlanningBenefitMovement, savePlanningCreditUse,
 } from "@/lib/finance/planning.functions";
 
@@ -74,6 +74,7 @@ function PlanningPage() {
   const queryClient = useQueryClient();
   const [year, setYear] = useState(Number(todayPeriod.slice(0, 4)));
   const [forecast, setForecast] = useState({ ...emptyForecast, id: undefined as string | undefined });
+  const [monthlyForecast, setMonthlyForecast] = useState({ categoryId: "", subcategoryId: "", title: "", values: {} as Record<string, string> });
   const [categoryName, setCategoryName] = useState("");
   const [editingCategoryId, setEditingCategoryId] = useState<string | undefined>();
   const [subcategoryCategory, setSubcategoryCategory] = useState("");
@@ -92,6 +93,7 @@ function PlanningPage() {
   const archiveSubcategoryFn = useServerFn(archivePlanningSubcategory);
   const seedFn = useServerFn(seedPlanningCategories);
   const forecastFn = useServerFn(savePlanningForecast);
+  const forecastBatchFn = useServerFn(savePlanningForecastBatch);
   const benefitFn = useServerFn(savePlanningBenefit);
   const movementFn = useServerFn(savePlanningBenefitMovement);
   const creditFn = useServerFn(savePlanningCreditUse);
@@ -286,6 +288,25 @@ function PlanningPage() {
       if (forecast.id === item.id) setForecast({ ...emptyForecast, id: undefined });
     }, "Previsão cancelada no planejamento.");
   }
+  async function addMonthlyForecast() {
+    const entries = Object.entries(monthlyForecast.values).flatMap(([month, raw]) => {
+      if (!raw.trim()) return [];
+      const plannedCents = parseBRL(raw);
+      return plannedCents == null ? [{ period: String(year) + "-" + month, plannedCents: -1 }] : [{ period: String(year) + "-" + month, plannedCents }];
+    });
+    if (!monthlyForecast.categoryId || !monthlyForecast.title.trim() || !entries.length ||
+        entries.some(item => item.plannedCents < 0)) {
+      return toast.error("Informe categoria, descrição e pelo menos um valor mensal válido.");
+    }
+    await runSave(async () => {
+      const result = await forecastBatchFn({ data: {
+        categoryId: monthlyForecast.categoryId, subcategoryId: monthlyForecast.subcategoryId || null,
+        title: monthlyForecast.title.trim(), entries,
+      } });
+      setMonthlyForecast({ categoryId: monthlyForecast.categoryId, subcategoryId: monthlyForecast.subcategoryId, title: "", values: {} });
+      toast.message(result.created + " previsões mensais cadastradas.");
+    }, "Distribuição mensal cadastrada.");
+  }
   async function addBenefit() {
     const openingBalanceCents = parseBRL(benefit.opening);
     if (!benefit.name.trim() || openingBalanceCents == null) return toast.error("Informe o benefício e um saldo inicial válido.");
@@ -430,6 +451,23 @@ function PlanningPage() {
                 <div><Label>Mês realizado (se diferente)</Label><Input type="month" value={forecast.actualPeriod} onChange={e => setForecast(v => ({ ...v, actualPeriod: e.target.value }))} /></div>
               </div>
               <div className="mt-4 flex flex-wrap gap-2"><Button disabled={busy} onClick={() => void addForecast()}>{forecast.id ? "Salvar alterações" : "Salvar previsão"}</Button>{forecast.id && <Button variant="ghost" onClick={() => setForecast({ ...emptyForecast, id: undefined })}>Cancelar edição</Button>}</div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Distribuir previsão ao longo do ano</CardTitle><CardDescription>Cadastre uma necessidade uma única vez e informe valores diferentes para cada mês. Deixe em branco os meses sem previsão.</CardDescription></CardHeader>
+            <CardContent>
+              <div className="grid gap-3 md:grid-cols-3">
+                <div><Label>Categoria</Label><Select value={monthlyForecast.categoryId} onValueChange={value => setMonthlyForecast(v => ({ ...v, categoryId: value, subcategoryId: "" }))}><SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{categories.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div>
+                <div><Label>Subcategoria</Label><Select value={monthlyForecast.subcategoryId} onValueChange={value => setMonthlyForecast(v => ({ ...v, subcategoryId: value }))}><SelectTrigger><SelectValue placeholder="Opcional" /></SelectTrigger><SelectContent>{subcategories.filter(item => item.category_id === monthlyForecast.categoryId).map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div>
+                <div><Label>Necessidade</Label><Input value={monthlyForecast.title} onChange={e => setMonthlyForecast(v => ({ ...v, title: e.target.value }))} placeholder="Ex.: Combustível" /></div>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {MONTHS.map((month, index) => {
+                  const key = String(index + 1).padStart(2, "0");
+                  return <div key={key}><Label>{month}/{year}</Label><Input inputMode="decimal" value={monthlyForecast.values[key] ?? ""} onChange={e => setMonthlyForecast(v => ({ ...v, values: { ...v.values, [key]: e.target.value } }))} placeholder="R$ —" /></div>;
+                })}
+              </div>
+              <Button className="mt-4" disabled={busy} onClick={() => void addMonthlyForecast()}>Salvar previsões dos meses preenchidos</Button>
             </CardContent>
           </Card>
           <Card>
