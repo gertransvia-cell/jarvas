@@ -156,6 +156,9 @@ function PlanningPage() {
   })), [periods, data, benefitLedger.offsets]);
   const yearMonths = monthly.filter(item => item.period.startsWith(String(year) + "-"));
   const yearIncome = sumBy(yearMonths, item => item.incomeExpectedCents);
+  const yearFixedIncome = sumBy(yearMonths, item => item.fixedIncomeExpectedCents);
+  const yearVariableIncome = sumBy(yearMonths, item => item.variableIncomeExpectedCents);
+  const yearSeasonalIncome = sumBy(yearMonths, item => item.seasonalIncomeExpectedCents);
   const yearObligations = sumBy(yearMonths, item => item.obligationsExpectedCents);
   const yearNeeds = sumBy(yearMonths, item => item.needsAfterBenefitsCents);
   const yearBudget = sumBy(yearMonths, item => item.budgetResultCents);
@@ -379,6 +382,11 @@ function PlanningPage() {
         <SummaryCard title={yearBudget >= 0 ? "Superávit orçamentário" : "Déficit orçamentário"} cents={Math.abs(yearBudget)} description="Receitas previstas menos obrigações e necessidades." tone={yearBudget >= 0 ? "positive" : "negative"} />
       </div>
 
+      <div className="grid gap-3 md:grid-cols-3">
+        <SummaryCard title="Renda fixa prevista" cents={yearFixedIncome} description="Fontes marcadas como fixas no cadastro de receitas." />
+        <SummaryCard title="Renda variável prevista" cents={yearVariableIncome} description="Fontes variáveis e receitas sem classificação explícita." />
+        <SummaryCard title="Renda sazonal prevista" cents={yearSeasonalIncome} description="Fontes sazonais informadas no cadastro de receitas." />
+      </div>
       <div className="grid gap-3 md:grid-cols-3">
         <SummaryCard title={yearCash >= 0 ? "Superávit de caixa realizado" : "Déficit de caixa realizado"} cents={Math.abs(yearCash)} description="Recebimentos e pagamentos efetivos mais necessidades realizadas." tone={yearCash >= 0 ? "positive" : "negative"} />
         <SummaryCard title="Crédito utilizado" cents={yearCredit} description="Crédito usado para fechar meses e financiar compras, sem virar renda." />
