@@ -161,9 +161,12 @@ function PlanningPage() {
   const categories = data?.categories ?? [];
   const subcategories = data?.subcategories ?? [];
   const categoryReport = categories.map(category => {
-    const entries = (data?.forecasts ?? []).filter(item => item.categoryId === category.id && item.period.startsWith(String(year) + "-"));
-    const planned = sumBy(entries, item => item.plannedCents);
-    const actual = sumBy(entries, item => item.actualCents ?? 0);
+    const entries = (data?.forecasts ?? []).filter(item => item.categoryId === category.id &&
+      (item.period.startsWith(String(year) + "-") || item.actualPeriod?.startsWith(String(year) + "-")));
+    const planned = sumBy(entries.filter(item => item.period.startsWith(String(year) + "-")), item => item.plannedCents);
+    const actual = sumBy(entries.filter(item =>
+      (item.actualPeriod ?? (item.actualCents != null ? item.period : "")).startsWith(String(year) + "-")),
+      item => item.actualCents ?? 0);
     const offsets = benefitLedger.offsets.filter(item => item.categoryId === category.id && item.period.startsWith(String(year) + "-"));
     const plannedBenefit = sumBy(offsets, item => item.plannedCents);
     const actualBenefit = sumBy(offsets, item => item.actualCents);
