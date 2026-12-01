@@ -29,11 +29,11 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Lint
-        run: "bunx eslint src/lib/finance/extra-income.ts --rule 'prettier/prettier: off'"
+      - name: Lint agenda integration
+        run: bunx eslint src/routes/agenda.tsx src/routes/relogio.tsx src/routes/calculadora.tsx src/lib/finance/calculator.ts src/test/calculator.test.ts
 
       - name: Unit tests
-        run: bun run test -- src/test/extra-income.test.ts
+        run: bun run test -- src/test/extra-income.test.ts src/test/calculator.test.ts
 
       - name: Build
         run: bun run build
