@@ -61,8 +61,12 @@ function playTone(tone: AlarmTone) {
       oscillator.start(start+index*0.15);oscillator.stop(start+index*0.15+0.42);
     });
   };
-  burst();
   const timer = window.setInterval(burst,2200);
+  if (context.state === "suspended") {
+    void context.resume().then(burst).catch(() => undefined);
+  } else {
+    burst();
+  }
   return () => { stopped=true;window.clearInterval(timer);void context.close(); };
 }
 
@@ -86,6 +90,8 @@ function ClockPage() {
   const [notificationPermission,setNotificationPermission] = useState<NotificationPermission | "unsupported">("default");
   const stopSoundRef = useRef<() => void>(() => undefined);
   const firedRef = useRef<Set<string>>(new Set());
+  const stopwatchStartedAtRef = useRef<number | null>(null);
+  const timerEndsAtRef = useRef<number | null>(null);
 
   useEffect(() => {
     try {
@@ -104,8 +110,12 @@ function ClockPage() {
     const timer=window.setInterval(()=>{
       const date=new Date();
       setNow(date);
-      if(running) setElapsed(value=>value+1);
-      setRemaining(value=>value===null?null:Math.max(0,value-1));
+      if (running && stopwatchStartedAtRef.current !== null) {
+        setElapsed(Math.floor((date.getTime() - stopwatchStartedAtRef.current) / 1000));
+      }
+      if (remaining !== null && timerEndsAtRef.current !== null) {
+        setRemaining(Math.max(0, Math.ceil((timerEndsAtRef.current - date.getTime()) / 1000)));
+      }
       const current=localParts(date);
       const due=alarms.find(alarm=>{
         if(!alarm.enabled) return false;
@@ -127,7 +137,7 @@ function ClockPage() {
       }
     },1000);
     return ()=>window.clearInterval(timer);
-  },[alarms,running]);
+  },[alarms,running,remaining]);
 
   useEffect(()=>{
     stopSoundRef.current();
@@ -139,6 +149,33 @@ function ClockPage() {
   useEffect(()=>{
     if(remaining===0){setNotice("Temporizador concluído");setRemaining(null);}
   },[remaining]);
+
+  function startStopwatch() {
+    stopwatchStartedAtRef.current = Date.now() - elapsed * 1000;
+    setRunning(true);
+  }
+  function pauseStopwatch() {
+    if (stopwatchStartedAtRef.current !== null) {
+      setElapsed(Math.floor((Date.now() - stopwatchStartedAtRef.current) / 1000));
+    }
+    stopwatchStartedAtRef.current = null;
+    setRunning(false);
+  }
+  function resetStopwatch() {
+    stopwatchStartedAtRef.current = null;
+    setRunning(false);
+    setElapsed(0);
+    setLaps([]);
+  }
+  function startTimer() {
+    const seconds = Math.max(1, Math.min(1440, duration)) * 60;
+    timerEndsAtRef.current = Date.now() + seconds * 1000;
+    setRemaining(seconds);
+  }
+  function cancelTimer() {
+    timerEndsAtRef.current = null;
+    setRemaining(null);
+  }
 
   function addAlarm(){
     setAlarms(previous=>[...previous,{id:crypto.randomUUID(),name:alarmName.trim(),time:alarmTime,repeatDays:[...repeatDays],enabled:true,soundEnabled:true,soundTone}]);
@@ -163,8 +200,8 @@ function ClockPage() {
       {ringing&&<div role="alertdialog" aria-label="Alarme tocando" className="mb-5 rounded-xl border-2 border-primary bg-card p-5 shadow-lg"><div className="flex items-center gap-2 text-lg font-bold"><Bell className="size-5"/> {ringing.name||"Alarme"} · {ringing.time}</div><p className="mt-1 text-sm text-muted-foreground">O alarme está tocando.</p><div className="mt-4 flex gap-2"><Button onClick={stopAlarm}>Desligar</Button><Button variant="outline" onClick={snoozeAlarm}>Adiar 5 minutos</Button></div></div>}
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-2xl border bg-card p-5"><h2 className="font-semibold">Relógio de Brasília</h2><p className="mt-3 text-4xl font-bold tabular-nums sm:text-5xl">{now.toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo"})}</p><p className="mt-2 text-sm capitalize text-muted-foreground">{now.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"America/Sao_Paulo"})}</p></section>
-        <section className="rounded-2xl border bg-card p-5"><div className="flex items-center gap-2"><Timer className="size-4"/><h2 className="font-semibold">Cronômetro</h2></div><p className="my-4 text-4xl font-bold tabular-nums">{show(elapsed)}</p><div className="flex flex-wrap gap-2"><Button onClick={()=>setRunning(value=>!value)}>{running?<Pause className="mr-1 size-4"/>:<Play className="mr-1 size-4"/>}{running?"Pausar":"Iniciar"}</Button><Button variant="outline" onClick={()=>setLaps(values=>[elapsed,...values])} disabled={!running}>Volta</Button><Button variant="outline" onClick={()=>{setRunning(false);setElapsed(0);setLaps([]);}}><RotateCcw className="mr-1 size-4"/> Zerar</Button></div>{laps.length>0&&<ol className="mt-4 max-h-36 space-y-1 overflow-auto text-sm">{laps.map((value,index)=><li key={index} className="flex justify-between"><span>Volta {laps.length-index}</span><span className="font-mono tabular-nums">{show(value)}</span></li>)}</ol>}</section>
-        <section className="rounded-2xl border bg-card p-5"><div className="flex items-center gap-2"><Timer className="size-4"/><h2 className="font-semibold">Temporizador</h2></div><label className="mt-3 flex items-center gap-2 text-sm">Minutos <input className="w-24 rounded-lg border bg-background p-2" type="number" min={1} max={1440} value={duration} onChange={event=>setDuration(Number(event.target.value))}/></label><p className="my-4 text-4xl font-bold tabular-nums">{show(remaining??Math.max(1,duration)*60)}</p><div className="flex gap-2"><Button onClick={()=>setRemaining(Math.max(1,Math.min(1440,duration))*60)}>Iniciar</Button><Button variant="outline" onClick={()=>setRemaining(null)}>Cancelar</Button></div></section>
+        <section className="rounded-2xl border bg-card p-5"><div className="flex items-center gap-2"><Timer className="size-4"/><h2 className="font-semibold">Cronômetro</h2></div><p className="my-4 text-4xl font-bold tabular-nums">{show(elapsed)}</p><div className="flex flex-wrap gap-2"><Button onClick={running ? pauseStopwatch : startStopwatch}>{running?<Pause className="mr-1 size-4"/>:<Play className="mr-1 size-4"/>}{running?"Pausar":"Iniciar"}</Button><Button variant="outline" onClick={()=>setLaps(values=>[elapsed,...values])} disabled={!running}>Volta</Button><Button variant="outline" onClick={resetStopwatch}><RotateCcw className="mr-1 size-4"/> Zerar</Button></div>{laps.length>0&&<ol className="mt-4 max-h-36 space-y-1 overflow-auto text-sm">{laps.map((value,index)=><li key={index} className="flex justify-between"><span>Volta {laps.length-index}</span><span className="font-mono tabular-nums">{show(value)}</span></li>)}</ol>}</section>
+        <section className="rounded-2xl border bg-card p-5"><div className="flex items-center gap-2"><Timer className="size-4"/><h2 className="font-semibold">Temporizador</h2></div><label className="mt-3 flex items-center gap-2 text-sm">Minutos <input className="w-24 rounded-lg border bg-background p-2" type="number" min={1} max={1440} value={duration} onChange={event=>setDuration(Number(event.target.value))}/></label><p className="my-4 text-4xl font-bold tabular-nums">{show(remaining??Math.max(1,duration)*60)}</p><div className="flex gap-2"><Button onClick={startTimer}>Iniciar</Button><Button variant="outline" onClick={cancelTimer}>Cancelar</Button></div></section>
         <section className="rounded-2xl border bg-card p-5 lg:row-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><AlarmClock className="size-4"/><h2 className="font-semibold">Despertadores</h2></div><Button size="sm" variant="outline" onClick={()=>void enableNotifications()} disabled={notificationPermission==="unsupported"||notificationPermission==="granted"}>{notificationPermission==="granted"?<Bell className="mr-1 size-4"/>:<BellOff className="mr-1 size-4"/>}{notificationPermission==="granted"?"Notificações ativadas":notificationPermission==="denied"?"Permissão negada":"Ativar notificações"}</Button></div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium">Nome<input value={alarmName} onChange={event=>setAlarmName(event.target.value)} maxLength={60} placeholder="Ex.: Acordar" className="mt-1 h-10 w-full rounded-lg border bg-background px-3 text-sm"/></label><label className="text-xs font-medium">Horário<input type="time" value={alarmTime} onChange={event=>setAlarmTime(event.target.value)} className="mt-1 h-10 w-full rounded-lg border bg-background px-3 text-sm"/></label></div>
