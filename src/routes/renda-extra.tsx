@@ -46,7 +46,11 @@ function ExtraIncomePage() {
   const saveVehicle = useServerFn(saveExtraIncomeVehicle);
   const addExpense = useServerFn(createExtraIncomeExpense);
   const markPaid = useServerFn(markExtraIncomeShiftPaid);
-  const query = useQuery({ queryKey: ["extra-income", from, to], queryFn: () => load({ data: { from, to } }), enabled: !!user });
+  const query = useQuery({
+    queryKey: ["extra-income", from, to],
+    queryFn: () => load({ data: { from, to } }),
+    enabled: !!user,
+  });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["extra-income"] });
   const shiftMutation = useMutation({ mutationFn: saveShift, onSuccess: () => { toast.success("Rota salva."); refresh(); }, onError: e => toast.error(e.message) });
   const vehicleMutation = useMutation({ mutationFn: saveVehicle, onSuccess: () => { toast.success("Parâmetros do veículo salvos."); refresh(); }, onError: e => toast.error(e.message) });
