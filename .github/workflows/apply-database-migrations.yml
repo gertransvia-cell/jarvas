@@ -1,0 +1,57 @@
+name: Apply database migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type APPLY to execute the pending migrations against the configured database"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Apply versioned SQL migrations
+    if: ${{ inputs.confirm == 'APPLY' }}
+    runs-on: ubuntu-latest
+    environment: database-migrations
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate database secret
+        env:
+          DATABASE_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Configure LOVABLE_DB_MIGRATION_URL in the database-migrations GitHub environment."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Apply migrations in filename order
+        env:
+          DATABASE_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+          PGSSLMODE: require
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          migrations=(supabase/migrations/*.sql)
+          if [ "${#migrations[@]}" -eq 0 ]; then
+            echo "No SQL migrations found."
+            exit 0
+          fi
+          for migration in "${migrations[@]}"; do
+            echo "Applying $migration"
+            psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --single-transaction --file "$migration"
+          done
