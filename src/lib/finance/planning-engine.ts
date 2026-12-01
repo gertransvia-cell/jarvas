@@ -71,12 +71,12 @@ function assertPeriod(period: string): void {
 function sum(values: number[]): number { return values.reduce((total, value) => total + value, 0); }
 
 /** Deduplica espelhos técnicos: a mesma origem nunca é somada duas vezes. */
-function uniqueBySource<T extends { sourceKey: string }>(entries: T[], getAmount: (entry: T) => number): T[] {
+function uniqueBySource<T extends { sourceKey: string }>(entries: T[], merge: (previous: T, next: T) => T): T[] {
   const byKey = new Map<string, T>();
   for (const entry of entries) {
     if (!entry.sourceKey.trim()) throw new Error("Registro financeiro sem chave de origem.");
     const previous = byKey.get(entry.sourceKey);
-    if (!previous || getAmount(entry) > getAmount(previous)) byKey.set(entry.sourceKey, entry);
+    byKey.set(entry.sourceKey, previous ? merge(previous, entry) : entry);
   }
   return [...byKey.values()];
 }
@@ -109,8 +109,13 @@ export function calculateBenefitLedger(input: {
     let plannedBalance = cents(benefit.openingBalanceCents);
     let actualBalance = cents(benefit.openingBalanceCents);
     for (const period of periods) {
+      if (benefit.validThrough && period > benefit.validThrough) {
+        plannedBalance = 0;
+        actualBalance = 0;
+      }
       const openingPlannedCents = plannedBalance, openingActualCents = actualBalance;
-      const current = input.movements.filter(m => m.benefitId === benefit.id && m.period === period);
+      const current = input.movements.filter(m => m.benefitId === benefit.id && m.period === period)
+        .sort((a, b) => a.id.localeCompare(b.id));
       const credits = current.filter(m => m.kind === "credit");
       const expiries = current.filter(m => m.kind === "expiry");
       const uses = current.filter(m => m.kind === "use");
@@ -137,11 +142,19 @@ export function calculateBenefitLedger(input: {
         previous.plannedCents += plannedApplied; previous.actualCents += actualApplied;
         offsets.set(key, previous);
       }
-      if (benefit.validThrough && period > benefit.validThrough) { plannedBalance = 0; actualBalance = 0; }
+      let expiredPlannedTotal = expiredPlannedCents;
+      let expiredActualTotal = expiredActualCents;
+      if (benefit.validThrough === period) {
+        expiredPlannedTotal += plannedBalance;
+        expiredActualTotal += actualBalance;
+        plannedBalance = 0;
+        actualBalance = 0;
+      }
       balances.push({
         benefitId: benefit.id, period, openingPlannedCents, openingActualCents,
         creditedPlannedCents, creditedActualCents, usedPlannedCents, usedActualCents,
-        expiredPlannedCents, expiredActualCents, closingPlannedCents: plannedBalance,
+        expiredPlannedCents: expiredPlannedTotal, expiredActualCents: expiredActualTotal,
+        closingPlannedCents: plannedBalance,
         closingActualCents: actualBalance, unfulfilledPlannedUseCents, unfulfilledActualUseCents,
       });
     }
@@ -153,11 +166,20 @@ export function calculatePlanningMonth(input: PlanningMonthInput): PlanningMonth
   assertPeriod(input.period);
   const incomes = uniqueBySource(
     input.incomes.filter(entry => entry.period === input.period && entry.confidence !== "possible"),
-    entry => cents(entry.expectedCents),
+    (previous, next) => ({
+      ...previous,
+      expectedCents: Math.max(cents(previous.expectedCents), cents(next.expectedCents)),
+      receivedCents: Math.max(cents(previous.receivedCents), cents(next.receivedCents)),
+      confidence: previous.confidence === "confirmed" || next.confidence === "confirmed" ? "confirmed" : "probable",
+    }),
   );
   const obligations = uniqueBySource(
     input.obligations.filter(entry => entry.period === input.period),
-    entry => cents(entry.expectedCents),
+    (previous, next) => ({
+      ...previous,
+      expectedCents: Math.max(cents(previous.expectedCents), cents(next.expectedCents)),
+      paidCents: Math.max(cents(previous.paidCents), cents(next.paidCents)),
+    }),
   );
   const forecasts = input.forecasts.filter(entry => entry.period === input.period);
   const forecastIds = new Set<string>();
