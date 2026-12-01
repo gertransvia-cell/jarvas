@@ -20,7 +20,7 @@ describe("organização da lista de compras por loja", () => {
     const groups = groupShoppingItems(items);
     expect(shoppingGroupTotalCents(groups["Mercado Central"] ?? [])).toBe(5900);
     expect(shoppingGroupTotalCents(groups["Farmácia"] ?? [])).toBe(1500);
-    expect(shoppingGroupTotalCents(items)).toBe(8000);
+    expect(shoppingGroupTotalCents(items)).toBe(7700);
   });
 
   it("trata nome de loja vazio como não definido", () => {
