@@ -61,7 +61,7 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" })
         .eq("user_id", userId).gte("due_date", startDate).lt("due_date", endDate).order("due_date").order("id")),
       pages(() => supabase.from("revenue_entries").select("id,category,due_date,expected_cents,received_cents,received_date,title,contract_id,source_id")
         .eq("user_id", userId).gte("received_date", startDate).lt("received_date", endDate).order("received_date").order("id")),
-      pages(() => supabase.from("annual_expenses").select("id,year,creditor,expense_kind,expense_source,source_contract_id,consumption_value_type")
+      pages(() => supabase.from("annual_expenses").select("id,year,creditor,expense_kind,expense_source,source_contract_id,source_template_id,consumption_value_type")
         .eq("user_id", userId).gte("year", fromYear).lte("year", toYear).order("year").order("position")),
       pages(() => supabase.from("finance_bills").select("id,source_annual_id,source_period,contract_id,installment_number,creditor,description,due_date,expected_cents,paid_cents,paid_date,is_settled,expense_kind")
         .eq("user_id", userId).gte("due_date", startDate).lt("due_date", endDate).order("due_date").order("id")),
@@ -232,6 +232,9 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" })
       })),
       cardSnapshots: cardSnapshots ?? [], cardLimits: cardLimits ?? [],
       cardProfiles: profiles ?? [],
+      annualCardLinks: (annualRows as any[]).filter(row => row.expense_source === "card").map(row => ({
+        id: row.id, templateId: row.source_template_id ?? row.id, year: row.year, creditor: row.creditor,
+      })),
       contracts: (contracts as any[]).map(row => ({ id: row.id, name: row.name, description: row.description, archivedAt: row.archived_at })),
     };
   });
