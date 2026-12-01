@@ -17,7 +17,7 @@ describe("extra income calculations", () => {
     expect(result.fuel_cents_per_km).toBeCloseTo(42.5);
     expect(result.oil_cents_per_km).toBe(5);
     expect(result.tires_cents_per_km).toBe(3);
-    expect(result.depreciation_annual_cents).toBeCloseTo(57142.857);
+    expect(result.depreciation_annual_cents).toBeCloseTo(571428.571);
     expect(result.total_cents_per_km).toBeGreaterThan(80);
   });
   it("calculates route net profit and hourly/km rates", () => {

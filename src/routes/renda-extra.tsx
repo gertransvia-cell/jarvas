@@ -12,14 +12,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Line, LineChart } from "recharts";
 import { Coins, Gauge, Clock3, TrendingUp, Truck, Wallet } from "lucide-react";
-import { brlToCents, calculateShiftProfit, calculateVehicleCost, centsToBRL } from "@/lib/finance/extra-income";
+import { brlToCents, calculateVehicleCost, centsToBRL } from "@/lib/finance/extra-income";
 import { createExtraIncomeExpense, getExtraIncomeData, markExtraIncomeShiftPaid, saveExtraIncomeShift, saveExtraIncomeVehicle } from "@/lib/finance/extra-income.functions";
 
 export const Route = createFileRoute("/renda-extra")({ ssr: false, component: ExtraIncomePage });
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 const firstDay = () => today().slice(0, 8) + "01";
-const moneyInput = (value: number) => (value / 100).toFixed(2).replace(".", ",");
 const platforms = ["Mercado Livre","Amazon","Shopee","Uber","99 Pop","Particular","Outro"] as const;
 
 function ExtraIncomePage() {
@@ -55,7 +54,6 @@ function ExtraIncomePage() {
   const paidMutation = useMutation({ mutationFn: markPaid, onSuccess: () => { toast.success("Receita consolidada em Receitas."); refresh(); }, onError: e => toast.error(e.message) });
   const rows = query.data?.shifts ?? [];
   const expenses = query.data?.expenses ?? [];
-  const currentCost = query.data?.vehicles?.[0]?.calculated_cost_per_km_cents ?? 0;
   const summary = useMemo(() => rows.reduce((acc: any, row: any) => ({
     gross: acc.gross + Number(row.gross_cents), expenses: acc.expenses + Number(row.direct_expenses_cents) + Number(row.vehicle_cost_cents),
     net: acc.net + Number(row.net_profit_cents), hours: acc.hours + Number(row.hours_worked), km: acc.km + Number(row.km_driven),
