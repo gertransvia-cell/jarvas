@@ -165,9 +165,11 @@ function PlanningPage() {
   const shortResult = sumBy(monthly.filter(item => item.period >= horizonStart && item.period <= shiftPeriod(horizonStart, 2)), item => item.budgetResultCents);
   const mediumResult = sumBy(monthly.filter(item => item.period >= horizonStart && item.period <= shiftPeriod(horizonStart, 11)), item => item.budgetResultCents);
   const longResult = sumBy(monthly, item => item.budgetResultCents);
-  const categories = data?.categories ?? [];
-  const subcategories = data?.subcategories ?? [];
-  const categoryReport = categories.map(category => {
+  const allCategories = data?.categories ?? [];
+  const allSubcategories = data?.subcategories ?? [];
+  const categories = allCategories.filter(item => !item.archived_at);
+  const subcategories = allSubcategories.filter(item => !item.archived_at);
+  const categoryReport = allCategories.map(category => {
     const entries = (data?.forecasts ?? []).filter(item => item.categoryId === category.id &&
       (item.period.startsWith(String(year) + "-") || item.actualPeriod?.startsWith(String(year) + "-")));
     const planned = sumBy(entries.filter(item => item.period.startsWith(String(year) + "-")), item => item.plannedCents);
@@ -206,6 +208,10 @@ function PlanningPage() {
     })),
   ].slice(0, 12);
   const selectedSubcategories = subcategories.filter(item => item.category_id === forecast.categoryId);
+  const forecastCategoryOptions = forecast.id && !categories.some(item => item.id === forecast.categoryId)
+    ? [...categories, ...allCategories.filter(item => item.id === forecast.categoryId)] : categories;
+  const forecastSubcategoryOptions = forecast.subcategoryId && !selectedSubcategories.some(item => item.id === forecast.subcategoryId)
+    ? [...selectedSubcategories, ...allSubcategories.filter(item => item.id === forecast.subcategoryId)] : selectedSubcategories;
   const selectedBenefit = (data?.benefits ?? []).find(item => item.id === movement.benefitId);
   const selectedMovementCategories = selectedBenefit?.eligibleCategoryIds.length
     ? categories.filter(item => selectedBenefit.eligibleCategoryIds.includes(item.id))
@@ -443,8 +449,8 @@ function PlanningPage() {
             <CardContent>
               <div className="grid gap-3 md:grid-cols-3">
                 <div><Label>Competência</Label><Input type="month" value={forecast.period} onChange={e => setForecast(v => ({ ...v, period: e.target.value }))} /></div>
-                <div><Label>Categoria</Label><Select value={forecast.categoryId} onValueChange={value => setForecast(v => ({ ...v, categoryId: value, subcategoryId: "" }))}><SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{categories.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div>
-                <div><Label>Subcategoria</Label><Select value={forecast.subcategoryId} onValueChange={value => setForecast(v => ({ ...v, subcategoryId: value }))}><SelectTrigger><SelectValue placeholder="Opcional" /></SelectTrigger><SelectContent>{selectedSubcategories.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div>
+                <div><Label>Categoria</Label><Select value={forecast.categoryId} onValueChange={value => setForecast(v => ({ ...v, categoryId: value, subcategoryId: "" }))}><SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{forecastCategoryOptions.map(item => <SelectItem key={item.id} value={item.id}>{item.name}{item.archived_at ? " (arquivada)" : ""}</SelectItem>)}</SelectContent></Select></div>
+                <div><Label>Subcategoria</Label><Select value={forecast.subcategoryId} onValueChange={value => setForecast(v => ({ ...v, subcategoryId: value }))}><SelectTrigger><SelectValue placeholder="Opcional" /></SelectTrigger><SelectContent>{forecastSubcategoryOptions.map(item => <SelectItem key={item.id} value={item.id}>{item.name}{item.archived_at ? " (arquivada)" : ""}</SelectItem>)}</SelectContent></Select></div>
                 <div className="md:col-span-2"><Label>Descrição da necessidade</Label><Input value={forecast.title} onChange={e => setForecast(v => ({ ...v, title: e.target.value }))} placeholder="Ex.: combustível, remédios, manutenção do veículo" /></div>
                 <div><Label>Valor previsto (R$)</Label><Input value={forecast.planned} onChange={e => setForecast(v => ({ ...v, planned: e.target.value }))} placeholder="0,00" /></div>
                 <div><Label>Valor realizado (opcional)</Label><Input value={forecast.actual} onChange={e => setForecast(v => ({ ...v, actual: e.target.value }))} placeholder="0,00" /></div>
@@ -474,7 +480,7 @@ function PlanningPage() {
             <CardHeader><CardTitle>Previsões cadastradas</CardTitle><CardDescription>Registros próprios do planejamento; não alteram despesas ou receitas dos módulos de origem.</CardDescription></CardHeader>
             <CardContent><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-sm">
               <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Mês</th><th className="p-2">Categoria</th><th className="p-2">Necessidade</th><th className="p-2 text-right">Previsto</th><th className="p-2 text-right">Realizado</th><th className="p-2">Situação</th><th className="p-2">Ações</th></tr></thead>
-              <tbody>{(data?.forecasts ?? []).map(item => <tr key={item.id} className="border-b last:border-0"><td className="p-2">{monthTitle(item.period)}</td><td className="p-2">{categories.find(c => c.id === item.categoryId)?.name ?? "—"}{item.subcategoryId ? " / " + (subcategories.find(s => s.id === item.subcategoryId)?.name ?? "") : ""}</td><td className="p-2">{item.title}</td><td className="p-2 text-right tabular-nums">{formatBRL(item.plannedCents)}</td><td className="p-2 text-right tabular-nums">{item.actualCents == null ? "—" : formatBRL(item.actualCents)}</td><td className="p-2">{item.status === "estimated" ? "Prevista" : item.status === "confirmed" ? "Confirmada" : item.status === "changed" ? "Alterada" : item.status === "cancelled" ? "Cancelada" : "Realizada"}</td><td className="p-2"><div className="flex gap-1"><Button size="sm" variant="ghost" onClick={() => editForecast(item)}>Editar</Button>{item.status !== "cancelled" && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void cancelForecast(item)}>Cancelar</Button>}</div></td></tr>)}</tbody>
+              <tbody>{(data?.forecasts ?? []).map(item => <tr key={item.id} className="border-b last:border-0"><td className="p-2">{monthTitle(item.period)}</td><td className="p-2">{allCategories.find(c => c.id === item.categoryId)?.name ?? "—"}{item.subcategoryId ? " / " + (allSubcategories.find(s => s.id === item.subcategoryId)?.name ?? "") : ""}</td><td className="p-2">{item.title}</td><td className="p-2 text-right tabular-nums">{formatBRL(item.plannedCents)}</td><td className="p-2 text-right tabular-nums">{item.actualCents == null ? "—" : formatBRL(item.actualCents)}</td><td className="p-2">{item.status === "estimated" ? "Prevista" : item.status === "confirmed" ? "Confirmada" : item.status === "changed" ? "Alterada" : item.status === "cancelled" ? "Cancelada" : "Realizada"}</td><td className="p-2"><div className="flex gap-1"><Button size="sm" variant="ghost" onClick={() => editForecast(item)}>Editar</Button>{item.status !== "cancelled" && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void cancelForecast(item)}>Cancelar</Button>}</div></td></tr>)}</tbody>
             </table></div></CardContent>
           </Card>
         </TabsContent>
