@@ -145,7 +145,8 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" })
       for (const cell of cells) {
         const period = String(row.year) + "-" + String(cell.month).padStart(2, "0");
         if (!inRange(period, data.fromPeriod, data.toPeriod)) continue;
-        const linkedBills = bills.filter((bill: any) => bill.source_annual_id === row.id && bill.source_period === period);
+        const linkedBills = bills.filter((bill: any) => bill.source_annual_id === row.id &&
+          (bill.source_period ?? monthOf(bill.due_date)) === period);
         const linkedInstallments = row.source_contract_id
           ? installments.filter((entry: any) => entry.contract_id === row.source_contract_id && monthOf(entry.due_date) === period)
           : [];
