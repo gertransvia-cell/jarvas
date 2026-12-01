@@ -154,14 +154,14 @@ export function evaluateMathExpression(rawExpression: string, angleUnit: AngleUn
   }
 
   function parsePower(): number {
-    const base = parseUnary();
+    const base = parsePostfix();
     const t = peek();
     if (t?.type === "op" && t.value === "^") {
       consume();
-      const exp = parsePower(); // right-associative
-      const res = Math.pow(base, exp);
-      if (!Number.isFinite(res)) throw new Error("Potência inválida ou fora do limite.");
-      return res;
+      const exponent = parseUnary(); // right-associative; signs are valid on the exponent
+      const result = Math.pow(base, exponent);
+      if (!Number.isFinite(result)) throw new Error("Potência inválida ou fora do limite.");
+      return result;
     }
     return base;
   }
@@ -170,10 +170,10 @@ export function evaluateMathExpression(rawExpression: string, angleUnit: AngleUn
     const t = peek();
     if (t?.type === "op" && (t.value === "+" || t.value === "-")) {
       consume();
-      const val = parseUnary();
-      return t.value === "-" ? -val : val;
+      const value = parseUnary();
+      return t.value === "-" ? -value : value;
     }
-    return parsePostfix();
+    return parsePower();
   }
 
   function parsePostfix(): number {
