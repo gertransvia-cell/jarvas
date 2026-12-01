@@ -7,15 +7,16 @@
 export type PlanningPeriod = string;
 export type IncomeConfidence = "confirmed" | "probable" | "possible";
 export type CreditPurpose = "cover-month" | "planned-purchase" | "other";
+export type IncomeType = "fixed" | "variable" | "seasonal";
 
 /** Benefícios e crédito recebido não representam renda em dinheiro disponível. */
 export function isCashIncomeCategory(category: string): boolean {
-  return category !== "Benefício" && category !== "Crédito recebido" && category !== "Cancelado";
+  return category !== "Benefício" && category !== "Crédito recebido" && category !== "Empréstimo Devolvido" && category !== "Cancelado";
 }
 
 export type PlanningIncome = {
   sourceKey: string; period: PlanningPeriod; expectedCents: number;
-  receivedCents?: number | null; receivedPeriod?: PlanningPeriod | null; confidence: IncomeConfidence;
+  receivedCents?: number | null; receivedPeriod?: PlanningPeriod | null; confidence: IncomeConfidence; incomeType?: IncomeType;
 };
 export type PlanningObligation = {
   sourceKey: string; period: PlanningPeriod; expectedCents: number; paidCents?: number | null; paidPeriod?: PlanningPeriod | null;
@@ -55,6 +56,7 @@ export type PlanningMonthInput = {
 };
 export type PlanningMonthResult = {
   period: PlanningPeriod; incomeExpectedCents: number; incomeReceivedCents: number;
+  fixedIncomeExpectedCents: number; variableIncomeExpectedCents: number; seasonalIncomeExpectedCents: number;
   obligationsExpectedCents: number; obligationsPaidCents: number;
   needsPlannedCents: number; needsAfterBenefitsCents: number;
   needsActualCents: number; needsActualAfterBenefitsCents: number;
@@ -242,6 +244,9 @@ export function calculatePlanningMonth(input: PlanningMonthInput): PlanningMonth
     (entry.paidPeriod ?? (entry.paidCents != null ? entry.period : "")) === input.period);
   const incomeExpectedCents = sum(expectedIncomes.map(entry => cents(entry.expectedCents)));
   const incomeReceivedCents = sum(receivedIncomes.map(entry => cents(entry.receivedCents)));
+  const fixedIncomeExpectedCents = sum(expectedIncomes.filter(entry => entry.incomeType === "fixed").map(entry => cents(entry.expectedCents)));
+  const seasonalIncomeExpectedCents = sum(expectedIncomes.filter(entry => entry.incomeType === "seasonal").map(entry => cents(entry.expectedCents)));
+  const variableIncomeExpectedCents = sum(expectedIncomes.filter(entry => !entry.incomeType || entry.incomeType === "variable").map(entry => cents(entry.expectedCents)));
   const obligationsExpectedCents = sum(expectedObligations.map(entry => cents(entry.expectedCents)));
   const obligationsPaidCents = sum(paidObligations.map(entry => cents(entry.paidCents)));
   const needsPlannedCents = sum(plannedForecasts.map(entry => cents(entry.plannedCents)));
@@ -256,7 +261,9 @@ export function calculatePlanningMonth(input: PlanningMonthInput): PlanningMonth
   const creditUsedToCoverMonthCents = sum(creditUses.filter(entry => entry.purpose === "cover-month").map(entry => cents(entry.amountCents)));
   const creditUsedForPurchasesCents = sum(creditUses.filter(entry => entry.purpose !== "cover-month").map(entry => cents(entry.amountCents)));
   return {
-    period: input.period, incomeExpectedCents, incomeReceivedCents, obligationsExpectedCents, obligationsPaidCents,
+    period: input.period, incomeExpectedCents, incomeReceivedCents,
+    fixedIncomeExpectedCents, variableIncomeExpectedCents, seasonalIncomeExpectedCents,
+    obligationsExpectedCents, obligationsPaidCents,
     needsPlannedCents, needsAfterBenefitsCents, needsActualCents, needsActualAfterBenefitsCents,
     benefitsPlannedCents, benefitsUsedCents, budgetResultCents,
     budgetSurplusCents: Math.max(0, budgetResultCents), budgetDeficitCents: Math.max(0, -budgetResultCents),
