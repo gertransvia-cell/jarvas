@@ -44,11 +44,11 @@ function monthPeriods(year: number, count = 60): string[] {
   });
 }
 function monthTitle(period: string): string {
-  const [year, month] = period.split("-").map(Number);
+  const [year = 0, month = 1] = period.split("-").map(Number);
   return MONTHS[(month ?? 1) - 1] + "/" + year;
 }
 function shiftPeriod(period: string, offset: number): string {
-  const [year, month] = period.split("-").map(Number);
+  const [year = 0, month = 1] = period.split("-").map(Number);
   const index = year * 12 + month - 1 + offset;
   return String(Math.floor(index / 12)) + "-" + String(index % 12 + 1).padStart(2, "0");
 }
@@ -397,7 +397,7 @@ function PlanningPage() {
               const override = (data?.cardLimits ?? []).find(row => row.account_id === profile.account_id);
               const total = override?.limit_cents ?? snapshot?.total_limit_cents;
               const used = override?.used_cents ?? snapshot?.used_limit_cents;
-              const available = snapshot?.available_limit_cents ?? (total != null && used != null ? total - used : null);
+              const available = snapshot?.available_limit_cents ?? (total != null && used != null ? Math.max(0, total - used) : null);
               return <div key={profile.account_id} className="rounded-lg border p-3"><p className="font-semibold">{profile.display_name || profile.card_brand || "Cartão"}</p><div className="mt-2 grid grid-cols-3 gap-2 text-sm"><div><p className="text-xs text-muted-foreground">Limite</p><p className="font-medium">{total == null ? "—" : formatBRL(total)}</p></div><div><p className="text-xs text-muted-foreground">Utilizado</p><p className="font-medium">{used == null ? "—" : formatBRL(used)}</p></div><div><p className="text-xs text-muted-foreground">Disponível</p><p className="font-medium">{available == null ? "—" : formatBRL(available)}</p></div></div></div>;
             })}{!(data?.cardProfiles ?? []).length && <p className="text-sm text-muted-foreground">Nenhum cartão vinculado ao planejamento anual.</p>}</div>
             {cardForecastQuery.isError && <p className="mt-3 text-xs text-amber-600">Não foi possível consultar todas as parcelas futuras dos cartões. As obrigações já registradas continuam disponíveis na projeção.</p>}
