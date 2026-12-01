@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Calculator, ChevronLeft, ChevronRight, Clock3, FileText, Plus, Pencil, Check, Star, Settings2 } from "lucide-react";
+import { Calculator, ChevronLeft, ChevronRight, Clock3, ContactRound, ShoppingCart, Plus, Pencil, Check, Star, Settings2 } from "lucide-react";
 import { AppShell, useRequireUser } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { getMonthExpenses } from "@/lib/finance/finance.functions";
@@ -127,12 +127,13 @@ function AgendaPage() {
           <div><h1 className="text-2xl font-bold">Agenda</h1><p className="mt-1 text-sm text-muted-foreground">Calendário pessoal e financeiro</p></div>
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={() => setForm({date:selected})}><Plus className="mr-1 size-4" /> Novo evento</Button>
+            <Link to="/contatos" className="inline-flex h-9 items-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition-colors hover:bg-accent"><ContactRound className="size-4" /> Contatos</Link>
             <details className="relative">
               <summary className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-accent"><Settings2 className="size-4" /> Ferramentas</summary>
-              <div className="absolute right-0 z-30 mt-2 w-64 rounded-xl border bg-card p-2 shadow-xl">
+              <div className="absolute right-0 z-30 mt-2 w-72 rounded-xl border bg-card p-2 shadow-xl">
                 <Link to="/relogio" className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm hover:bg-accent"><Clock3 className="size-4" /> Relógio, alarmes e cronômetro</Link>
                 <Link to="/calculadora" className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm hover:bg-accent"><Calculator className="size-4" /> Calculadora científica e histórico</Link>
-                <Link to="/notas" className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm hover:bg-accent"><FileText className="size-4" /> Anotações</Link>
+                <Link to="/compras" className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm hover:bg-accent"><ShoppingCart className="size-4" /> Lista de compras</Link>
               </div>
             </details>
           </div>
