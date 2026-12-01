@@ -464,3 +464,35 @@ export const archivePlanningSubcategory = createServerFn({ method: "POST" })
     if (error || !subcategory) throw new Error(error?.message ?? "Subcategoria não encontrada.");
     return { id: subcategory.id };
   });
+
+
+export const savePlanningForecastBatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    categoryId: uuid, subcategoryId: uuid.nullable().optional(),
+    title: z.string().trim().min(1).max(160),
+    entries: z.array(z.object({ period: periodSchema, plannedCents: cents })).min(1).max(12),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as Ctx;
+    const { data: category, error: categoryError } = await supabase.from("planning_categories").select("id")
+      .eq("id", data.categoryId).eq("user_id", userId).is("archived_at", null).maybeSingle();
+    if (categoryError || !category) throw new Error("Categoria não encontrada.");
+    if (data.subcategoryId) {
+      const { data: subcategory, error } = await supabase.from("planning_subcategories").select("id")
+        .eq("id", data.subcategoryId).eq("category_id", data.categoryId).eq("user_id", userId)
+        .is("archived_at", null).maybeSingle();
+      if (error || !subcategory) throw new Error("Subcategoria não pertence à categoria selecionada.");
+    }
+    const periods = data.entries.map(entry => entry.period);
+    if (new Set(periods).size !== periods.length) throw new Error("Há competências repetidas na distribuição mensal.");
+    const { data: rows, error } = await supabase.from("planning_forecasts").insert(
+      data.entries.map(entry => ({
+        user_id: userId, category_id: data.categoryId, subcategory_id: data.subcategoryId ?? null,
+        period: entry.period, title: data.title, planned_cents: entry.plannedCents,
+        status: "estimated", note: "", updated_at: new Date().toISOString(),
+      })),
+    ).select("id");
+    if (error) throw new Error(error.message);
+    return { created: rows?.length ?? 0 };
+  });
