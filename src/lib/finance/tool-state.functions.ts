@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { asUserScopedQuery } from './user-scoped-query';
 
 const toolKey = z.enum(['clock_alarms', 'calculator_history', 'clock_preferences']);
 const stateInput = z.object({ key: toolKey, payload: z.record(z.string(), z.unknown()) });
@@ -9,10 +10,11 @@ export const getPersonalToolState = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((value: unknown) => z.object({ key: toolKey }).parse(value))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as any;
+    const db = asUserScopedQuery(context.supabase);
     const { data: row, error } = await db.from('personal_tool_state').select('payload,updated_at').eq('tool_key', data.key).maybeSingle();
     if (error) throw new Error('Não foi possível carregar as preferências da ferramenta.');
-    return row ?? { payload: {}, updated_at: null };
+    const payload = row?.payload;
+    return { payload: payload && typeof payload === 'object' && !Array.isArray(payload) ? payload as Record<string, unknown> : {}, updated_at: typeof row?.updated_at === 'string' ? row.updated_at : null };
   });
 
 export const savePersonalToolState = createServerFn({ method: 'POST' })
