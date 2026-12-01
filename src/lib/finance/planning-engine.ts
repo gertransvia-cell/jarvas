@@ -18,6 +18,7 @@ export type PlanningObligation = {
 export type PlanningForecast = {
   id: string; period: PlanningPeriod; categoryId: string; subcategoryId?: string | null;
   plannedCents: number; actualCents?: number | null; actualPeriod?: PlanningPeriod | null;
+  status?: "estimated" | "confirmed" | "changed" | "cancelled" | "realized";
 };
 export type PlanningBenefit = {
   id: string; name: string; openingBalanceCents: number;
@@ -203,8 +204,8 @@ export function calculatePlanningMonth(input: PlanningMonthInput): PlanningMonth
     if (forecastIds.has(forecast.id)) throw new Error("Previsão duplicada.");
     forecastIds.add(forecast.id); cents(forecast.plannedCents); cents(forecast.actualCents);
   }
-  const plannedForecasts = allForecasts.filter(entry => entry.period === input.period);
-  const actualForecasts = allForecasts.filter(entry =>
+  const plannedForecasts = allForecasts.filter(entry => entry.period === input.period && entry.status !== "cancelled");
+  const actualForecasts = allForecasts.filter(entry => entry.status !== "cancelled" &&
     (entry.actualPeriod ?? (entry.actualCents != null ? entry.period : "")) === input.period);
   const plannedByCategory = new Map<string, number>(), actualByCategory = new Map<string, number>();
   for (const forecast of plannedForecasts) {
