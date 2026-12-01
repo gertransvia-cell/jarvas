@@ -74,11 +74,37 @@ describe("planning engine", () => {
     const result = calculateBenefitLedger({
       periods: ["2026-01", "2026-02"],
       benefits: [{ id: "gas", name: "Vale-gás", openingBalanceCents: 30000, eligibleCategoryIds: ["home"], validThrough: "2026-01" }],
-      movements: [],
+      movements: [{ id: "expired-use", benefitId: "gas", period: "2026-02", kind: "use", categoryId: "home", plannedCents: 10000, actualCents: 10000 }],
     });
     expect(result.balances[0]?.expiredPlannedCents).toBe(30000);
     expect(result.balances[0]?.closingPlannedCents).toBe(0);
     expect(result.balances[1]?.openingPlannedCents).toBe(0);
+    expect(result.balances[1]?.unfulfilledPlannedUseCents).toBe(10000);
+    expect(result.balances[1]?.unfulfilledActualUseCents).toBe(10000);
+  });
+  it("places late receipts, payments and realized forecasts in their actual cash month", () => {
+    const result = calculatePlanningMonth(base({
+      incomes: [{ sourceKey: "late-income", period: "2025-12", expectedCents: 200000, receivedCents: 200000, receivedPeriod: "2026-01", confidence: "confirmed" }],
+      obligations: [{ sourceKey: "late-bill", period: "2025-12", expectedCents: 30000, paidCents: 30000, paidPeriod: "2026-01" }],
+      forecasts: [{ id: "late-need", period: "2025-12", categoryId: "health", plannedCents: 50000, actualCents: 40000, actualPeriod: "2026-01" }],
+    }));
+    expect(result.incomeExpectedCents).toBe(0);
+    expect(result.incomeReceivedCents).toBe(200000);
+    expect(result.obligationsExpectedCents).toBe(0);
+    expect(result.obligationsPaidCents).toBe(30000);
+    expect(result.needsPlannedCents).toBe(0);
+    expect(result.needsActualCents).toBe(40000);
+    expect(result.actualCashResultCents).toBe(130000);
+  });
+  it("applies benefits only to their matching planned and realized category needs", () => {
+    const result = calculatePlanningMonth(base({
+      forecasts: [{ id: "food", period: "2026-01", categoryId: "food", plannedCents: 90000, actualCents: 80000 }],
+      benefitOffsets: [{ period: "2026-01", categoryId: "food", plannedCents: 50000, actualCents: 30000 }],
+    }));
+    expect(result.needsAfterBenefitsCents).toBe(40000);
+    expect(result.needsActualAfterBenefitsCents).toBe(50000);
+    expect(result.benefitsPlannedCents).toBe(50000);
+    expect(result.benefitsUsedCents).toBe(30000);
   });
   it("does not treat planned credit-card purchases as month-covering credit", () => {
     const result = calculatePlanningMonth(base({
