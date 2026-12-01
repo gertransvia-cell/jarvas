@@ -170,7 +170,7 @@ export const previewFutureCardInstallments = createServerFn({method:"GET"})
       .eq("user_id",userId).in("id",ids.length?ids:["00000000-0000-0000-0000-000000000000"]);
     if(rowsError)throw new Error(rowsError.message);
     const byId=new Map((rows??[]).map((r:any)=>[r.id,r]));
-    const forecasts:Array<{accountId:string;annualExpenseId:string;creditor:string;month:number;expected_cents:number;installments:number}>=[];
+    const forecasts:Array<{accountId:string;annualExpenseId:string;creditor:string;year:number;month:number;expected_cents:number;installments:number}>=[];
     const warnings:string[]=[];
     const linkedCards:Array<{accountId:string;annualExpenseId:string;templateId:string;creditor:string;dueDay:number|null}>=[];
     for(const profile of profiles??[]){
