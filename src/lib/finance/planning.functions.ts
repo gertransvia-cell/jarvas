@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { DEFAULT_PLANNING_CATEGORIES } from "./planning-engine";
+import { DEFAULT_PLANNING_CATEGORIES, isCashIncomeCategory } from "./planning-engine";
 
 type Ctx = { supabase: any; userId: string };
 const periodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Competência inválida.");
@@ -104,7 +104,7 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" })
     const installments = mergeById(installmentsDue, installmentsPaid);
     const movements = mergeById(benefitMovesByPlan, benefitMovesByActual);
     const forecasts = mergeById(forecastsDue, forecastsActual);
-    const revenueRows = revenues.filter(row => row.category !== "Cancelado" && row.category !== "Crédito recebido")
+    const revenueRows = revenues.filter(row => isCashIncomeCategory(row.category))
       .map(row => ({
         sourceKey: "revenue:" + row.id, period: monthOf(row.due_date)!,
         expectedCents: Number(row.expected_cents ?? 0), receivedCents: row.received_cents == null ? null : Number(row.received_cents),
