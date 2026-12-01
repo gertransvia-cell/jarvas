@@ -22,7 +22,7 @@ export const savePersonalToolState = createServerFn({ method: 'POST' })
   .inputValidator((value: unknown) => stateInput.parse(value))
   .handler(async ({ data, context }) => {
     if (JSON.stringify(data.payload).length > 100000) throw new Error('Os dados excedem o limite permitido.');
-    const db = context.supabase as any;
+    const db = asUserScopedQuery(context.supabase);
     const { error } = await db.from('personal_tool_state').upsert({
       user_id: context.userId, tool_key: data.key, payload: data.payload, updated_at: new Date().toISOString(),
     }, { onConflict: 'user_id,tool_key' });
