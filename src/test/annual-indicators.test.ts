@@ -7,8 +7,8 @@ const cells=[
   {annual_expense_id:"c6-2027",month:1,expected_cents:20002},
   {annual_expense_id:"conta-2026",month:2,expected_cents:30003},
 ];
-const payment=(id:string,period:string,paid:number,quits:boolean|null)=>({
-  source_annual_id:id,source_period:period,paid_date:"2026-11-13",paid_cents:paid,is_settled:quits,
+const payment=(id:string,period:string,paid:number,quits:boolean|null,paidDate="2026-11-13")=>({
+  source_annual_id:id,source_period:period,paid_date:paidDate,paid_cents:paid,is_settled:quits,
 });
 describe("Indicadores anuais por escopo",()=>{
   it("mantém ano vigente independente do exercício selecionado na grade",()=>{
@@ -62,7 +62,7 @@ describe("Dois resumos simultâneos — janela do ano vigente em diante",()=>{
     payment("historic-25","2025-12",900000,true),
     payment("car-26","2026-01",10000,true),
     payment("car-26","2026-01",10000,true),
-    payment("car-27","2027-12",10000,false),
+    payment("car-27","2027-12",10000,false,"2027-12-20"),
   ];
   it("todos os anos: apenas 2026 até o último exercício, mesmo ao existir 2025",()=>{
     const total=calculateAnnualIndicators({

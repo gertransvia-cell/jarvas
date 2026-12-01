@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, 'feat/*']
 
 permissions:
   contents: read
@@ -29,11 +29,11 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Lint
-        run: "bunx eslint src/lib/finance/extra-income.ts --rule 'prettier/prettier: off'"
+      - name: Lint agenda integration
+        run: "bunx eslint src/routes/agenda.tsx src/routes/relogio.tsx src/routes/calculadora.tsx src/routes/notas.tsx src/routes/contatos.tsx src/components/AppShell.tsx src/components/finance/AgendaForm.tsx src/lib/finance/agenda-personal.ts src/lib/finance/agenda.functions.ts src/lib/finance/notes.functions.ts src/lib/finance/contacts.functions.ts src/lib/finance/tool-state.functions.ts src/lib/finance/user-scoped-query.ts src/lib/finance/calculator.ts src/test/calculator.test.ts src/test/agenda-personal.test.ts src/test/agenda-shopping.test.ts --rule 'prettier/prettier: off'"
 
       - name: Unit tests
-        run: bun run test -- src/test/extra-income.test.ts
+        run: bun run test
 
       - name: Build
         run: bun run build

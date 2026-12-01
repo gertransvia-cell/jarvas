@@ -1,0 +1,55 @@
+name: Apply database migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type APPLY to execute the agenda migrations against the configured database"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Apply agenda SQL migrations
+    if: ${{ inputs.confirm == 'APPLY' }}
+    runs-on: ubuntu-latest
+    environment: database-migrations
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate database secret
+        env:
+          DATABASE_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Configure LOVABLE_DB_MIGRATION_URL in the repository or database-migrations environment secrets."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Apply agenda migrations in order
+        env:
+          DATABASE_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+          PGSSLMODE: require
+        run: |
+          set -euo pipefail
+          migrations=(
+            "supabase/migrations/20261201010000_agenda_contacts_notes_sync.sql"
+            "supabase/migrations/20261201020000_agenda_contact_owner_fk.sql"
+          )
+          for migration in "${migrations[@]}"; do
+            echo "Applying $migration"
+            psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --single-transaction --file "$migration"
+          done
