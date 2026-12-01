@@ -389,6 +389,15 @@ export const savePlanningBenefitMovement = createServerFn({ method: "POST" })
         .eq("id", data.categoryId).eq("user_id", userId).maybeSingle();
       if (!category) throw new Error("Categoria do benefício não encontrada.");
     }
+    if (data.kind === "use") {
+      const { data: eligible, error: eligibilityError } = await supabase.from("planning_benefit_categories")
+        .select("category_id").eq("user_id", userId).eq("benefit_id", data.benefitId);
+      if (eligibilityError) throw new Error(eligibilityError.message);
+      const eligibleIds = (eligible ?? []).map((row: any) => row.category_id);
+      if (eligibleIds.length && !eligibleIds.includes(data.categoryId)) {
+        throw new Error("Este benefício não pode atender à categoria selecionada.");
+      }
+    }
     const payload = {
       user_id: userId, benefit_id: data.benefitId, period: data.period,
       actual_period: data.actualPeriod ?? null, movement_type: data.kind,
