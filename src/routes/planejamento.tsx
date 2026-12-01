@@ -15,6 +15,7 @@ import { calculateBenefitLedger, calculatePlanningMonth } from "@/lib/finance/pl
 import { previewFutureCardInstallments } from "@/lib/finance/card-profile.functions";
 import {
   getPlanningWorkspace, savePlanningCategory, savePlanningSubcategory,
+  archivePlanningCategory, archivePlanningSubcategory,
   seedPlanningCategories, savePlanningForecast, savePlanningBenefit,
   savePlanningBenefitMovement, savePlanningCreditUse,
 } from "@/lib/finance/planning.functions";
@@ -87,6 +88,8 @@ function PlanningPage() {
   const cardForecastFn = useServerFn(previewFutureCardInstallments);
   const categoryFn = useServerFn(savePlanningCategory);
   const subcategoryFn = useServerFn(savePlanningSubcategory);
+  const archiveCategoryFn = useServerFn(archivePlanningCategory);
+  const archiveSubcategoryFn = useServerFn(archivePlanningSubcategory);
   const seedFn = useServerFn(seedPlanningCategories);
   const forecastFn = useServerFn(savePlanningForecast);
   const benefitFn = useServerFn(savePlanningBenefit);
@@ -231,6 +234,19 @@ function PlanningPage() {
       setSubcategoryName("");
       setEditingSubcategoryId(undefined);
     }, editingSubcategoryId ? "Subcategoria atualizada." : "Subcategoria cadastrada.");
+  }
+  async function archiveCategory(id: string) {
+    await runSave(async () => {
+      await archiveCategoryFn({ data: { id } });
+      if (editingCategoryId === id) { setEditingCategoryId(undefined); setCategoryName(""); }
+      if (subcategoryCategory === id) { setSubcategoryCategory(""); setSubcategoryName(""); setEditingSubcategoryId(undefined); }
+    }, "Categoria e subcategorias arquivadas. O histórico foi preservado.");
+  }
+  async function archiveSubcategory(id: string) {
+    await runSave(async () => {
+      await archiveSubcategoryFn({ data: { id } });
+      if (editingSubcategoryId === id) { setEditingSubcategoryId(undefined); setSubcategoryName(""); }
+    }, "Subcategoria arquivada. O histórico foi preservado.");
   }
   async function seedCategories() {
     await runSave(async () => { const result = await seedFn(); toast.message(result.created + " categorias sugeridas adicionadas."); }, "Estrutura de categorias atualizada.");
@@ -555,8 +571,8 @@ function PlanningPage() {
                 <div className="space-y-2"><Label>{editingCategoryId ? "Editar categoria" : "Nova categoria"}</Label><Input value={categoryName} onChange={e => setCategoryName(e.target.value)} placeholder="Ex.: Educação" /><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={() => void addCategory()}>{editingCategoryId ? "Salvar categoria" : "Adicionar categoria"}</Button>{editingCategoryId && <Button variant="ghost" onClick={() => { setEditingCategoryId(undefined); setCategoryName(""); }}>Cancelar</Button>}</div></div>
                 <div className="space-y-2"><Label>{editingSubcategoryId ? "Editar subcategoria" : "Nova subcategoria"}</Label><Select value={subcategoryCategory} onValueChange={setSubcategoryCategory}><SelectTrigger><SelectValue placeholder="Categoria principal" /></SelectTrigger><SelectContent>{categories.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select><Input value={subcategoryName} onChange={e => setSubcategoryName(e.target.value)} placeholder="Ex.: Combustível" /><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={() => void addSubcategory()}>{editingSubcategoryId ? "Salvar subcategoria" : "Adicionar subcategoria"}</Button>{editingSubcategoryId && <Button variant="ghost" onClick={() => { setEditingSubcategoryId(undefined); setSubcategoryName(""); }}>Cancelar</Button>}</div></div>
               </div>
-              {!categories.length && <div className="mt-4 rounded-lg border border-dashed p-4"><p className="text-sm text-muted-foreground">Comece com uma estrutura sugerida para moradia, alimentação, transporte, saúde, manutenção e reservas.</p><Button className="mt-3" variant="outline" disabled={busy} onClick={() => void seedCategories()}>Carregar categorias sugeridas</Button></div>}
-              <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{categories.map(item => <div key={item.id} className="rounded-lg border p-3"><div className="flex items-start justify-between gap-2"><p className="font-semibold">{item.name}</p><Button size="sm" variant="ghost" onClick={() => { setEditingCategoryId(item.id); setCategoryName(item.name); }}>Editar</Button></div><ul className="mt-2 space-y-1 text-sm text-muted-foreground">{subcategories.filter(sub => sub.category_id === item.id).map(sub => <li key={sub.id} className="flex items-center justify-between gap-2"><span>• {sub.name}</span><Button size="sm" variant="ghost" onClick={() => { setEditingSubcategoryId(sub.id); setSubcategoryCategory(item.id); setSubcategoryName(sub.name); }}>Editar</Button></li>)}</ul></div>)}</div>
+              <div className="mt-4 rounded-lg border border-dashed p-4"><p className="text-sm text-muted-foreground">Adicione as categorias e subcategorias sugeridas que ainda não existirem. Seus cadastros personalizados serão preservados.</p><Button className="mt-3" variant="outline" disabled={busy} onClick={() => void seedCategories()}>Adicionar categorias sugeridas ausentes</Button></div>
+              <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{categories.map(item => <div key={item.id} className="rounded-lg border p-3"><div className="flex items-start justify-between gap-2"><p className="font-semibold">{item.name}</p><div className="flex gap-1"><Button size="sm" variant="ghost" onClick={() => { setEditingCategoryId(item.id); setCategoryName(item.name); }}>Editar</Button><Button size="sm" variant="ghost" disabled={busy} onClick={() => void archiveCategory(item.id)}>Arquivar</Button></div></div><ul className="mt-2 space-y-1 text-sm text-muted-foreground">{subcategories.filter(sub => sub.category_id === item.id).map(sub => <li key={sub.id} className="flex items-center justify-between gap-2"><span>• {sub.name}</span><div className="flex gap-1"><Button size="sm" variant="ghost" onClick={() => { setEditingSubcategoryId(sub.id); setSubcategoryCategory(item.id); setSubcategoryName(sub.name); }}>Editar</Button><Button size="sm" variant="ghost" disabled={busy} onClick={() => void archiveSubcategory(sub.id)}>Arquivar</Button></div></li>)}</ul></div>)}</div>
             </CardContent>
           </Card>
         </TabsContent>
