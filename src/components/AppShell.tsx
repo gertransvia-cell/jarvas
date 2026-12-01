@@ -24,6 +24,7 @@ import {
   Shield,
   TrendingDown,
   TrendingUp,
+  Truck,
   UserRound,
   Wallet,
 } from "lucide-react";
@@ -56,7 +57,8 @@ export type AppPage =
   | "veiculos"
   | "viagens"
   | "notas-fiscais"
-  | "correios";
+  | "correios"
+  | "renda-extra";
 
 export interface AppUser {
   email: string;
@@ -183,6 +185,7 @@ export function AppShell({
       <NavLink to="/home-broker" icon={LayoutDashboard} label="Painel Financeiro" active={active === "home-broker"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/receitas" icon={TrendingUp} label="Receitas" active={["receitas", "contas-a-receber", "historico-receitas", "crediario"].includes(active)} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/despesas/anuais" icon={TrendingDown} label="Despesas" active={despesasActive} indent={indent} onNavigate={onNavigate} />
+      <NavLink to="/renda-extra" icon={Truck} label="Renda Extra" active={active === "renda-extra"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/painel" icon={Wallet} label="Carteira" active={active === "carteira"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/cotacoes" icon={LineChart} label="Bolsa de Valores" active={["cotacoes", "moedas"].includes(active)} indent={indent} onNavigate={onNavigate} />
       <div className="px-3 pt-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Organização pessoal</div>
