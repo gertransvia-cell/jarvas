@@ -5,6 +5,9 @@ describe("calculadora científica", () => {
   it("respeita precedência e potência associativa à direita", () => {
     expect(evaluateMathExpression("2+3*4")).toBe(14);
     expect(evaluateMathExpression("2^3^2")).toBe(512);
+    expect(evaluateMathExpression("-2^2")).toBe(-4);
+    expect(evaluateMathExpression("(-2)^2")).toBe(4);
+    expect(evaluateMathExpression("2^-2")).toBe(0.25);
   });
 
   it("avalia funções científicas em graus e radianos", () => {
