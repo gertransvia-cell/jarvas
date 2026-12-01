@@ -30,7 +30,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Lint agenda integration
-        run: bunx eslint src/routes/agenda.tsx src/routes/relogio.tsx src/routes/calculadora.tsx src/lib/finance/calculator.ts src/test/calculator.test.ts --rule 'prettier/prettier: off'
+        run: "bunx eslint src/routes/agenda.tsx src/routes/relogio.tsx src/routes/calculadora.tsx src/lib/finance/calculator.ts src/test/calculator.test.ts --rule 'prettier/prettier: off'"
 
       - name: Unit tests
         run: bun run test -- src/test/extra-income.test.ts src/test/calculator.test.ts
