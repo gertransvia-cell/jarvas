@@ -104,6 +104,17 @@ function PlanningPage() {
     staleTime: 300000,
   });
   const periods = useMemo(() => monthPeriods(year), [year]);
+  // Benefícios precisam carregar o histórico anterior ao ano selecionado para
+  // que saldos e utilizações sejam transportados corretamente entre exercícios.
+  const benefitMovementYears = (data?.benefitMovements ?? []).flatMap(item => [
+    Number(item.period.slice(0, 4)),
+    ...(item.actualPeriod ? [Number(item.actualPeriod.slice(0, 4))] : []),
+  ]).filter(Number.isFinite);
+  const benefitStartYear = Math.min(year, ...benefitMovementYears);
+  const benefitPeriods = useMemo(
+    () => monthPeriods(benefitStartYear, (year + 5 - benefitStartYear) * 12),
+    [benefitStartYear, year],
+  );
   const cardForecastObligations = useMemo(() => {
     const forecasts = cardForecastQuery.data?.forecasts ?? [];
     const profiles = data?.cardProfiles ?? [];
@@ -124,7 +135,7 @@ function PlanningPage() {
     });
   }, [cardForecastQuery.data, data]);
   const benefitLedger = useMemo(() => calculateBenefitLedger({
-    periods,
+    periods: benefitPeriods,
     benefits: (data?.benefits ?? []).filter(item => item.active),
     movements: data?.benefitMovements ?? [],
   }), [periods, data?.benefits, data?.benefitMovements]);
