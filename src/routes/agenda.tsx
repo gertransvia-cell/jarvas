@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarDays, Calculator, ChevronLeft, ChevronRight, Clock3, FileText, Plus, Pencil, Check, Star, Settings2 } from "lucide-react";
+import { Calculator, ChevronLeft, ChevronRight, Clock3, FileText, Plus, Pencil, Check, Star, Settings2 } from "lucide-react";
 import { AppShell, useRequireUser } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { getMonthExpenses } from "@/lib/finance/finance.functions";
@@ -90,6 +90,11 @@ function AgendaPage() {
   const failed = exp.isError || rev.isError || personal.isError;
   const openDay = (date: string) => { setSelected(date); };
   const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 1)));
+  const year = Number(month.slice(0, 4));
+  const selectedActivities = byDay(selected);
+  const selectedHolidayItems = selectedActivities.filter(item => item.kind === "feriado");
+  const selectedOtherItems = selectedActivities.filter(item => item.kind !== "feriado");
+  const selectedPersonal = personalItems.filter(item => item.date === selected);
 
   return (
     <AppShell active="agenda" user={user}>
