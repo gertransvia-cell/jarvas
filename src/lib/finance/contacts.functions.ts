@@ -29,7 +29,7 @@ export const savePersonalContact = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((value: unknown) => contactInput.parse(value))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as any;
+    const db = asUserScopedQuery(context.supabase);
     const { id, ...input } = data;
     const fields = { ...input, birthday: input.birthday || null };
     const saved = id
@@ -62,7 +62,7 @@ export const deletePersonalContact = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((value: unknown) => z.object({ id: z.string().uuid() }).parse(value))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as any;
+    const db = asUserScopedQuery(context.supabase);
     const birthday = await db.from('agenda_records').delete().eq('contact_id', data.id);
     if (birthday.error) throw new Error('Não foi possível remover o aniversário vinculado.');
     const { error } = await db.from('personal_contacts').delete().eq('id', data.id);
