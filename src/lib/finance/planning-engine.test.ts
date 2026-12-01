@@ -13,6 +13,7 @@ describe("planning engine", () => {
   it("does not classify benefits, credit received or cancelled entries as cash income", () => {
     expect(isCashIncomeCategory("Salário")).toBe(true);
     expect(isCashIncomeCategory("Renda Extra")).toBe(true);
+    expect(isCashIncomeCategory("Empréstimo Devolvido")).toBe(false);
     expect(isCashIncomeCategory("Benefício")).toBe(false);
     expect(isCashIncomeCategory("Crédito recebido")).toBe(false);
     expect(isCashIncomeCategory("Cancelado")).toBe(false);
