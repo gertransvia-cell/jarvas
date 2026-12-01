@@ -106,6 +106,20 @@ describe("planning engine", () => {
     expect(result.benefitsPlannedCents).toBe(50000);
     expect(result.benefitsUsedCents).toBe(30000);
   });
+  it("carries benefit balances from historical periods into the selected year", () => {
+    const result = calculateBenefitLedger({
+      periods: ["2025-12", "2026-01"],
+      benefits: [{ id: "food-card", name: "Vale-alimentação", openingBalanceCents: 10000, eligibleCategoryIds: ["food"] }],
+      movements: [
+        { id: "credit-dec", benefitId: "food-card", period: "2025-12", kind: "credit", plannedCents: 50000, actualCents: 40000 },
+        { id: "use-dec", benefitId: "food-card", period: "2025-12", kind: "use", categoryId: "food", plannedCents: 30000, actualCents: 20000 },
+      ],
+    });
+    expect(result.balances[0]?.closingPlannedCents).toBe(30000);
+    expect(result.balances[0]?.closingActualCents).toBe(30000);
+    expect(result.balances[1]?.openingPlannedCents).toBe(30000);
+    expect(result.balances[1]?.openingActualCents).toBe(30000);
+  });
   it("does not treat planned credit-card purchases as month-covering credit", () => {
     const result = calculatePlanningMonth(base({
       creditUses: [{ id: "durable", period: "2026-01", amountCents: 80000, purpose: "planned-purchase", source: "credit-card" }],
