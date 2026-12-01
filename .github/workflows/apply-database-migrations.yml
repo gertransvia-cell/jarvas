@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: "Type APPLY to execute the agenda migrations against the configured database"
+        description: "Type APPLY to execute the Jarvas database migrations against the configured database"
         required: true
         type: string
 
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   migrate:
-    name: Apply agenda SQL migrations
+    name: Apply Jarvas SQL migrations
     if: ${{ inputs.confirm == 'APPLY' }}
     runs-on: ubuntu-latest
     environment: database-migrations
@@ -48,6 +48,7 @@ jobs:
           migrations=(
             "supabase/migrations/20261201010000_agenda_contacts_notes_sync.sql"
             "supabase/migrations/20261201020000_agenda_contact_owner_fk.sql"
+            "supabase/migrations/20261201030000_planning_budget.sql"
           )
           for migration in "${migrations[@]}"; do
             echo "Applying $migration"
