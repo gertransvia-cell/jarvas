@@ -31,7 +31,8 @@ const SCIENTIFIC_KEYS = ["sin(", "cos(", "tan(", "sqrt(", "log(", "ln(", "asin("
 
 function normalizeExpression(value: string) {
   return value
-    .replace(/[xX*]/g, "×")
+    .replace(/(\d|\))\s*[xX]\s*(?=\d|\()/g, "$1×")
+    .replace(/\*/g, "×")
     .replace(/\//g, "÷")
     .replace(/\./g, ",")
     .replace(/[^0-9a-zA-Z+\-×÷(),%^!π√\s]/g, "");
