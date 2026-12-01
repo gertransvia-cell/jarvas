@@ -1,8 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { AlarmClock, Bell, BellOff, Pause, Play, Plus, RotateCcw, Timer, Trash2, Volume2, VolumeX } from "lucide-react";
 import { AppShell, useRequireUser } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
+import { getPersonalToolState, savePersonalToolState } from "@/lib/finance/tool-state.functions";
 
 export const Route = createFileRoute("/relogio")({
   ssr: false,
@@ -73,6 +76,9 @@ function playTone(tone: AlarmTone) {
 function ClockPage() {
   const user = useRequireUser();
   const storageKey = `orion-agenda-alarms:${user?.email ?? "guest"}`;
+  const fetchToolState = useServerFn(getPersonalToolState);
+  const persistToolState = useServerFn(savePersonalToolState);
+  const alarmState = useQuery({ queryKey: ["personal-tool-state", user?.email, "clock_alarms"], enabled: !!user, queryFn: () => fetchToolState({ data: { key: "clock_alarms" } }) });
   const [now,setNow] = useState(() => new Date());
   const [elapsed,setElapsed] = useState(0);
   const [running,setRunning] = useState(false);
@@ -94,17 +100,28 @@ function ClockPage() {
   const timerEndsAtRef = useRef<number | null>(null);
 
   useEffect(() => {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
-      if (Array.isArray(parsed)) setAlarms(parsed.filter((item): item is Alarm => item && typeof item.id === "string" && /^\d{2}:\d{2}$/.test(item.time)));
-    } catch { setAlarms([]); }
+    if (!user?.email || !alarmState.isSuccess) return;
+    const cloudAlarms = alarmState.data.payload?.alarms;
+    if (Array.isArray(cloudAlarms)) {
+      setAlarms(cloudAlarms.filter((item): item is Alarm => !!item && typeof item.id === "string" && typeof item.time === "string" && /^\\d{2}:\\d{2}$/.test(item.time)));
+    } else if (!localStorage.getItem("orion:clock-cloud-migrated:" + user.email)) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+        if (Array.isArray(parsed)) setAlarms(parsed.filter((item): item is Alarm => item && typeof item.id === "string" && /^\\d{2}:\\d{2}$/.test(item.time)));
+      } catch { setAlarms([]); }
+    }
+    localStorage.setItem("orion:clock-cloud-migrated:" + user.email, "1");
     setAlarmsLoaded(true);
     setNotificationPermission(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
-  },[storageKey]);
+  }, [alarmState.data, alarmState.isSuccess, storageKey, user?.email]);
 
   useEffect(() => {
-    if(alarmsLoaded) localStorage.setItem(storageKey,JSON.stringify(alarms));
-  },[alarms,alarmsLoaded,storageKey]);
+    if (!alarmsLoaded || !user?.email) return;
+    const timeout = window.setTimeout(() => {
+      void persistToolState({ data: { key: "clock_alarms", payload: { alarms } } }).catch(() => setNotice("Não foi possível sincronizar os alarmes. Verifique sua conexão."));
+    }, 400);
+    return () => window.clearTimeout(timeout);
+  }, [alarms, alarmsLoaded, persistToolState, user?.email]);
 
   useEffect(() => {
     const timer=window.setInterval(()=>{
