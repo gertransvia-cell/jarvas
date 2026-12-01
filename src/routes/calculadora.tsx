@@ -144,8 +144,6 @@ function CalculatorPage() {
     catch { setError("Não foi possível copiar neste navegador."); }
   }
 
-  const keys = mode === "scientific" ? [...SCIENTIFIC_KEYS, ...BASIC_KEYS] : BASIC_KEYS;
-
   return (
     <AppShell active="calculadora" user={user}>
       <div className="mx-auto max-w-6xl p-4 md:p-6 lg:p-8">
