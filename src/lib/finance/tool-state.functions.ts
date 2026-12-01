@@ -1,0 +1,29 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+
+const toolKey = z.enum(['clock_alarms', 'calculator_history', 'clock_preferences']);
+const stateInput = z.object({ key: toolKey, payload: z.record(z.string(), z.unknown()) });
+
+export const getPersonalToolState = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value: unknown) => z.object({ key: toolKey }).parse(value))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    const { data: row, error } = await db.from('personal_tool_state').select('payload,updated_at').eq('tool_key', data.key).maybeSingle();
+    if (error) throw new Error('Não foi possível carregar as preferências da ferramenta.');
+    return row ?? { payload: {}, updated_at: null };
+  });
+
+export const savePersonalToolState = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value: unknown) => stateInput.parse(value))
+  .handler(async ({ data, context }) => {
+    if (JSON.stringify(data.payload).length > 100000) throw new Error('Os dados excedem o limite permitido.');
+    const db = context.supabase as any;
+    const { error } = await db.from('personal_tool_state').upsert({
+      user_id: context.userId, tool_key: data.key, payload: data.payload, updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id,tool_key' });
+    if (error) throw new Error('Não foi possível sincronizar os dados da ferramenta.');
+    return { ok: true };
+  });
