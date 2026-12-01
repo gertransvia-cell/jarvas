@@ -55,7 +55,7 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" })
 
     const [revenueDue, revenueReceived, annualRows, billsDue, billsPaid, installmentsDue,
       installmentsPaid, cardInvoices, contracts, profiles, debtLinks, cardSnapshots,
-      cardLimits, categories, subcategories, forecasts, benefits, benefitCategories,
+      cardLimits, categories, subcategories, forecastsDue, forecastsActual, benefits, benefitCategories,
       benefitMovesByPlan, benefitMovesByActual, creditUses] = await Promise.all([
       pages(() => supabase.from("revenue_entries").select("id,category,due_date,expected_cents,received_cents,received_date,title,contract_id,source_id")
         .eq("user_id", userId).gte("due_date", startDate).lt("due_date", endDate).order("due_date").order("id")),
@@ -87,6 +87,8 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" })
       pages(() => supabase.from("planning_subcategories").select("*").eq("user_id", userId).is("archived_at", null).order("position").order("name")),
       pages(() => supabase.from("planning_forecasts").select("*").eq("user_id", userId)
         .gte("period", data.fromPeriod).lte("period", data.toPeriod).order("period").order("created_at")),
+      pages(() => supabase.from("planning_forecasts").select("*").eq("user_id", userId)
+        .gte("actual_period", data.fromPeriod).lte("actual_period", data.toPeriod).order("actual_period").order("created_at")),
       pages(() => supabase.from("planning_benefits").select("*").eq("user_id", userId).order("name")),
       pages(() => supabase.from("planning_benefit_categories").select("benefit_id,category_id").eq("user_id", userId)),
       pages(() => supabase.from("planning_benefit_movements").select("*").eq("user_id", userId)
@@ -101,6 +103,7 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" })
     const bills = mergeById(billsDue, billsPaid);
     const installments = mergeById(installmentsDue, installmentsPaid);
     const movements = mergeById(benefitMovesByPlan, benefitMovesByActual);
+    const forecasts = mergeById(forecastsDue, forecastsActual);
     const revenueRows = revenues.filter(row => row.category !== "Cancelado" && row.category !== "Crédito recebido")
       .map(row => ({
         sourceKey: "revenue:" + row.id, period: monthOf(row.due_date)!,
