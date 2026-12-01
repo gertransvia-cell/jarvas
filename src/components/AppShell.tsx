@@ -10,6 +10,7 @@ import {
   CalendarDays,
   Calculator,
   ClipboardList,
+  ChartNoAxesCombined,
   StickyNote,
   CarFront,
   FileText,
@@ -58,7 +59,8 @@ export type AppPage =
   | "viagens"
   | "notas-fiscais"
   | "correios"
-  | "renda-extra";
+  | "renda-extra"
+  | "planejamento";
 
 export interface AppUser {
   email: string;
@@ -185,6 +187,7 @@ export function AppShell({
       <NavLink to="/home-broker" icon={LayoutDashboard} label="Painel Financeiro" active={active === "home-broker"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/receitas" icon={TrendingUp} label="Receitas" active={["receitas", "contas-a-receber", "historico-receitas", "crediario"].includes(active)} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/despesas/anuais" icon={TrendingDown} label="Despesas" active={despesasActive} indent={indent} onNavigate={onNavigate} />
+      <NavLink to="/planejamento" icon={ChartNoAxesCombined} label="Planejamento Orçamentário" active={active === "planejamento"} indent={indent} onNavigate={onNavigate} />
       <NavLink
         to="/renda-extra"
         icon={Truck}
