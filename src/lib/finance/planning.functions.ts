@@ -90,9 +90,9 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" })
       pages(() => supabase.from("planning_benefits").select("*").eq("user_id", userId).order("name")),
       pages(() => supabase.from("planning_benefit_categories").select("benefit_id,category_id").eq("user_id", userId)),
       pages(() => supabase.from("planning_benefit_movements").select("*").eq("user_id", userId)
-        .gte("period", data.fromPeriod).lte("period", data.toPeriod).order("period").order("id")),
+        .lte("period", data.toPeriod).order("period").order("id")),
       pages(() => supabase.from("planning_benefit_movements").select("*").eq("user_id", userId)
-        .gte("actual_period", data.fromPeriod).lte("actual_period", data.toPeriod).order("actual_period").order("id")),
+        .lte("actual_period", data.toPeriod).order("actual_period").order("id")),
       pages(() => supabase.from("planning_credit_uses").select("*").eq("user_id", userId)
         .gte("period", data.fromPeriod).lte("period", data.toPeriod).order("period").order("created_at")),
     ]);
