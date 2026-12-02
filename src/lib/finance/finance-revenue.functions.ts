@@ -311,7 +311,7 @@ export const adjustRevenue = createServerFn({ method: "POST" })
     const { data: events, error: eventsError } = await db.from("finance_receipt_events").select("principal_cents")
       .eq("workspace_id", workspace).eq("receivable_id", entry.id);
     if (eventsError) throw new Error(eventsError.message);
-    const original = Math.max(0, entry.expected_cents - (events.data ?? []).reduce((sum,row)=>sum+row.principal_cents,0));
+    const original = Math.max(0, entry.expected_cents - (events.data ?? []).reduce((sum,row)=>sum+row.principal_cents,0) - entry.waived_principal_cents);
     const manual = data.adjustment.note.startsWith("Taxa manual informada") || !["IPCA","IGPM","IGP-M","Sem correção","none"].includes(contract.correction_index.toUpperCase());
     const correction = await indexRate(contract.correction_index, entry.due_on, data.adjustment.date, data.adjustment.rate, manual);
     const rate = correction.rate;
@@ -350,7 +350,7 @@ export const quoteRevenueInstallments = createServerFn({ method: "POST" })
     const indexes = new Map<string,{rate:number;months:MonthlyCorrectionIndex[]}>();
     const rows = [];
     for (const row of entries) {
-      const original = Math.max(0,row.expected_cents-(principalPaid.get(row.id)??0));
+      const original = Math.max(0,row.expected_cents-(principalPaid.get(row.id)??0)-row.waived_principal_cents);
       const key = contract.correction_index.toUpperCase();
       let correction = indexes.get(key);
       if (!correction) {
