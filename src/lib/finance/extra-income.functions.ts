@@ -120,8 +120,17 @@ export const saveExtraIncomeShift = createServerFn({ method: "POST" })
     const { db, workspaceId, userId } = await workspaceContext(context, data.workspace_id);
     if (data.paid_km > data.total_km) throw new Error("KM remunerados não podem superar o KM total.");
     if (data.odometer_start_km != null && data.odometer_end_km != null && data.odometer_end_km < data.odometer_start_km) throw new Error("Hodômetro final menor que o inicial.");
-    let costSnapshot = 0;
-    if (data.vehicle_id) {
+    let existingShift: { vehicle_id: string | null; vehicle_cost_per_km_snapshot_cents: number } | null = null;
+    if (data.id) {
+      const { data: existing, error } = await db.from("extra_income_shifts")
+        .select("vehicle_id,vehicle_cost_per_km_snapshot_cents").eq("workspace_id", workspaceId).eq("id", data.id).single();
+      if (error) throw new Error(error.message);
+      existingShift = existing;
+    }
+    let costSnapshot = existingShift?.vehicle_id === (data.vehicle_id ?? null)
+      ? Number(existingShift.vehicle_cost_per_km_snapshot_cents)
+      : 0;
+    if (data.vehicle_id && existingShift?.vehicle_id !== data.vehicle_id) {
       const { data: vehicle, error } = await db.from("extra_income_vehicles").select("annual_estimated_km,projected_lifetime_km,acquisition_value_cents,residual_value_cents,fuel_consumption_km_per_unit,fuel_unit_price_cents").eq("workspace_id", workspaceId).eq("id", data.vehicle_id).single();
       if (error) throw new Error(error.message);
       const { data: items, error: itemError } = await db.from("extra_income_vehicle_cost_items").select("*").eq("workspace_id", workspaceId).eq("vehicle_id", data.vehicle_id).eq("is_active", true);
