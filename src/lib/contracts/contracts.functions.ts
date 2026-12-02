@@ -27,7 +27,7 @@ export const getContracts=createServerFn({method:"POST"}).middleware([requireSup
 const contractSchema=z.object({
   code:z.string().trim().min(1).max(40),title:z.string().trim().min(1).max(200),
   contract_type:z.enum(["service","supply","lease","employment","partnership","sale","loan","confidentiality","other"]),
-  status:z.enum(["draft","review","pending_signature","active","suspended","fulfilled","terminated","expired","archived"]),
+  status:z.enum(["draft","review","pending_signature","active"]),
   object_description:z.string().max(10000).default(""),summary:z.string().max(5000).default(""),
   total_value_cents:z.number().int().nonnegative().max(9_999_999_999_999).nullable(),
   signed_on:date,starts_on:date,ends_on:date,auto_renew:z.boolean(),renewal_period_months:z.number().int().min(1).max(120).nullable(),
