@@ -126,9 +126,16 @@ export const checkAgendaItem = createServerFn({ method: "POST" })
 
 export const getAgendaFinanceItems = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((value: unknown) => z.object({ period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) }).parse(value))
+  .inputValidator((value: unknown) => z.object({
+    period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    workspace_id: z.string().uuid(),
+  }).parse(value))
   .handler(async ({ data, context }) => {
-    const workspaceId = await getActiveWorkspaceId(context.supabase, context.userId);
+    const { data: membership, error: membershipError } = await context.supabase.from("workspace_members")
+      .select("workspace_id").eq("workspace_id", data.workspace_id).eq("user_id", context.userId)
+      .eq("status", "active").maybeSingle();
+    if (membershipError || !membership) throw new Error("Workspace não autorizado para consultar a Agenda contratual.");
+    const workspaceId = data.workspace_id;
     const [year, month] = data.period.split("-").map(Number);
     const start = `${data.period}-01`;
     const next = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
