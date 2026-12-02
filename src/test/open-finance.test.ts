@@ -5,6 +5,7 @@ describe("Open Finance movement filtering", () => {
   it("filters installments identified by structured metadata", () => {
     expect(isInstallmentProviderTransaction({ description: "Compra", total_installments: 6, installment_number: 1 })).toBe(true);
     expect(isInstallmentProviderTransaction({ description: "Compra", metadata: { creditCardMetadata: { totalInstallments: 3, installmentNumber: 1 } } })).toBe(true);
+    expect(isInstallmentProviderTransaction({ description: "Compra", metadata: { totalInstallments: 8, installmentNumber: 2 } })).toBe(true);
   });
 
   it("filters explicit installment descriptions", () => {
