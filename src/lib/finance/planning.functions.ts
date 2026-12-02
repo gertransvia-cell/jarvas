@@ -52,6 +52,7 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" }).middlewar
       ...(commitments.data ?? []).map((r:any) => ({ sourceKey:"finance-commitments:"+r.period, period:r.period, expectedCents:Number(r.total_commitments_cents??0), paidCents:null })),
       ...(paidObligations.data ?? []).map((r:any) => ({ sourceKey:"finance-obligation-paid:"+r.id, period:String(r.due_on).slice(0,7), expectedCents:0, paidCents:Number(r.paid_cents??0), paidPeriod:String(r.due_on).slice(0,7) })),
       ...(paidLoans.data ?? []).map((r:any) => ({ sourceKey:"finance-loan-paid:"+r.id, period:String(r.due_on).slice(0,7), expectedCents:0, paidCents:Number(r.paid_principal_cents??0)+Number(r.paid_interest_cents??0)+Number(r.paid_fees_cents??0), paidPeriod:String(r.due_on).slice(0,7) })),
+      ...(manualMovements.data ?? []).filter((r:any)=>r.movement_type==="expense"&&(r.status==="planned"||r.status==="pending")).map((r:any)=>({sourceKey:"finance-manual-expense:"+r.id,period:localPeriod(r.occurred_at),expectedCents:Number(r.amount_cents),paidCents:null})),
       ...(manualMovements.data ?? []).filter((r:any)=>r.movement_type==="expense"&&(r.status==="posted"||r.status==="settled")).map((r:any)=>({sourceKey:"finance-manual-expense:"+r.id,period:localPeriod(r.occurred_at),expectedCents:0,paidCents:Number(r.amount_cents),paidPeriod:localPeriod(r.settled_at??r.occurred_at)})),
     ];
     const eligible = new Map<string,string[]>();
