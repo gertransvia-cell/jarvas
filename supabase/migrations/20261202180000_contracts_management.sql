@@ -205,7 +205,7 @@ begin
       execute format('grant select, insert on public.%I to authenticated', t);
     end if;
   end loop;
-end $;
+end $$;
 
 -- Amendment numbering is serialized by the RPC; clients cannot bypass it with direct inserts.
 revoke insert, update, delete on public.contract_amendments from authenticated;
