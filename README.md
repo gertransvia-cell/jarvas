@@ -57,3 +57,8 @@ Toda alteração de schema deve ser versionada em `supabase/migrations/`, revisa
 A primeira estrutura nativa foi aplicada ao Supabase: perfis, workspaces, membros, papéis, permissões e trilha de auditoria, com RLS habilitado. O bootstrap do primeiro Owner é restrito à chave de serviço no servidor e só poderá ser executado depois da criação do primeiro usuário em Supabase Auth. Os tipos TypeScript da fundação ficam em `src/integrations/supabase/foundation.types.ts`.
 
 - **Cadastro central:** pessoas e empresas em `public.contacts`, isoladas por workspace, com permissões e auditoria no banco.
+
+
+### Financeiro Geral
+
+O módulo financeiro nativo reúne contas e carteiras manuais, cartões, lançamentos, origens de receita, recebíveis, contratos de venda parcelada, despesas, obrigações, empréstimos e Open Finance. Valores são armazenados em centavos; movimentos bancários importados são evidências conciliáveis, não lançamentos duplicados. Faturas oficiais substituem projeções de parcelas na mesma competência.
