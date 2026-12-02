@@ -75,10 +75,10 @@ export async function ensureVaultForUser(password: string, userId: string) {
   const local = await loadVaultConfig();
   const existing = remote ?? (local?.userId === userId ? local : null);
   if (existing) {
+    await saveVaultConfig(existing);
     const key = await unlockVaultConfig(existing, password);
     runtime.vaultConfig = existing;
     runtime.masterKey = key;
-    await saveVaultConfig(existing);
     if (!remote) await persistRemoteVaultConfig(existing, userId);
     await clearVaultAttemptCounters();
     return { ok: true, created: false };
@@ -339,6 +339,7 @@ async function loadEncryptedBlob(fileRecord: CloudFile): Promise<EncryptedBlob |
   const payload = { ivB64: toBase64(bytes.slice(0, 12)), ciphertextB64: toBase64(bytes.slice(12)) };
   const blob: EncryptedBlob = { id: fileRecord.blobId, payload, createdAt: fileRecord.createdAt };
   await saveEncryptedBlob(blob);
+  await saveFile({ ...fileRecord, isOfflineAvailable: true });
   return blob;
 }
 export async function previewSecureFile(fileRecord: CloudFile): Promise<SecurePreview | null> {
