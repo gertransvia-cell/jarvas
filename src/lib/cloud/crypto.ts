@@ -240,7 +240,7 @@ export function encodeEncryptedPayload(payload: EncryptedPayload): Uint8Array<Ar
 }
 
 export function decodeEncryptedPayload(envelope: Uint8Array): EncryptedPayload {
-  if (envelope.length <= 28) throw new Error("Envelope cifrado inválido.");
+  if (envelope.length < 28) throw new Error("Envelope cifrado inválido.");
   return {
     ivB64: toBase64(envelope.slice(0, 12)),
     ciphertextB64: toBase64(envelope.slice(12)),
