@@ -207,3 +207,26 @@ export const getContractContacts=createServerFn({method:"POST"}).middleware([req
     if(error) throw new Error("Não foi possível carregar o Cadastro Central.");
     return data??[];
   });
+
+
+export const updateContractStatus=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+  .inputValidator((v:unknown)=>z.object({
+    id:uuid,status:z.enum(["draft","review","pending_signature","active","suspended","fulfilled","terminated","expired","archived"]),
+    terminated_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    termination_reason:z.string().max(3000).optional(),
+  }).superRefine((v,ctx)=>{
+    if(v.status==="terminated"&&(!v.terminated_on||!v.termination_reason?.trim()))ctx.addIssue({code:"custom",path:["termination_reason"],message:"Rescisão exige data e motivo."});
+  }).parse(v))
+  .handler(async({data,context})=>{
+    const {db,workspaceId,userId}=await workspaceContext(context);
+    const {data:current,error:readError}=await db.from("contracts").select("id,signed_on").eq("workspace_id",workspaceId).eq("id",data.id).single();
+    if(readError||!current)throw new Error("Contrato não encontrado neste workspace.");
+    if(data.status==="active"&&!current.signed_on)throw new Error("Contrato ativo exige data de assinatura.");
+    const {data:updated,error}=await db.from("contracts").update({
+      status:data.status,terminated_on:data.status==="terminated"?data.terminated_on:null,
+      termination_reason:data.status==="terminated"?data.termination_reason??"": "",
+      archived_at:data.status==="archived"?new Date().toISOString():null,updated_by:userId,
+    }).eq("workspace_id",workspaceId).eq("id",data.id).select("*").single();
+    if(error)throw new Error(error.message);
+    return updated;
+  });
