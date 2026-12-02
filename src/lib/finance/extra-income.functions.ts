@@ -46,7 +46,9 @@ const vehicleSchema = z.object({ workspace_id: uuid,
   annual_estimated_km: z.number().positive().max(1_000_000),
   fuel_consumption_km_per_unit: z.number().positive().nullable().optional(),
   fuel_unit_price_cents: cents.nullable().optional(), notes: z.string().max(2000).default(""),
+  is_active: z.boolean().default(true),
 });
+const platformSchema = z.object({ workspace_id: uuid, id: uuid.optional(), name: z.string().trim().min(1).max(80), is_active: z.boolean().default(true) });
 const shiftSchema = z.object({ workspace_id: uuid,
   id: uuid.optional(), title: z.string().trim().min(1).max(120), service_date: date,
   vehicle_id: uuid.nullable().optional(), platform_id: uuid.nullable().optional(),
@@ -180,6 +182,7 @@ export const saveExtraIncomeVehicleCostItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => z.object({
     workspace_id: uuid, vehicle_id: uuid, name: z.string().trim().min(1).max(100),
+    id: uuid.optional(), is_active: z.boolean().default(true),
     cost_type: z.enum(["variable_per_km","fixed_annual","replacement_per_interval","financing","opportunity"]),
     amount_cents: cents, interval_km: z.number().positive().nullable().optional(),
     annual_amount_cents: cents.nullable().optional(), notes: z.string().max(1000).default(""),
@@ -189,9 +192,26 @@ export const saveExtraIncomeVehicleCostItem = createServerFn({ method: "POST" })
   }).parse(v))
   .handler(async ({ data, context }) => {
     const { db, workspaceId, userId } = await workspaceContext(context, data.workspace_id);
-    const result = await db.from("extra_income_vehicle_cost_items").insert({
-      ...data, workspace_id: workspaceId, created_by: userId,
-    }).select("*").single();
+    const { id, ...values } = data;
+    const result = id
+      ? await db.from("extra_income_vehicle_cost_items").update({ ...values, workspace_id: workspaceId, updated_by: userId })
+          .eq("workspace_id", workspaceId).eq("id", id).select("*").single()
+      : await db.from("extra_income_vehicle_cost_items").insert({ ...values, workspace_id: workspaceId, created_by: userId })
+          .select("*").single();
+    if (result.error) throw new Error(result.error.message);
+    return result.data;
+  });
+
+
+export const saveExtraIncomePlatform = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => platformSchema.parse(v))
+  .handler(async ({ data, context }) => {
+    const { db, workspaceId, userId } = await workspaceContext(context, data.workspace_id);
+    const { id, ...values } = data;
+    const result = id
+      ? await db.from("extra_income_platforms").update(values).eq("workspace_id", workspaceId).eq("id", id).select("*").single()
+      : await db.from("extra_income_platforms").insert({ ...values, workspace_id: workspaceId, created_by: userId }).select("*").single();
     if (result.error) throw new Error(result.error.message);
     return result.data;
   });
