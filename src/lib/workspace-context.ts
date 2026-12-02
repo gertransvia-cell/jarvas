@@ -1,5 +1,15 @@
-export async function getActiveWorkspaceId(client: any, userId: string): Promise<string> {
-  const { data, error } = await client.from("workspace_members")
+type WorkspaceMemberQuery = {
+  select(columns: string): WorkspaceMemberQuery;
+  eq(column: string, value: unknown): WorkspaceMemberQuery;
+  order(column: string, options?: { ascending?: boolean }): WorkspaceMemberQuery;
+  limit(count: number): WorkspaceMemberQuery;
+  maybeSingle(): Promise<{ data: { workspace_id?: string } | null; error: { message: string } | null }>;
+};
+type WorkspaceClient = { from(table: string): WorkspaceMemberQuery };
+
+export async function getActiveWorkspaceId(client: unknown, userId: string): Promise<string> {
+  const db = client as WorkspaceClient;
+  const { data, error } = await db.from("workspace_members")
     .select("workspace_id")
     .eq("user_id", userId)
     .eq("status", "active")
