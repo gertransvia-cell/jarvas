@@ -57,7 +57,10 @@ export const getExtraIncomeData = createServerFn({ method: "POST" })
       db.from("extra_income_platforms").select("*").eq("workspace_id", workspaceId).eq("is_active", true).order("name"),
       db.from("extra_income_shifts").select("*").eq("workspace_id", workspaceId).gte("service_date", data.from).lte("service_date", data.to).order("service_date", { ascending: false }),
       db.from("extra_income_shift_totals").select("*").eq("workspace_id", workspaceId).gte("service_date", data.from).lte("service_date", data.to).order("service_date", { ascending: false }),
-      db.from("extra_income_expenses").select("*").eq("workspace_id", workspaceId).gte("expense_date", data.from).lte("expense_date", data.to).order("expense_date", { ascending: false }),\n      db.from("extra_income_earnings").select("*").eq("workspace_id", workspaceId).gte("occurred_on", data.from).lte("occurred_on", data.to).order("occurred_on", { ascending: false }),\n      db.from("extra_income_earning_payments").select("*").eq("workspace_id", workspaceId).order("paid_at", { ascending: false }),\n      db.from("extra_income_vehicle_cost_items").select("*").eq("workspace_id", workspaceId).eq("is_active", true).order("name"),
+      db.from("extra_income_expenses").select("*").eq("workspace_id", workspaceId).gte("expense_date", data.from).lte("expense_date", data.to).order("expense_date", { ascending: false }),
+      db.from("extra_income_earnings").select("*").eq("workspace_id", workspaceId).gte("occurred_on", data.from).lte("occurred_on", data.to).order("occurred_on", { ascending: false }),
+      db.from("extra_income_earning_payments").select("*").eq("workspace_id", workspaceId).order("paid_at", { ascending: false }),
+      db.from("extra_income_vehicle_cost_items").select("*").eq("workspace_id", workspaceId).eq("is_active", true).order("name"),
     ]);
     for (const result of [vehicles, platforms, shifts, totals, expenses, earnings, payments, costItems]) if (result.error) throw new Error(result.error.message);
     if (!(platforms.data ?? []).length) {
@@ -68,7 +71,7 @@ export const getExtraIncomeData = createServerFn({ method: "POST" })
       if (refreshed.error) throw new Error(refreshed.error.message);
       return { workspaceId, vehicles: vehicles.data ?? [], platforms: refreshed.data ?? [], shifts: shifts.data ?? [], totals: totals.data ?? [], expenses: expenses.data ?? [], earnings: earnings.data ?? [], payments: payments.data ?? [], costItems: costItems.data ?? [] };
     }
-    return { workspaceId, vehicles: vehicles.data ?? [], platforms: platforms.data ?? [], shifts: shifts.data ?? [], totals: totals.data ?? [], expenses: expenses.data ?? [], earnings: earnings.data ?? [], payments: payments.data ?? [] };
+    return { workspaceId, vehicles: vehicles.data ?? [], platforms: platforms.data ?? [], shifts: shifts.data ?? [], totals: totals.data ?? [], expenses: expenses.data ?? [], earnings: earnings.data ?? [], payments: payments.data ?? [], costItems: costItems.data ?? [] };
   });
 
 export const saveExtraIncomeVehicle = createServerFn({ method: "POST" })
