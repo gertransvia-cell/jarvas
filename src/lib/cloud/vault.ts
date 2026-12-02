@@ -17,6 +17,7 @@ import {
   listFiles,
   listFolders,
   loadVaultConfig,
+  migrateLegacyCacheOwner,
   openDb,
   saveEncryptedBlob,
   saveFile,
@@ -73,25 +74,39 @@ async function persistRemoteVaultConfig(config: CloudVaultConfig, userId: string
   if (error) throw new Error("Não foi possível sincronizar a configuração do cofre.");
 }
 
-export async function ensureVaultForUser(password: string, userId: string) {
+export async function ensureVaultForUser(password: string, userId: string, legacyUserId?: string) {
   const local = await loadVaultConfig();
+  const localMatches = local?.userId === userId;
+  const legacyMatches = !!legacyUserId && local?.userId === legacyUserId;
   let remote: CloudVaultConfig | null = null;
   try {
     remote = await loadRemoteVaultConfig(userId);
   } catch (error) {
-    if (local?.userId === userId) {
-      const key = await unlockVaultConfig(local, password);
-      runtime.vaultConfig = local;
+    if (localMatches || legacyMatches) {
+      const key = await unlockVaultConfig(local!, password);
+      if (legacyMatches) {
+        await migrateLegacyCacheOwner(userId);
+        local!.userId = userId;
+        await saveVaultConfig(local!);
+      }
+      runtime.vaultConfig = local!;
       runtime.masterKey = key;
       await clearVaultAttemptCounters();
       return { ok: true, created: false, offline: true };
     }
     throw error;
   }
-  const existing = remote ?? (local?.userId === userId ? local : null);
+  if (!remote && local && !localMatches && !legacyMatches) {
+    throw new Error("O cache local pertence a outra conta. Reconecte a conta original antes de criar um novo cofre.");
+  }
+  const existing = remote ?? (localMatches || legacyMatches ? local : null);
   if (existing) {
-    await saveVaultConfig(existing);
     const key = await unlockVaultConfig(existing, password);
+    if (legacyMatches) {
+      await migrateLegacyCacheOwner(userId);
+      existing.userId = userId;
+    }
+    await saveVaultConfig(existing);
     runtime.vaultConfig = existing;
     runtime.masterKey = key;
     if (!remote) {
