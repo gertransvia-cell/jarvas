@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { formatBRL, parseBRL } from '@/lib/finance/money';
 import { REVENUE_CATEGORIES, lateCharges, todayBR, type RevenueEntry, type RevenueContract, type RevenueSource } from '@/lib/finance/revenue';
-import { createRevenue, editRevenue, createRevenueContract, adjustRevenue, uploadRevenueFile } from '@/lib/finance/finance-revenue.functions';
+import { createRevenue, editRevenue, createRevenueContract, adjustRevenue, uploadRevenueFile, recordRevenueReceipt } from '@/lib/finance/finance-revenue.functions';
 import { fileToBase64, validateAttachmentFile } from '@/lib/finance/files';
 import { ContractForm } from './ContractForm';
 
