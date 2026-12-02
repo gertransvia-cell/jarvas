@@ -210,12 +210,12 @@ export async function listVaultFolders(): Promise<CloudFolder[]> {
   const { data, error } = await db.from("cloud_folders").select("*").eq("owner_id", auth.user.id).order("created_at");
   if (error) return listFolders();
   const folders: CloudFolder[] = (data ?? []).map((row: any) => ({
-    id: row.id, parentId: row.parent_id, nameEnc: row.name_enc, nameIvB64: row.name_iv_b64,
+    id: row.id, ownerId: row.owner_id, parentId: row.parent_id, nameEnc: row.name_enc, nameIvB64: row.name_iv_b64,
     createdAt: row.created_at, updatedAt: row.updated_at,
   }));
   for (const folder of folders) await saveFolder(folder);
   const remoteIds = new Set(folders.map(folder => folder.id));
-  const localPending = (await listFolders()).filter(folder => !remoteIds.has(folder.id));
+  const localPending = (await listFolders()).filter(folder => folder.ownerId === ownerId && !remoteIds.has(folder.id));
   return [...folders, ...localPending];
 }
 
@@ -228,7 +228,7 @@ export async function listVaultFiles(): Promise<CloudFile[]> {
   const files: CloudFile[] = await Promise.all((data ?? []).map(async (row: any) => {
     const cached = await getEncryptedBlob(row.blob_id);
     return {
-      id: row.id, folderId: row.folder_id, nameEnc: row.name_enc, nameIvB64: row.name_iv_b64,
+      id: row.id, ownerId: row.owner_id, folderId: row.folder_id, nameEnc: row.name_enc, nameIvB64: row.name_iv_b64,
       mimeTypeEnc: row.mime_type_enc, mimeTypeIvB64: row.mime_type_iv_b64, size: Number(row.size_bytes),
       blobId: row.blob_id, encryptedKeyWrapped: row.encrypted_key_wrapped, createdAt: row.created_at,
       updatedAt: row.updated_at, remotePath: row.remote_path, isOfflineAvailable: !!cached,
@@ -236,7 +236,7 @@ export async function listVaultFiles(): Promise<CloudFile[]> {
   }));
   for (const file of files) await saveFile(file);
   const remoteIds = new Set(files.map(file => file.id));
-  const localPending = (await listFiles()).filter(file => !file.remotePath && !remoteIds.has(file.id));
+  const localPending = (await listFiles()).filter(file => file.ownerId === auth.user.id && !file.remotePath && !remoteIds.has(file.id));
   return [...files, ...localPending];
 }
 
@@ -250,6 +250,7 @@ export async function createFolderRecord(name: string, parentId: string | null):
 
   const folder: CloudFolder = {
     id,
+    ownerId,
     parentId,
     nameEnc: encryptedName.ciphertextB64,
     nameIvB64: encryptedName.ivB64,
@@ -273,6 +274,8 @@ export async function encryptAndStoreFile(file: File, folderId: string | null): 
     throw new Error("Cofre bloqueado.");
   }
 
+  const ownerId = runtime.vaultConfig?.userId;
+  if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
   const fileId = crypto.randomUUID();
   const contentKey = await generateAesKey();
   const contentBytes = await fileToBytes(file);
@@ -296,6 +299,7 @@ export async function encryptAndStoreFile(file: File, folderId: string | null): 
 
   const record: CloudFile = {
     id: fileId,
+    ownerId,
     folderId,
     nameEnc: encryptedName.ciphertextB64,
     nameIvB64: encryptedName.ivB64,
@@ -323,6 +327,7 @@ export async function uploadBatchToSupabase(files: Array<{ id: string; blob: Blo
       upsert: true, contentType: "application/octet-stream",
     });
     if (uploadError) throw new Error(getStorageErrorMessage(uploadError, `Falha ao subir arquivo ${item.id}: ${uploadError.message}`));
+    if (item.record.ownerId !== ownerId) throw new Error("Arquivo pertence a outro cofre.");
     const record = { ...item.record, remotePath: item.path, isOfflineAvailable: true };
     const { error: metadataError } = await db.from("cloud_files").upsert({
       id: record.id, owner_id: ownerId, folder_id: record.folderId, name_enc: record.nameEnc, name_iv_b64: record.nameIvB64,
@@ -340,7 +345,7 @@ export async function syncPendingVaultFolders(): Promise<number> {
   const { data: remote, error: readError } = await db.from("cloud_folders").select("id").eq("owner_id", ownerId);
   if (readError) throw new Error("Não foi possível consultar pastas remotas.");
   const remoteIds = new Set((remote ?? []).map((row: {id:string}) => row.id));
-  const pending = (await listFolders()).filter(folder => !remoteIds.has(folder.id));
+  const pending = (await listFolders()).filter(folder => folder.ownerId === auth.user.id && !remoteIds.has(folder.id));
   for (const folder of pending) {
     const { error } = await db.from("cloud_folders").upsert({
       id: folder.id, owner_id: ownerId, parent_id: folder.parentId, name_enc: folder.nameEnc, name_iv_b64: folder.nameIvB64,
@@ -353,7 +358,7 @@ export async function syncPendingVaultFiles(): Promise<number> {
   const ownerId = runtime.vaultConfig?.userId;
   if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
   const db = supabase as any;
-  const pending = (await listFiles()).filter(file => !file.remotePath);
+  const pending = (await listFiles()).filter(file => file.ownerId === ownerId && !file.remotePath);
   let synced = 0;
   for (const file of pending) {
     const cached = await getEncryptedBlob(file.blobId);
