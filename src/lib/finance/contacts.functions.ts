@@ -34,7 +34,7 @@ const contactInput = z.object({
   website: z.string().trim().max(500).default(''),
   category: z.string().trim().max(80).default('Pessoal'),
   subcategory: z.string().trim().max(80).default(''),
-  birthday: z.string().regex(/^$|^\\d{4}-\\d{2}-\\d{2}$/).refine(value => !value || (Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value)).default(''),
+  birthday: z.string().regex(/^$|^\d{4}-\d{2}-\d{2}$/).refine(value => !value || (Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value)).default(''),
   notes: z.string().max(4000).default(''),
 }).superRefine((value, ctx) => {
   if (value.contact_type === 'company' && value.birthday) {
