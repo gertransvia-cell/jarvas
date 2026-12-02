@@ -2,6 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { resolveContractWorkspaceId } from "@/lib/contracts/domain";
 
 const uuid=z.string().uuid();
 const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v+"T00:00:00.000Z").toISOString().slice(0,10)===v).nullable();
@@ -10,13 +11,8 @@ async function workspaceContext(context:{supabase:unknown;userId:string},request
   const {data,error}=await db.from("workspace_members").select("workspace_id").eq("user_id",context.userId).eq("status","active");
   if(error) throw new Error(error.message);
   const memberships=(data??[]) as Array<{workspace_id:string}>;
-  if(!memberships.length) throw new Error("Nenhum workspace ativo encontrado.");
-  if(requestedWorkspaceId){
-    if(!memberships.some(m=>m.workspace_id===requestedWorkspaceId)) throw new Error("Workspace não autorizado para este usuário.");
-    return {db,workspaceId:requestedWorkspaceId,userId:context.userId};
-  }
-  if(memberships.length!==1) throw new Error("Selecione explicitamente um workspace.");
-  return {db,workspaceId:memberships[0].workspace_id,userId:context.userId};
+  const workspaceId=resolveContractWorkspaceId(memberships.map(m=>m.workspace_id),requestedWorkspaceId);
+  return {db,workspaceId,userId:context.userId};
 }
 export const getContractWorkspaces=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
   .handler(async({context})=>{
