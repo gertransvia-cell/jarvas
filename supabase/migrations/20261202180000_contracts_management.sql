@@ -191,7 +191,10 @@ begin
       execute format('grant select, insert on public.%I to authenticated', t);
     end if;
   end loop;
-end $$;
+end $;
+
+-- Amendment numbering is serialized by the RPC; clients cannot bypass it with direct inserts.
+revoke insert, update, delete on public.contract_amendments from authenticated;
 
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values ('contract-documents','contract-documents',false,20971520,array['application/pdf','image/jpeg','image/png','image/webp'])
