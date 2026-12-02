@@ -13,7 +13,7 @@
 - Registro de despesas operacionais vinculadas a uma jornada ou avulsas.
 - Painel com faturamento, custos, resultado líquido, lucro/hora, lucro/km, recebido confirmado e lista de jornadas.
 - Filtros de período e atualização das consultas após gravações.
-- Plataformas iniciais inseridas no workspace quando ainda não houver plataformas cadastradas.
+- Plataformas iniciais inseridas no workspace quando ainda não houver plataformas cadastradas, com seed idempotente.
 
 ## Segurança e integridade
 
@@ -27,7 +27,7 @@
 ## Validação
 
 - GitHub Actions CI no commit `c042c892376f6c8355f518cce4e281e31a608886`: lint do workflow, testes unitários e build aprovados.
-- O workflow atual executa lint direcionado a um conjunto de arquivos preexistente; os arquivos novos do Renda Extra ainda precisam ser adicionados explicitamente à lista de lint.
+- Os arquivos do módulo estão incluídos na lista explícita de lint; a nova seleção multi-workspace precisa de CI atualizado.
 - O banco já passou pela validação estrutural/RLS e pelos testes aritméticos documentados em `MODELO_DE_DADOS.md`.
 
 ## Pendências antes de considerar o módulo completo
