@@ -192,6 +192,9 @@ function NuvemPage() {
     if (status !== "unlocked") return;
     const handleActivity = () => refreshIdleLock();
     const handleKey = () => refreshIdleLock();
+    window.addEventListener("mousemove", handleActivity);
+    window.addEventListener("keydown", handleKey);
+    window.addEventListener("click", handleActivity);
     return () => {
       window.removeEventListener("mousemove", handleActivity);
       window.removeEventListener("keydown", handleKey);
