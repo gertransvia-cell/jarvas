@@ -14,6 +14,7 @@ import {
   Menu,
   MessageCircle,
   Package,
+  PlugZap,
   Truck,
   Wallet,
 } from "lucide-react";
@@ -42,6 +43,7 @@ export type AppPage =
   | "perfil"
   | "auditoria"
   | "nuvem"
+  | "integracoes"
   | "calculadora"
   | "compras"
   | "notas"
@@ -184,6 +186,7 @@ export function AppShell({
       <NavLink to="/veiculos" icon={CarFront} label="Veículos" active={active === "veiculos"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/viagens" icon={CarFront} label="Viagens" active={active === "viagens"} indent={indent} onNavigate={onNavigate} />
       <div className="px-3 pt-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Serviços</div>
+      <NavLink to="/integracoes" icon={PlugZap} label="Integrações" active={active === "integracoes"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/correios" icon={Package} label="Correios" active={active === "correios"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/assistente" icon={MessageCircle} label="Assistente IA" active={false} indent={indent} onNavigate={onNavigate} />
     </>
