@@ -45,7 +45,63 @@ export const saveContract=createServerFn({method:"POST"}).middleware([requireSup
     const payload={...data,workspace_id:workspaceId,created_by:userId,updated_by:userId,responsible_user_id:userId};
     const {data:contract,error}=await db.from("contracts").insert(payload).select("*").single();
     if(error) throw new Error(error.message);
-    const event=await db.from("contract_events").insert({workspace_id:workspaceId,contract_id:contract.id,event_type:"created",summary:"Contrato cadastrado",created_by:userId});
-    if(event.error) throw new Error(event.error.message);
     return contract;
+  });
+
+
+const partySchema=z.object({
+  contract_id:uuid,
+  contact_id:uuid.nullable().optional(),
+  party_role:z.enum(["contracting_party","contracted_party","witness","guarantor","intervenor","other"]),
+  display_name:z.string().trim().min(1).max(200).optional(),
+  legal_name:z.string().max(200).optional(),
+  tax_id:z.string().max(40).optional(),
+  email:z.string().max(254).optional(),
+  phone:z.string().max(40).optional(),
+  notes:z.string().max(2000).optional(),
+});
+export const addContractParty=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+  .inputValidator((v:unknown)=>partySchema.parse(v))
+  .handler(async({data,context})=>{
+    const {db,workspaceId,userId}=await workspaceContext(context);
+    const {data:contract,error:contractError}=await db.from("contracts").select("id").eq("workspace_id",workspaceId).eq("id",data.contract_id).single();
+    if(contractError||!contract) throw new Error("Contrato não encontrado neste workspace.");
+    let snapshot={display_name:data.display_name??"",legal_name:data.legal_name??"",tax_id:data.tax_id??"",email:data.email??"",phone:data.phone??"",address_snapshot:{}};
+    if(data.contact_id){
+      const {data:contact,error}=await db.from("contacts").select("id,name,company_name,legal_name,tax_id,email,phone").eq("workspace_id",workspaceId).eq("id",data.contact_id).is("archived_at",null).single();
+      if(error||!contact) throw new Error("Contato não encontrado neste workspace.");
+      snapshot={display_name:contact.company_name||contact.name,legal_name:contact.legal_name||"",tax_id:contact.tax_id||"",email:contact.email||"",phone:contact.phone||"",address_snapshot:{}};
+    }
+    if(!snapshot.display_name.trim()) throw new Error("Informe o nome da parte ou selecione um contato.");
+    const {data:party,error}=await db.from("contract_parties").insert({
+      workspace_id:workspaceId,contract_id:data.contract_id,contact_id:data.contact_id??null,party_role:data.party_role,
+      ...snapshot,notes:data.notes??"",created_by:userId,
+    }).select("*").single();
+    if(error) throw new Error(error.message);
+    const ev=await db.from("contract_events").insert({workspace_id:workspaceId,contract_id:data.contract_id,event_type:"updated",summary:"Parte adicionada: "+snapshot.display_name,created_by:userId});
+    if(ev.error) throw new Error(ev.error.message);
+    return party;
+  });
+
+const obligationSchema=z.object({
+  contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().max(5000).default(""),
+  due_on:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),status:z.enum(["pending","in_progress","completed","waived"]).default("pending"),
+  responsible_user_id:uuid.nullable().optional(),reminder_days:z.array(z.number().int().min(0).max(3650)).max(20).default([30,15,7,3,1]),
+});
+export const saveContractObligation=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+  .inputValidator((v:unknown)=>obligationSchema.parse(v))
+  .handler(async({data,context})=>{
+    const {db,workspaceId,userId}=await workspaceContext(context);
+    const {data:contract,error:contractError}=await db.from("contracts").select("id").eq("workspace_id",workspaceId).eq("id",data.contract_id).single();
+    if(contractError||!contract) throw new Error("Contrato não encontrado neste workspace.");
+    const completed=data.status==="completed";
+    const {data:obligation,error}=await db.from("contract_obligations").insert({
+      ...data,workspace_id:workspaceId,created_by:userId,updated_by:userId,
+      responsible_user_id:data.responsible_user_id??userId,
+      completed_at:completed?new Date().toISOString():null,completed_by:completed?userId:null,
+    }).select("*").single();
+    if(error) throw new Error(error.message);
+    const ev=await db.from("contract_events").insert({workspace_id:workspaceId,contract_id:data.contract_id,event_type:completed?"obligation_completed":"updated",summary:"Obrigação adicionada: "+data.title,created_by:userId});
+    if(ev.error) throw new Error(ev.error.message);
+    return obligation;
   });
