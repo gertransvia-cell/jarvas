@@ -197,3 +197,13 @@ export const updateContractObligation=createServerFn({method:"POST"}).middleware
     }
     return updated;
   });
+
+
+export const getContractContacts=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+  .handler(async({context})=>{
+    const {db,workspaceId}=await workspaceContext(context);
+    const {data,error}=await db.from("contacts").select("id,name,company_name,legal_name,tax_id,email,phone")
+      .eq("workspace_id",workspaceId).is("archived_at",null).order("name");
+    if(error) throw new Error("Não foi possível carregar o Cadastro Central.");
+    return data??[];
+  });
