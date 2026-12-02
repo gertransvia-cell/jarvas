@@ -177,3 +177,23 @@ export const getContractDocumentUrl=createServerFn({method:"POST"}).middleware([
     if(signedError||!signed) throw new Error("Não foi possível gerar o link temporário.");
     return {url:signed.signedUrl,expires_in:60};
   });
+
+
+export const updateContractObligation=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+  .inputValidator((v:unknown)=>z.object({id:uuid,status:z.enum(["pending","in_progress","completed","waived"])}).parse(v))
+  .handler(async({data,context})=>{
+    const {db,workspaceId,userId}=await workspaceContext(context);
+    const {data:current,error:readError}=await db.from("contract_obligations").select("id,contract_id,title,status").eq("workspace_id",workspaceId).eq("id",data.id).single();
+    if(readError||!current) throw new Error("Obrigação não encontrada neste workspace.");
+    const completed=data.status==="completed";
+    const {data:updated,error}=await db.from("contract_obligations").update({
+      status:data.status,completed_at:completed?new Date().toISOString():null,completed_by:completed?userId:null,updated_by:userId,
+    }).eq("workspace_id",workspaceId).eq("id",data.id).select("*").single();
+    if(error) throw new Error(error.message);
+    if(data.status!==current.status){
+      const ev=await db.from("contract_events").insert({workspace_id:workspaceId,contract_id:current.contract_id,
+        event_type:completed?"obligation_completed":"updated",summary:"Obrigação atualizada: "+current.title+" · "+data.status,created_by:userId});
+      if(ev.error) throw new Error(ev.error.message);
+    }
+    return updated;
+  });
