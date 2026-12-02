@@ -89,3 +89,14 @@ export function brlToCents(value: string | number) {
   if (!Number.isFinite(parsed)) throw new Error("Valor monetário inválido.");
   return Math.round(parsed * 100);
 }
+
+export function resolveExtraIncomeWorkspaceId(memberships: string[], requestedWorkspaceId?: string): string {
+  const unique = [...new Set(memberships)];
+  if (!unique.length) throw new Error("Nenhum workspace ativo foi encontrado para este usuário.");
+  if (requestedWorkspaceId) {
+    if (!unique.includes(requestedWorkspaceId)) throw new Error("Workspace não autorizado para este usuário.");
+    return requestedWorkspaceId;
+  }
+  if (unique.length > 1) throw new Error("Selecione explicitamente um workspace.");
+  return unique[0];
+}
