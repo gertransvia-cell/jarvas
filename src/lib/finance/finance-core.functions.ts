@@ -1,8 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/foundation.types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-type Db = any;
+type Db = SupabaseClient<Database>;
 
 async function resolveWorkspace(db: Db, userId: string, requestedId?: string) {
   let query = db.from("workspace_members").select("workspace_id,created_at")
@@ -35,7 +37,7 @@ export const getFinanceDashboard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => workspaceInput.parse(v ?? {}))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId, data.workspaceId);
     const [workspace, accounts, balances, cards, categories, movements, invoices, projections, commitments, receivables, providerItems, receivableRows, obligationRows, salesContracts, loans, loanInstallments] = await Promise.all([
       db.from("workspaces").select("id,name").eq("id", workspaceId).single(),
