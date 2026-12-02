@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brlToCents, calculateShiftProfit, calculateVehicleCost, centsToBRL, resolveExtraIncomeWorkspaceId } from "@/lib/finance/extra-income";
+import { brlToCents, calculateShiftProfit, calculateVehicleCost, calculateVehicleCostPerKm, centsToBRL, resolveExtraIncomeWorkspaceId } from "@/lib/finance/extra-income";
 
 const vehicle = {
   annual_estimated_km: 36000, fuel_price_cents: 510, fuel_consumption_kml: 12,
@@ -19,6 +19,22 @@ describe("extra income calculations", () => {
     expect(result.tires_cents_per_km).toBe(3);
     expect(result.depreciation_annual_cents).toBeCloseTo(571428.571);
     expect(result.total_cents_per_km).toBeGreaterThan(80);
+  });
+  it("calculates the exact vehicle snapshot used by a delivery shift", () => {
+    expect(calculateVehicleCostPerKm({
+      annual_estimated_km: 36000,
+      projected_lifetime_km: 150000,
+      acquisition_value_cents: 5000000,
+      residual_value_cents: 4000000,
+      fuel_consumption_km_per_unit: 12,
+      fuel_unit_price_cents: 510,
+      cost_items: [
+        { cost_type: "variable_per_km", amount_cents: 4 },
+        { cost_type: "replacement_per_interval", amount_cents: 30000, interval_km: 6000 },
+        { cost_type: "fixed_annual", amount_cents: 0, annual_amount_cents: 120000 },
+        { cost_type: "financing", amount_cents: 0, annual_amount_cents: 60000 },
+      ],
+    })).toBeCloseTo(61.17, 2);
   });
   it("calculates route net profit and hourly/km rates", () => {
     expect(calculateShiftProfit(30000, 2500, 100, 84, 5)).toEqual({
