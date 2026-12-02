@@ -4,20 +4,15 @@ import { useServerFn } from "@tanstack/react-start";
 import { axionStatus } from "@/lib/axion/axion.functions";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  LayoutDashboard,
   Settings2,
   CalendarDays,
   CarFront,
   FolderArchive,
-  History,
-  Layers,
   LineChart,
   LogOut,
   Menu,
   MessageCircle,
   Package,
-  TrendingDown,
-  TrendingUp,
   Truck,
   Wallet,
 } from "lucide-react";
@@ -28,6 +23,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 
 export type AppPage =
   | "home-broker"
+  | "financeiro"
   | "relogio"
   | "receitas"
   | "contas-a-receber"
@@ -132,13 +128,6 @@ function NavLink({
   );
 }
 
-const DESPESAS_SUB = [
-
-  { to: "/despesas/anuais", id: "anuais", label: "Despesas Anuais", icon: CalendarDays },
-  { to: "/despesas/parceladas", id: "parceladas", label: "Despesas Parceladas", icon: Layers },
-  { to: "/historico-pagamentos", id: "historico", label: "Histórico de Pagamentos", icon: History },
-] as const;
-
 function SidebarAccount({user,onNavigate}: {user:AppUser | null;onNavigate?: (()=>void) | undefined}) {
   return <div className="mt-4 shrink-0 space-y-3 border-t border-white/15 pt-4">
             <details className="no-print">
@@ -147,7 +136,7 @@ function SidebarAccount({user,onNavigate}: {user:AppUser | null;onNavigate?: (()
                 <Link to="/notas" onClick={onNavigate} className="rounded-md p-2 text-sm hover:bg-accent">Anotações</Link>
                 <Link to="/nuvem" onClick={onNavigate} className="rounded-md p-2 text-sm hover:bg-accent">Nuvem</Link>
                 <Link to="/perfil" onClick={onNavigate} className="rounded-md p-2 text-sm hover:bg-accent">Perfil</Link>
-                <Link to="/configuracoes/open-finance" onClick={onNavigate} className="rounded-md p-2 text-sm hover:bg-accent">Configurações · Open Finance</Link>
+                <Link to="/financeiro" onClick={onNavigate} className="rounded-md p-2 text-sm hover:bg-accent">Financeiro Geral · Open Finance</Link>
                 <Link to="/configuracoes/backup" onClick={onNavigate} className="rounded-md p-2 text-sm hover:bg-accent">Dados e Backup</Link>
                 <Link to="/auditoria" onClick={onNavigate} className="rounded-md p-2 text-sm hover:bg-accent">Auditoria</Link>
               </div>
@@ -172,14 +161,11 @@ export function AppShell({
   const axion = useServerFn(axionStatus);
   const axionAccess = useQuery({ queryKey: ["axion-access", user?.email], queryFn: () => axion(), enabled: !!user });
   const [menuOpen, setMenuOpen] = useState(false);
-  const despesasActive = ["despesas", "anuais", "parceladas", "historico"].includes(active);
 
   const nav = (indent: boolean, onNavigate?: () => void) => (
     <>
       <div className="px-3 pt-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Controle financeiro</div>
-      <NavLink to="/home-broker" icon={LayoutDashboard} label="Painel Financeiro" active={active === "home-broker"} indent={indent} onNavigate={onNavigate} />
-      <NavLink to="/receitas" icon={TrendingUp} label="Receitas" active={["receitas", "contas-a-receber", "historico-receitas", "crediario"].includes(active)} indent={indent} onNavigate={onNavigate} />
-      <NavLink to="/despesas/anuais" icon={TrendingDown} label="Despesas" active={despesasActive} indent={indent} onNavigate={onNavigate} />
+      <NavLink to="/financeiro" icon={Wallet} label="Financeiro Geral" active={active === "financeiro"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/planejamento" icon={LineChart} label="Planejamento Orçamentário" active={active === "planejamento"} indent={indent} onNavigate={onNavigate} />
       <NavLink
         to="/renda-extra"
@@ -189,7 +175,6 @@ export function AppShell({
         indent={indent}
         onNavigate={onNavigate}
       />
-      <NavLink to="/painel" icon={Wallet} label="Carteira" active={active === "carteira"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/cotacoes" icon={LineChart} label="Bolsa de Valores" active={["cotacoes", "moedas"].includes(active)} indent={indent} onNavigate={onNavigate} />
       <div className="px-3 pt-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Organização pessoal</div>
       <NavLink to="/agenda" icon={CalendarDays} label="Agenda e calendário" active={active === "agenda"} indent={indent} onNavigate={onNavigate} />
@@ -257,9 +242,8 @@ export function AppShell({
         <div className="axion-page-content pb-20 md:pb-0">{children}</div>
       </main>
       <nav className="axion-mobile-bottom no-print md:hidden" aria-label="Navegação rápida">
-        <Link to="/home-broker" className={active === "home-broker" ? "axion-bottom-current" : ""}><LayoutDashboard className="size-5" /><span>Painel</span></Link>
-        <Link to="/receitas" className={["receitas", "contas-a-receber", "historico-receitas", "crediario"].includes(active) ? "axion-bottom-current" : ""}><TrendingUp className="size-5" /><span>Receitas</span></Link>
-        <Link to="/despesas/anuais" className={despesasActive ? "axion-bottom-current" : ""}><TrendingDown className="size-5" /><span>Despesas</span></Link>
+        <Link to="/financeiro" className={active === "financeiro" ? "axion-bottom-current" : ""}><Wallet className="size-5" /><span>Financeiro</span></Link>
+        <Link to="/planejamento" className={active === "planejamento" ? "axion-bottom-current" : ""}><LineChart className="size-5" /><span>Planejamento</span></Link>
         <Link to="/agenda" className={active === "agenda" ? "axion-bottom-current" : ""}><CalendarDays className="size-5" /><span>Agenda</span></Link>
       </nav>
       {user && axionAccess.data?.owner && (
