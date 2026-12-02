@@ -9,8 +9,10 @@ O Financeiro já possui contratos de venda, recebíveis, parcelas e eventos de r
 - [x] Migração versionada criada na branch de trabalho.
 - [ ] Aplicação da migração após validação do módulo anterior e revisão de dependências.
 - [x] Server functions autenticadas para contratos, partes e obrigações, com validação de workspace ativo.
-- [ ] Completar aditivos, edição/arquivamento, documentos privados e seleção explícita entre múltiplos workspaces.
-- [ ] Interface integrada à navegação e detalhes do contrato.
+- [x] Aditivos com numeração concorrente segura, imutabilidade e evento na mesma transação.
+- [x] Upload/download de documentos por URL assinada, bucket privado e validação de workspace.
+- [ ] Edição/arquivamento e seleção explícita entre múltiplos workspaces.
+- [x] Interface integrada à navegação, com cadastro, partes, obrigações, aditivos e documentos.
 - [x] Integração Agenda: obrigações e lembretes são consultados diretamente de `contract_obligations`, sem criar cópias em `agenda_records`.
 - [ ] Testes unitários, CRUD autenticado, RLS, isolamento, imutabilidade e Storage.
 - [ ] Build, lint, testes e CI aprovados.
