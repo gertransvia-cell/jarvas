@@ -352,22 +352,24 @@ function NuvemPage() {
       return;
     }
 
-    const toRemote: Array<{ id: string; blob: Blob; path: string }> = [];
+    const toRemote: Array<{ id: string; blob: Blob; path: string; record: CloudFile }> = [];
+    const ownerId = getRuntime().vaultConfig?.userId;
+    if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
 
     for (const file of fileList) {
       const record = await encryptAndStoreFile(file, null);
       const encryptedBlob = await getEncryptedBlob(record.blobId);
       if (!encryptedBlob) continue;
 
+      const ivBytes = fromBase64(encryptedBlob.payload.ivB64);
       const ciphertextBytes = fromBase64(encryptedBlob.payload.ciphertextB64);
-      const remoteBlob = new Blob([ciphertextBytes], {
-        type: file.type || "application/octet-stream",
-      });
+      const envelope = new Uint8Array(ivBytes.length + ciphertextBytes.length);
+      envelope.set(ivBytes, 0);
+      envelope.set(ciphertextBytes, ivBytes.length);
+      const remoteBlob = new Blob([envelope], { type: "application/octet-stream" });
 
       toRemote.push({
-        id: record.id,
-        blob: remoteBlob,
-        path: `cloud/${record.id}.enc`,
+        id: record.id, blob: remoteBlob, path: `${ownerId}/cloud/${record.id}.enc`, record,
       });
     }
 
