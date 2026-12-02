@@ -27,13 +27,17 @@ type PluggyTransaction = {
 };
 type PluggyBill = { id: string; dueDate: string; billClosingDate?: string | null; totalAmount: number; totalAmountCurrencyCode: string };
 
-async function workspaceFor(db: Db, userId: string) {
-  const { data, error } = await db.from("workspace_members").select("workspace_id")
+async function workspaceFor(db: Db, userId: string, permission: "finance.read" | "finance.write" = "finance.read") {
+  const { data, error } = await db.from("workspace_members").select("workspace_id,role_id")
     .eq("user_id", userId).eq("status", "active").order("created_at", { ascending: true }).limit(1);
   if (error) throw new Error("Não foi possível identificar o workspace.");
-  const id = data?.[0]?.workspace_id;
-  if (!id) throw new Error("Seu workspace ainda não foi ativado.");
-  return id as string;
+  const membership = data?.[0];
+  if (!membership?.workspace_id || !membership.role_id) throw new Error("Seu workspace ainda não foi ativado.");
+  const admin = await adminClient();
+  const { data: grant, error: grantError } = await admin.from("role_permissions").select("permission_key")
+    .eq("role_id", membership.role_id).eq("permission_key", permission).maybeSingle();
+  if (grantError || !grant) throw new Error("Você não tem permissão para esta operação no workspace.");
+  return membership.workspace_id as string;
 }
 
 async function adminClient() {
@@ -337,7 +341,7 @@ export const updateOpenFinanceCredentials = createServerFn({ method: "POST" })
   }).parse(v))
   .handler(async ({ data, context }) => {
     const admin = await adminClient();
-    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId);
+    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId, "finance.write");
     const auth = await fetch(`${PLUGGY_API}/auth`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ clientId: data.clientId, clientSecret: data.clientSecret }),
@@ -361,7 +365,7 @@ export const createOpenFinanceConnectToken = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => z.object({ slot: z.enum(["primary", "secondary"]).default("primary") }).parse(v ?? {}))
   .handler(async ({ data, context }) => {
     const admin = await adminClient();
-    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId);
+    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId, "finance.write");
     const apiKey = await apiKeyForWorkspace(admin, workspaceId, data.slot);
     const response = await fetch(`${PLUGGY_API}/connect_token`, {
       method: "POST", headers: { "X-API-KEY": apiKey, "Content-Type": "application/json" },
@@ -380,7 +384,7 @@ export const saveOpenFinanceItem = createServerFn({ method: "POST" })
   }).parse(v))
   .handler(async ({ data, context }) => {
     const admin = await adminClient();
-    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId);
+    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId, "finance.write");
     const apiKey = await apiKeyForWorkspace(admin, workspaceId, data.slot);
     const item = await pluggyGet<PluggyItem>(apiKey, `/items/${encodeURIComponent(data.itemId)}`);
     if (item.clientUserId && item.clientUserId !== workspaceId) throw new Error("A conexão não pertence a este workspace.");
@@ -398,7 +402,7 @@ export const removeOpenFinanceItem = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => z.object({ itemId: z.string().min(1).max(200) }).parse(v))
   .handler(async ({ data, context }) => {
     const admin = await adminClient();
-    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId);
+    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId, "finance.write");
     const { error } = await admin.from("finance_provider_items").update({ status: "disabled" })
       .eq("workspace_id", workspaceId).eq("external_item_id", data.itemId);
     if (error) throw new Error("Não foi possível desconectar a instituição.");
@@ -409,7 +413,7 @@ export const syncOpenFinanceWorkspace = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const admin = await adminClient();
-    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId);
+    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId, "finance.write");
     const items = await itemsForWorkspace(admin, workspaceId);
     if (!items.length) return { items: 0, accounts: 0, transactions: 0, invoices: 0, errors: [] as string[] };
     const keys = new Map<Slot, string>();
