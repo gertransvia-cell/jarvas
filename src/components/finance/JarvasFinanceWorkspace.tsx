@@ -559,7 +559,7 @@ function LoansPanel({ data }: { data: FinanceData }) {
   const [principal, setPrincipal] = useState("");
   const [count, setCount] = useState("1");
   const [firstDue, setFirstDue] = useState(today());
-  const [loanId, setLoanId] = useState("");
+  const [loanId, setLoanId] = useState("");\n  const [installmentId, setInstallmentId] = useState("");
   const [eventType, setEventType] = useState("disbursement");
   const selectedLoan = data.loans.find(row => row.id === loanId);
   const [accountId, setAccountId] = useState("");
@@ -580,7 +580,7 @@ function LoansPanel({ data }: { data: FinanceData }) {
         installments: schedule.map(row => ({ due_on: row.dueOn, principal_cents: row.amountCents, interest_cents: 0, fees_cents: 0 })),
         request_id: crypto.randomUUID(),
       } });
-      toast.success("Empréstimo e cronograma cadastrados."); setLoanId(id.id); setCounterparty(""); setTitle(""); setPrincipal(""); await refresh();
+      toast.success("Empréstimo e cronograma cadastrados."); setLoanId(id.id); setEventType(direction === "borrowed" ? "disbursement" : "grant"); setInstallmentId(""); setCounterparty(""); setTitle(""); setPrincipal(""); await refresh();
     } catch (error) { toast.error(error instanceof Error ? error.message : "Falha ao cadastrar empréstimo."); }
     finally { setBusy(false); }
   };
@@ -589,7 +589,7 @@ function LoansPanel({ data }: { data: FinanceData }) {
     try {
       const eventTypeResolved = eventType as "disbursement" | "repayment" | "grant" | "collection";
       await addEvent({ data: {
-        loan_id: loanId, installment_id: null, event_type: eventTypeResolved,
+        loan_id: loanId, installment_id: installmentId || null, event_type: eventTypeResolved,
         account_id: accountId, amount_cents: cents(eventAmount), principal_cents: cents(eventPrincipal),
         interest_cents: cents(eventInterest), fees_cents: cents(eventFees), occurred_at: isoAtNoon(today()),
         request_id: crypto.randomUUID(),
@@ -614,17 +614,17 @@ function LoansPanel({ data }: { data: FinanceData }) {
     </CardContent></Card>
     <Card><CardHeader><CardTitle>Registrar liberação, concessão ou pagamento</CardTitle><CardDescription>O evento financeiro e o movimento de caixa são criados atomicamente.</CardDescription></CardHeader><CardContent>
       <form className="space-y-3" onSubmit={event => void submitEvent(event)}>
-        <Field label="Empréstimo"><select required className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={loanId} onChange={event => setLoanId(event.target.value)}><option value="">Selecione</option>{data.loans.map(row => <option key={row.id} value={row.id}>{row.title} · {row.counterparty_name}</option>)}</select></Field>
+        <Field label="Empréstimo"><select required className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={loanId} onChange={event => { const next = data.loans.find(row => row.id === event.target.value); setLoanId(event.target.value); setInstallmentId(""); setEventType(next?.direction === "lent" ? "grant" : "disbursement"); }}><option value="">Selecione</option>{data.loans.map(row => <option key={row.id} value={row.id}>{row.title} · {row.counterparty_name}</option>)}</select></Field>
         <Field label="Tipo de evento"><select className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={eventType} onChange={event => setEventType(event.target.value)}>{(selectedLoan?.direction ?? direction) === "borrowed" ? <><option value="disbursement">Recebi o crédito (empréstimo tomado)</option><option value="repayment">Paguei parcela (empréstimo tomado)</option></> : <><option value="grant">Entreguei o empréstimo (dinheiro emprestado)</option><option value="collection">Recebi devolução (dinheiro emprestado)</option></>}</select></Field>
-        <Field label="Conta movimentada"><select required className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={accountId} onChange={event => setAccountId(event.target.value)}><option value="">Selecione</option>{accounts.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></Field>
+        <Field label="Conta movimentada"><select required className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={accountId} onChange={event => setAccountId(event.target.value)}><option value="">Selecione</option>{accounts.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></Field>\n        {["repayment","collection"].includes(eventType) && <Field label="Parcela"><select required className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={installmentId} onChange={event => setInstallmentId(event.target.value)}><option value="">Selecione</option>{data.loanInstallments.filter(row => row.loan_id === loanId && row.open_cents > 0 && row.balance_status !== "cancelled").map(row => <option key={row.id} value={row.id}>Parcela {row.number} · saldo {currency(row.open_cents)} · vence {row.due_on}</option>)}</select></Field>}
         <div className="grid grid-cols-2 gap-3"><Field label="Principal (R$)"><Input required inputMode="decimal" value={eventPrincipal} onChange={event => setEventPrincipal(event.target.value)} /></Field><Field label="Juros (R$)"><Input inputMode="decimal" value={eventInterest} onChange={event => setEventInterest(event.target.value)} /></Field></div>
         <div className="grid grid-cols-2 gap-3"><Field label="Taxas (R$)"><Input inputMode="decimal" value={eventFees} onChange={event => setEventFees(event.target.value)} /></Field><Field label="Total do evento (R$)"><Input required inputMode="decimal" value={eventAmount} onChange={event => setEventAmount(event.target.value)} /></Field></div>
-        <Button type="submit" disabled={busy || !loanId || !accountId || cents(eventAmount) <= 0 || cents(eventAmount) !== cents(eventPrincipal) + cents(eventInterest) + cents(eventFees)}>Registrar evento</Button>
+        <Button type="submit" disabled={busy || !loanId || !accountId || (["repayment","collection"].includes(eventType) && !installmentId) || cents(eventAmount) <= 0 || cents(eventAmount) !== cents(eventPrincipal) + cents(eventInterest) + cents(eventFees)}>Registrar evento</Button>
       </form>
     </CardContent></Card>
     <Card className="xl:col-span-2"><CardHeader><CardTitle>Empréstimos cadastrados</CardTitle></CardHeader><CardContent className="space-y-2">
       {data.loans.map(row => <div key={row.id} className="flex flex-wrap justify-between gap-2 border-b pb-2 text-sm last:border-0"><div><p className="font-medium">{row.title}</p><p className="text-xs text-muted-foreground">{row.direction === "borrowed" ? "Empréstimo recebido" : "Empréstimo concedido"} · {row.counterparty_name} · {row.installment_count} parcelas</p></div><p className="font-semibold">{currency(row.principal_cents)}</p></div>)}
-      {data.loans.length === 0 && <p className="text-sm text-muted-foreground">Nenhum empréstimo cadastrado.</p>}
+      {data.loanInstallments.filter(row => row.balance_status !== "cancelled").map(row => <div key={row.id} className="flex justify-between gap-2 border-b pb-2 text-xs last:border-0"><span>{row.loan_title} · Parcela {row.number} · {row.due_on} · {row.balance_status}</span><span className="font-semibold">{currency(row.open_cents)} em aberto</span></div>)}\n      {data.loans.length === 0 && <p className="text-sm text-muted-foreground">Nenhum empréstimo cadastrado.</p>}
     </CardContent></Card>
   </div>;
 }
