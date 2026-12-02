@@ -95,7 +95,7 @@ export const createFinanceAccount = createServerFn({ method: "POST" })
     if (v.account_kind !== "credit_card" && v.card) ctx.addIssue({ code: "custom", path: ["card"], message: "Dados de cartão não se aplicam a esta conta." });
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
     const { data: id, error } = await db.rpc("finance_create_account", {
       p_workspace_id: workspaceId,
@@ -132,7 +132,7 @@ export const createFinanceMovement = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => movementSchema.parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
     const { data: id, error } = await db.rpc("finance_create_movement", {
       p_workspace_id: workspaceId,
@@ -180,7 +180,7 @@ export const createReceivable = createServerFn({ method: "POST" })
     notes: z.string().max(2000).default(""),
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
     const { data: row, error } = await db.from("finance_receivables")
       .insert({ ...data, workspace_id: workspaceId, created_by: context.userId }).select("id").single();
@@ -213,7 +213,7 @@ export const createSalesContract = createServerFn({ method: "POST" })
     if (v.installments.reduce((s, i) => s + i.amount_cents, v.down_payment_cents) !== v.total_cents) ctx.addIssue({ code: "custom", path: ["total_cents"], message: "Entrada e parcelas devem fechar o valor total do contrato." });
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
     const { installments, request_id, category_id, ...contract } = data;
     const { data: id, error } = await db.rpc("finance_create_sales_contract", {
@@ -230,14 +230,14 @@ export const recordFinanceReceipt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => z.object({
     receivable_id: z.string().uuid(), account_id: z.string().uuid(), amount_cents: cents,
-    received_at: z.string().datetime(), request_id: z.string().uuid(), notes: z.string().max(2000).default(""),
+    received_at: z.string().datetime(), request_id: z.string().uuid(), reason: z.string().max(1000).default(""), notes: z.string().max(2000).default(""),
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
-    const { data: id, error } = await db.rpc("finance_record_receipt", {
+    const { data: id, error } = await db.rpc("finance_record_adjusted_receipt", {
       p_workspace_id: workspaceId, p_receivable_id: data.receivable_id, p_account_id: data.account_id,
-      p_amount_cents: data.amount_cents, p_received_at: data.received_at, p_request_id: data.request_id, p_notes: data.notes,
+      p_amount_cents: data.amount_cents, p_received_at: data.received_at, p_request_id: data.request_id, p_reason: data.reason, p_notes: data.notes,
     });
     if (error) throw new Error("Não foi possível registrar o recebimento: " + error.message);
     return { movementId: id as string };
@@ -281,7 +281,7 @@ export const createObligation = createServerFn({ method: "POST" })
     notes: z.string().max(2000).default(""),
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
     const { data: row, error } = await db.from("finance_obligations")
       .insert({ ...data, workspace_id: workspaceId, created_by: context.userId }).select("id").single();
@@ -296,7 +296,7 @@ export const recordFinancePayment = createServerFn({ method: "POST" })
     paid_at: z.string().datetime(), request_id: z.string().uuid(), notes: z.string().max(2000).default(""),
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
     const { data: id, error } = await db.rpc("finance_record_payment", {
       p_workspace_id: workspaceId, p_obligation_id: data.obligation_id, p_account_id: data.account_id,
@@ -329,7 +329,7 @@ export const createLoan = createServerFn({ method: "POST" })
     if (v.installments.reduce((s, i) => s + i.principal_cents, 0) !== v.principal_cents) ctx.addIssue({ code: "custom", path: ["principal_cents"], message: "A soma do principal das parcelas deve corresponder ao principal do empréstimo." });
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
     const { installments, request_id, ...loan } = data;
     const { data: id, error } = await db.rpc("finance_create_loan", {
@@ -351,7 +351,7 @@ export const recordLoanEvent = createServerFn({ method: "POST" })
     if (v.principal_cents + v.interest_cents + v.fees_cents !== v.amount_cents) ctx.addIssue({ code: "custom", path: ["amount_cents"], message: "Principal, juros e taxas devem somar o valor do evento." });
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
     const { data: id, error } = await db.rpc("finance_record_loan_event", {
       p_workspace_id: workspaceId, p_loan_id: data.loan_id, p_installment_id: data.installment_id,
@@ -371,7 +371,7 @@ export const createCardInvoice = createServerFn({ method: "POST" })
     status: z.enum(["open", "closed"]).default("closed"), notes: z.string().max(2000).default(""),
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
     const { data: row, error } = await db.from("finance_card_invoices")
       .insert({ ...data, workspace_id: workspaceId, origin: "manual", created_by: context.userId })
@@ -389,7 +389,7 @@ export const createCardPurchase = createServerFn({ method: "POST" })
     installment_count: z.number().int().min(1).max(120), request_id: z.string().uuid(),
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
     const { data: id, error } = await db.rpc("finance_create_card_purchase", {
       p_workspace_id: workspaceId, p_card_id: data.card_id, p_category_id: data.category_id,
@@ -408,7 +408,7 @@ export const recordCardInvoicePayment = createServerFn({ method: "POST" })
     amount_cents: cents, paid_at: z.string().datetime(), request_id: z.string().uuid(),
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
     const { data: id, error } = await db.rpc("finance_record_card_invoice_payment", {
       p_workspace_id: workspaceId, p_invoice_id: data.invoice_id, p_source_account_id: data.source_account_id,
@@ -424,7 +424,7 @@ export const reconcileFinanceMovement = createServerFn({ method: "POST" })
     movement_id: z.string().uuid(), provider_transaction_id: z.string().uuid(), allocated_cents: cents,
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
     const { data: id, error } = await db.rpc("finance_reconcile_provider_transaction", {
       p_workspace_id: workspaceId, p_movement_id: data.movement_id,
@@ -456,7 +456,7 @@ export const getFinanceMovements = createServerFn({ method: "POST" })
     movement_type: movementSchema.shape.movement_type.optional(), limit: z.number().int().min(1).max(500).default(100),
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
     let query = db.from("finance_movements").select("*").eq("workspace_id", workspaceId)
       .neq("status", "cancelled").order("occurred_at", { ascending: false }).limit(data.limit);
@@ -473,7 +473,7 @@ export const getFinanceReceivables = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => z.object({ period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional() }).parse(v ?? {}))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
     let query = db.from("finance_receivable_balances").select("*").eq("workspace_id", workspaceId).order("due_on");
     if (data.period) query = query.gte("due_on", data.period + "-01").lt("due_on", new Date(Date.UTC(Number(data.period.slice(0,4)), Number(data.period.slice(5,7)), 1)).toISOString().slice(0,10));
@@ -486,7 +486,7 @@ export const getFinanceObligations = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => z.object({ period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional() }).parse(v ?? {}))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
     let query = db.from("finance_obligation_balances").select("*").eq("workspace_id", workspaceId).order("due_on");
     if (data.period) query = query.gte("due_on", data.period + "-01").lt("due_on", new Date(Date.UTC(Number(data.period.slice(0,4)), Number(data.period.slice(5,7)), 1)).toISOString().slice(0,10));
