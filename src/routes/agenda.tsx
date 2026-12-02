@@ -10,7 +10,7 @@ import { todayBR } from "@/lib/finance/revenue";
 import { brasiliaHolidays, type AgendaItem } from "@/lib/finance/agenda";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AgendaForm } from "@/components/finance/AgendaForm";
-import { getPersonalAgenda, checkAgendaItem, getAgendaFinanceItems } from "@/lib/finance/agenda.functions";
+import { getPersonalAgenda, checkAgendaItem, getAgendaFinanceItems, getAgendaContractItems } from "@/lib/finance/agenda.functions";
 import { AGENDA_KINDS, groupShoppingItems, shoppingGroupTotalCents, personalOccurrences, type PersonalOccurrence, type PersonalRecord } from "@/lib/finance/agenda-personal";
 
 export const Route = createFileRoute("/agenda")({
@@ -85,16 +85,16 @@ function AgendaPage() {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState<string>(today);
   const [form, setForm] = useState<{date:string;initial?:PersonalRecord} | null>(null);
-  const fetchFinance = useServerFn(getAgendaFinanceItems);
+  const fetchFinance = useServerFn(getAgendaFinanceItems);\n  const fetchContracts = useServerFn(getAgendaContractItems);
   const fetchPersonal = useServerFn(getPersonalAgenda);
   const checkItem = useServerFn(checkAgendaItem);
-  const finance = useQuery({ queryKey: ["agenda-finance", user?.email, month], queryFn: () => fetchFinance({ data: { period: month } }), enabled: !!user });
+  const finance = useQuery({ queryKey: ["agenda-finance", user?.email, month], queryFn: () => fetchFinance({ data: { period: month } }), enabled: !!user });\n  const contracts = useQuery({ queryKey: ["agenda-contracts", user?.email, month], queryFn: () => fetchContracts({ data: { period: month } }), enabled: !!user });
   const personal = useQuery({ queryKey: ["agenda-personal", user?.email], queryFn: () => fetchPersonal(), enabled: !!user });
 
   const items = useMemo<AgendaItem[]>(() => [
     ...brasiliaHolidays(Number(month.slice(0, 4))).filter(h => h.date.startsWith(month)),
-    ...(finance.data ?? []),
-  ], [finance.data, month]);
+    ...(finance.data ?? []),\n    ...(contracts.data ?? []),
+  ], [finance.data, contracts.data, month]);
   const personalRecords = useMemo(() => [...(personal.data?.records ?? []), ...(personal.data?.birthdays ?? [])], [personal.data]);
   const personalItems = useMemo(() => personalOccurrences(month, personalRecords), [month, personalRecords]);
   const onSaved = async () => { await personal.refetch(); };
@@ -107,8 +107,8 @@ function AgendaPage() {
   const cells: (string | null)[] = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`)];
   const byDay = (d: string) => items.filter((i) => i.date === d);
 
-  const loading = finance.isLoading || personal.isLoading;
-  const failed = finance.isError || personal.isError;
+  const loading = finance.isLoading || contracts.isLoading || personal.isLoading;
+  const failed = finance.isError || contracts.isError || personal.isError;
   const openDay = (date: string) => { setSelected(date); };
   const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 1)));
   const year = Number(month.slice(0, 4));
