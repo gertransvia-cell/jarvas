@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { RevenueWorkspace } from "./RevenueWorkspace";
 import {
   Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CreditCard,
   Landmark, Plus, RefreshCw, ShieldCheck, Wallet,
@@ -12,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  createFinanceAccount, createFinanceMovement, createReceivable, createSalesContract, createRevenueSource, createExpenseSource, generateFinanceRecurringSchedules,
+  createFinanceAccount, createFinanceMovement, createExpenseSource, generateFinanceRecurringSchedules,
   recordFinanceReceipt, createObligation, recordFinancePayment, createCardInvoice,
   createCardPurchase, recordCardInvoicePayment, createLoan, recordLoanEvent,
   reconcileFinanceMovement, getFinanceDashboard,
@@ -296,138 +297,6 @@ function MovementPanel({ data }: { data: FinanceData }) {
         </div>)}
       </CardContent>
     </Card>
-  </div>;
-}
-
-function ReceivablesPanel({ data }: { data: FinanceData }) {
-  const create = useServerFn(createReceivable);
-  const createContract = useServerFn(createSalesContract);
-  const createSource = useServerFn(createRevenueSource);
-  const receive = useServerFn(recordFinanceReceipt);
-  const refresh = useRefreshFinance();
-  const [title, setTitle] = useState("");
-  const [amount, setAmount] = useState("");
-  const [due, setDue] = useState(today());
-  const [category, setCategory] = useState(data.categories.find(row => row.category_kind === "income")?.id ?? "");
-  const [buyer, setBuyer] = useState("");
-  const [contractTitle, setContractTitle] = useState("");
-  const [contractTotal, setContractTotal] = useState("");
-  const [down, setDown] = useState("0");
-  const [count, setCount] = useState("6");
-  const [firstDue, setFirstDue] = useState(today());
-  const [busy, setBusy] = useState(false);
-  const [sourceTitle, setSourceTitle] = useState("");
-  const [sourceKind, setSourceKind] = useState("extra_income");
-  const [sourceAmount, setSourceAmount] = useState("");
-  const [sourceDue, setSourceDue] = useState(today());
-  const [sourceRecurring, setSourceRecurring] = useState(false);
-  const [sourceRecurrence, setSourceRecurrence] = useState("monthly");
-  const [receiptFor, setReceiptFor] = useState("");
-  const [receiptAmount, setReceiptAmount] = useState("");
-  const [receiptAccount, setReceiptAccount] = useState("");
-  const accounts = data.accounts.filter(row => row.account_kind !== "credit_card");
-  const incomeCategories = data.categories.filter(row => row.category_kind === "income");
-  const submit = async (event: FormEvent) => {
-    event.preventDefault(); setBusy(true);
-    try {
-      await create({ data: { source_id: null, category_id: category, contact_id: null, title, due_on: due, expected_cents: cents(amount), notes: "" } });
-      toast.success("Recebível cadastrado."); setTitle(""); setAmount(""); await refresh();
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Falha ao cadastrar recebível."); }
-    finally { setBusy(false); }
-  };
-  const submitContract = async (event: FormEvent) => {
-    event.preventDefault(); setBusy(true);
-    try {
-      const totalCents = cents(contractTotal), downCents = cents(down), installments = Number(count);
-      const remaining = totalCents - downCents;
-      const schedule = installments > 0 ? buildCardInstallmentSchedule({
-        installmentNumber: 1, totalInstallments: installments, totalCents: remaining, firstDueOn: firstDue,
-      }) : [];
-      await createContract({ data: {
-        contact_id: null, buyer_name: buyer, buyer_document: "", title: contractTitle,
-        total_cents: totalCents, down_payment_cents: downCents, installment_count: installments,
-        interest_percent: 0, fine_percent: 0, correction_index: "none", signed_on: today(),
-        category_id: category, status: "active", terms: {}, notes: "",
-        installments: schedule.map(row => ({ due_on: row.dueOn, amount_cents: row.amountCents })),
-        request_id: crypto.randomUUID(),
-      } });
-      toast.success("Contrato e cronograma de recebíveis criados.");
-      setBuyer(""); setContractTitle(""); setContractTotal(""); setDown("0"); await refresh();
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Falha ao criar contrato."); }
-    finally { setBusy(false); }
-  };
-  const submitSource = async (event: FormEvent) => {
-    event.preventDefault(); setBusy(true);
-    try {
-      await createSource({ data: {
-        title: sourceTitle, source_kind: sourceKind as "salary" | "benefit" | "sale" | "loan_return" | "extra_income" | "donation" | "investment_return" | "other",
-        category_id: category, contact_id: null, expected_cents: cents(sourceAmount), first_due_on: sourceDue,
-        recurring: sourceRecurring, recurrence: sourceRecurring ? sourceRecurrence as "weekly" | "monthly" | "quarterly" | "yearly" : "none",
-        details: {},
-      } });
-      toast.success("Origem de receita criada e previsões geradas.");
-      setSourceTitle(""); setSourceAmount(""); await refresh();
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Falha ao criar origem."); }
-    finally { setBusy(false); }
-  };
-  const submitReceipt = async (event: FormEvent) => {
-    event.preventDefault(); setBusy(true);
-    try {
-      await receive({ data: { receivable_id: receiptFor, account_id: receiptAccount, amount_cents: cents(receiptAmount), received_at: isoAtNoon(today()), request_id: crypto.randomUUID(), notes: "" } });
-      toast.success("Recebimento lançado e vinculado ao caixa.");
-      setReceiptAmount(""); await refresh();
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Falha ao registrar recebimento."); }
-    finally { setBusy(false); }
-  };
-  return <div className="space-y-5">
-    <div className="grid gap-5 xl:grid-cols-2">
-      <Card><CardHeader><CardTitle>Recebível avulso</CardTitle><CardDescription>Receita prevista com vencimento e categoria.</CardDescription></CardHeader><CardContent>
-        <form className="space-y-3" onSubmit={event => void submit(event)}>
-          <Field label="Descrição"><Input required value={title} onChange={event => setTitle(event.target.value)} /></Field>
-          <div className="grid grid-cols-2 gap-3"><Field label="Valor (R$)"><Input required inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></Field><Field label="Vencimento"><Input type="date" required value={due} onChange={event => setDue(event.target.value)} /></Field></div>
-          <Field label="Categoria"><select className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={category} onChange={event => setCategory(event.target.value)}>{incomeCategories.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></Field>
-          <Button type="submit" disabled={busy || !category || cents(amount) <= 0}><Plus className="mr-2 size-4" />Criar recebível</Button>
-        </form>
-      </CardContent></Card>
-      <Card><CardHeader><CardTitle>Contrato de venda parcelada</CardTitle><CardDescription>Entrada e parcelas geradas com soma exata em centavos.</CardDescription></CardHeader><CardContent>
-        <form className="space-y-3" onSubmit={event => void submitContract(event)}>
-          <Field label="Comprador"><Input required value={buyer} onChange={event => setBuyer(event.target.value)} /></Field>
-          <Field label="Contrato / venda"><Input required value={contractTitle} onChange={event => setContractTitle(event.target.value)} /></Field>
-          <div className="grid grid-cols-2 gap-3"><Field label="Valor total (R$)"><Input required inputMode="decimal" value={contractTotal} onChange={event => setContractTotal(event.target.value)} /></Field><Field label="Entrada (R$)"><Input inputMode="decimal" value={down} onChange={event => setDown(event.target.value)} /></Field></div>
-          <div className="grid grid-cols-2 gap-3"><Field label="Quantidade de parcelas"><Input type="number" min="0" max="600" value={count} onChange={event => setCount(event.target.value)} /></Field><Field label="1º vencimento"><Input type="date" value={firstDue} onChange={event => setFirstDue(event.target.value)} /></Field></div>
-          <Field label="Categoria"><select className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={category} onChange={event => setCategory(event.target.value)}>{incomeCategories.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></Field>
-          <Button type="submit" disabled={busy || !buyer.trim() || !contractTitle.trim() || !category || cents(contractTotal) <= 0 || cents(down) > cents(contractTotal) || (Number(count) === 0 && cents(down) !== cents(contractTotal)) || (Number(count) > 0 && cents(contractTotal) === cents(down))}><Plus className="mr-2 size-4" />Criar contrato e parcelas</Button>
-        </form>
-      </CardContent></Card>
-    </div>
-      <Card><CardHeader><CardTitle>Origem de receita e recorrência</CardTitle><CardDescription>Cadastre salário, benefício, renda extra ou outra fonte; o sistema cria os recebíveis previstos para os próximos 24 meses.</CardDescription></CardHeader><CardContent>
-        <form className="space-y-3" onSubmit={event => void submitSource(event)}>
-          <Field label="Nome da origem"><Input required value={sourceTitle} onChange={event => setSourceTitle(event.target.value)} placeholder="Ex.: Salário, aluguel recebido..." /></Field>
-          <div className="grid grid-cols-2 gap-3"><Field label="Tipo"><select className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={sourceKind} onChange={event => setSourceKind(event.target.value)}><option value="salary">Salário</option><option value="benefit">Benefício</option><option value="sale">Venda</option><option value="extra_income">Renda extra</option><option value="investment_return">Rendimento</option><option value="donation">Doação</option><option value="other">Outra</option></select></Field><Field label="Valor previsto (R$)"><Input required inputMode="decimal" value={sourceAmount} onChange={event => setSourceAmount(event.target.value)} /></Field></div>
-          <Field label="Primeiro vencimento"><Input type="date" value={sourceDue} onChange={event => setSourceDue(event.target.value)} /></Field>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sourceRecurring} onChange={event => setSourceRecurring(event.target.checked)} /> Receita recorrente</label>
-          {sourceRecurring && <Field label="Periodicidade"><select className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={sourceRecurrence} onChange={event => setSourceRecurrence(event.target.value)}><option value="weekly">Semanal</option><option value="monthly">Mensal</option><option value="quarterly">Trimestral</option><option value="yearly">Anual</option></select></Field>}
-          <Button type="submit" disabled={busy || !category || !sourceTitle.trim() || cents(sourceAmount) <= 0}>Criar origem e gerar previsões</Button>
-        </form>
-      </CardContent></Card>
-    <div className="grid gap-5 xl:grid-cols-[1fr_1fr]">
-      <Card><CardHeader><CardTitle>Recebíveis em aberto</CardTitle></CardHeader><CardContent className="space-y-2">
-        {data.receivableRows.filter(row => row.balance_status !== "received" && row.balance_status !== "cancelled").map(row => <div key={row.id} className="flex items-center justify-between gap-3 border-b pb-2 text-sm last:border-0"><div><p className="font-medium">{row.title}</p><p className="text-xs text-muted-foreground">{row.due_on} · {row.balance_status}</p></div><div className="text-right"><p className="font-semibold">{currency(row.open_cents)}</p><p className="text-xs text-muted-foreground">de {currency(row.expected_cents)}</p></div></div>)}
-        {data.receivableRows.length === 0 && <p className="text-sm text-muted-foreground">Nenhum recebível cadastrado.</p>}
-      </CardContent></Card>
-      <Card><CardHeader><CardTitle>Registrar recebimento</CardTitle><CardDescription>O evento cria o movimento de entrada no mesmo processo.</CardDescription></CardHeader><CardContent>
-        <form className="space-y-3" onSubmit={event => void submitReceipt(event)}>
-          <Field label="Recebível"><select required className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={receiptFor} onChange={event => setReceiptFor(event.target.value)}><option value="">Selecione</option>{data.receivableRows.filter(row => row.open_cents > 0 && row.balance_status !== "cancelled").map(row => <option key={row.id} value={row.id}>{row.title} · {currency(row.open_cents)}</option>)}</select></Field>
-          <Field label="Conta de destino"><select required className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={receiptAccount} onChange={event => setReceiptAccount(event.target.value)}><option value="">Selecione</option>{accounts.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></Field>
-          <Field label="Valor recebido (R$)"><Input required inputMode="decimal" value={receiptAmount} onChange={event => setReceiptAmount(event.target.value)} /></Field>
-          <Button type="submit" disabled={busy || !receiptFor || !receiptAccount || cents(receiptAmount) <= 0}>Registrar recebimento</Button>
-        </form>
-      </CardContent></Card>
-    </div>
-    <Card><CardHeader><CardTitle>Contratos de venda</CardTitle></CardHeader><CardContent className="space-y-2">
-      {data.salesContracts.map(row => <div key={row.id} className="flex flex-wrap justify-between gap-2 border-b pb-2 text-sm last:border-0"><div><p className="font-medium">{row.title}</p><p className="text-xs text-muted-foreground">{row.buyer_name} · {row.installment_count} parcelas · {row.status}</p></div><p className="font-semibold">{currency(row.total_cents)}</p></div>)}
-      {data.salesContracts.length === 0 && <p className="text-sm text-muted-foreground">Nenhum contrato de venda cadastrado.</p>}
-    </CardContent></Card>
   </div>;
 }
 
