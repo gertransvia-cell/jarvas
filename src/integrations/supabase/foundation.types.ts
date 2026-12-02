@@ -158,6 +158,2152 @@ export type Database = {
           },
         ]
       }
+      finance_account_snapshots: {
+        Row: {
+          account_id: string
+          available_cents: number | null
+          balance_cents: number
+          captured_at: string
+          created_by: string | null
+          credit_limit_cents: number | null
+          id: string
+          provider_account_id: string | null
+          snapshot_source: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          available_cents?: number | null
+          balance_cents: number
+          captured_at?: string
+          created_by?: string | null
+          credit_limit_cents?: number | null
+          id?: string
+          provider_account_id?: string | null
+          snapshot_source: string
+          workspace_id: string
+        }
+        Update: {
+          account_id?: string
+          available_cents?: number | null
+          balance_cents?: number
+          captured_at?: string
+          created_by?: string | null
+          credit_limit_cents?: number | null
+          id?: string
+          provider_account_id?: string | null
+          snapshot_source?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_account_snapshots_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_account_snapshots_provider_account_fk"
+            columns: ["workspace_id", "provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "finance_provider_accounts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_account_snapshots_workspace_id_account_id_fkey"
+            columns: ["workspace_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "finance_account_balances"
+            referencedColumns: ["workspace_id", "account_id"]
+          },
+          {
+            foreignKeyName: "finance_account_snapshots_workspace_id_account_id_fkey"
+            columns: ["workspace_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "finance_accounts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_account_snapshots_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_accounts: {
+        Row: {
+          account_kind: string
+          created_at: string
+          created_by: string
+          currency_code: string
+          id: string
+          institution: string
+          is_active: boolean
+          name: string
+          notes: string
+          number_masked: string
+          opening_balance_cents: number
+          opening_balance_date: string | null
+          origin: string
+          provider_account_key: string | null
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_kind: string
+          created_at?: string
+          created_by: string
+          currency_code?: string
+          id?: string
+          institution?: string
+          is_active?: boolean
+          name: string
+          notes?: string
+          number_masked?: string
+          opening_balance_cents?: number
+          opening_balance_date?: string | null
+          origin?: string
+          provider_account_key?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          account_kind?: string
+          created_at?: string
+          created_by?: string
+          currency_code?: string
+          id?: string
+          institution?: string
+          is_active?: boolean
+          name?: string
+          notes?: string
+          number_masked?: string
+          opening_balance_cents?: number
+          opening_balance_date?: string | null
+          origin?: string
+          provider_account_key?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_accounts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_accounts_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_accounts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_card_installments: {
+        Row: {
+          amount_cents: number
+          card_id: string
+          created_at: string
+          due_on: string
+          id: string
+          installment_number: number
+          invoice_id: string | null
+          origin: string
+          period: string
+          provider_transaction_id: string | null
+          purchase_id: string | null
+          status: string
+          total_installments: number
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          card_id: string
+          created_at?: string
+          due_on: string
+          id?: string
+          installment_number: number
+          invoice_id?: string | null
+          origin: string
+          period: string
+          provider_transaction_id?: string | null
+          purchase_id?: string | null
+          status?: string
+          total_installments: number
+          workspace_id: string
+        }
+        Update: {
+          amount_cents?: number
+          card_id?: string
+          created_at?: string
+          due_on?: string
+          id?: string
+          installment_number?: number
+          invoice_id?: string | null
+          origin?: string
+          period?: string
+          provider_transaction_id?: string | null
+          purchase_id?: string | null
+          status?: string
+          total_installments?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_card_installments_invoice_fk"
+            columns: ["workspace_id", "invoice_id"]
+            isOneToOne: false
+            referencedRelation: "finance_card_invoices"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_card_installments_workspace_id_card_id_fkey"
+            columns: ["workspace_id", "card_id"]
+            isOneToOne: false
+            referencedRelation: "finance_cards"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_card_installments_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_card_installments_workspace_id_provider_transactio_fkey"
+            columns: ["workspace_id", "provider_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "finance_provider_transactions"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_card_installments_workspace_id_purchase_id_fkey"
+            columns: ["workspace_id", "purchase_id"]
+            isOneToOne: false
+            referencedRelation: "finance_card_purchases"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_card_invoice_payments: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          created_by: string
+          id: string
+          invoice_id: string
+          movement_id: string
+          paid_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          created_by: string
+          id?: string
+          invoice_id: string
+          movement_id: string
+          paid_at: string
+          workspace_id: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          created_by?: string
+          id?: string
+          invoice_id?: string
+          movement_id?: string
+          paid_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_card_invoice_payments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_card_invoice_payments_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_card_invoice_payments_workspace_id_invoice_id_fkey"
+            columns: ["workspace_id", "invoice_id"]
+            isOneToOne: false
+            referencedRelation: "finance_card_invoices"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_card_invoice_payments_workspace_id_movement_id_fkey"
+            columns: ["workspace_id", "movement_id"]
+            isOneToOne: false
+            referencedRelation: "finance_movements"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_card_invoices: {
+        Row: {
+          captured_at: string | null
+          card_id: string
+          closing_on: string | null
+          created_at: string
+          created_by: string
+          due_on: string
+          id: string
+          notes: string
+          origin: string
+          period: string
+          provider_bill_id: string | null
+          status: string
+          total_cents: number
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          captured_at?: string | null
+          card_id: string
+          closing_on?: string | null
+          created_at?: string
+          created_by: string
+          due_on: string
+          id?: string
+          notes?: string
+          origin: string
+          period: string
+          provider_bill_id?: string | null
+          status?: string
+          total_cents: number
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          captured_at?: string | null
+          card_id?: string
+          closing_on?: string | null
+          created_at?: string
+          created_by?: string
+          due_on?: string
+          id?: string
+          notes?: string
+          origin?: string
+          period?: string
+          provider_bill_id?: string | null
+          status?: string
+          total_cents?: number
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_card_invoices_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_card_invoices_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_card_invoices_workspace_id_card_id_fkey"
+            columns: ["workspace_id", "card_id"]
+            isOneToOne: false
+            referencedRelation: "finance_cards"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_card_invoices_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_card_liability_links: {
+        Row: {
+          card_id: string
+          created_at: string
+          created_by: string
+          id: string
+          linked_cents: number
+          obligation_id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          card_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          linked_cents: number
+          obligation_id: string
+          workspace_id: string
+        }
+        Update: {
+          card_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          linked_cents?: number
+          obligation_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_card_liability_links_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_card_liability_links_workspace_id_card_id_fkey"
+            columns: ["workspace_id", "card_id"]
+            isOneToOne: false
+            referencedRelation: "finance_cards"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_card_liability_links_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_card_liability_links_workspace_id_obligation_id_fkey"
+            columns: ["workspace_id", "obligation_id"]
+            isOneToOne: true
+            referencedRelation: "finance_obligation_balances"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_card_liability_links_workspace_id_obligation_id_fkey"
+            columns: ["workspace_id", "obligation_id"]
+            isOneToOne: true
+            referencedRelation: "finance_obligations"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_card_purchases: {
+        Row: {
+          card_id: string
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          installment_count: number
+          merchant_name: string
+          movement_id: string | null
+          origin: string
+          provider_transaction_id: string | null
+          purchase_on: string
+          status: string
+          total_cents: number
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          card_id: string
+          created_at?: string
+          created_by: string
+          description: string
+          id?: string
+          installment_count?: number
+          merchant_name?: string
+          movement_id?: string | null
+          origin?: string
+          provider_transaction_id?: string | null
+          purchase_on: string
+          status?: string
+          total_cents: number
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          card_id?: string
+          created_at?: string
+          created_by?: string
+          description?: string
+          id?: string
+          installment_count?: number
+          merchant_name?: string
+          movement_id?: string | null
+          origin?: string
+          provider_transaction_id?: string | null
+          purchase_on?: string
+          status?: string
+          total_cents?: number
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_card_purchases_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_card_purchases_movement_fk"
+            columns: ["workspace_id", "movement_id"]
+            isOneToOne: false
+            referencedRelation: "finance_movements"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_card_purchases_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_card_purchases_workspace_id_card_id_fkey"
+            columns: ["workspace_id", "card_id"]
+            isOneToOne: false
+            referencedRelation: "finance_cards"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_card_purchases_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_card_purchases_workspace_id_provider_transaction_i_fkey"
+            columns: ["workspace_id", "provider_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "finance_provider_transactions"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_cards: {
+        Row: {
+          account_id: string
+          brand: string
+          card_kind: string
+          closing_day: number | null
+          created_at: string
+          created_by: string
+          credit_limit_cents: number
+          due_day: number | null
+          holder_name: string
+          id: string
+          is_active: boolean
+          last_four: string
+          payment_account_id: string | null
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          brand?: string
+          card_kind?: string
+          closing_day?: number | null
+          created_at?: string
+          created_by: string
+          credit_limit_cents?: number
+          due_day?: number | null
+          holder_name?: string
+          id?: string
+          is_active?: boolean
+          last_four?: string
+          payment_account_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          account_id?: string
+          brand?: string
+          card_kind?: string
+          closing_day?: number | null
+          created_at?: string
+          created_by?: string
+          credit_limit_cents?: number
+          due_day?: number | null
+          holder_name?: string
+          id?: string
+          is_active?: boolean
+          last_four?: string
+          payment_account_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_cards_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_cards_payment_account_fk"
+            columns: ["workspace_id", "payment_account_id"]
+            isOneToOne: false
+            referencedRelation: "finance_account_balances"
+            referencedColumns: ["workspace_id", "account_id"]
+          },
+          {
+            foreignKeyName: "finance_cards_payment_account_fk"
+            columns: ["workspace_id", "payment_account_id"]
+            isOneToOne: false
+            referencedRelation: "finance_accounts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_cards_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_cards_workspace_id_account_id_fkey"
+            columns: ["workspace_id", "account_id"]
+            isOneToOne: true
+            referencedRelation: "finance_account_balances"
+            referencedColumns: ["workspace_id", "account_id"]
+          },
+          {
+            foreignKeyName: "finance_cards_workspace_id_account_id_fkey"
+            columns: ["workspace_id", "account_id"]
+            isOneToOne: true
+            referencedRelation: "finance_accounts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_cards_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_categories: {
+        Row: {
+          archived_at: string | null
+          category_kind: string
+          color: string
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          parent_id: string | null
+          position: number
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          category_kind: string
+          color?: string
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+          parent_id?: string | null
+          position?: number
+          workspace_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          category_kind?: string
+          color?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          parent_id?: string | null
+          position?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_categories_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_categories_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_categories_workspace_id_parent_id_fkey"
+            columns: ["workspace_id", "parent_id"]
+            isOneToOne: false
+            referencedRelation: "finance_categories"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_expense_sources: {
+        Row: {
+          category_id: string
+          contact_id: string | null
+          created_at: string
+          created_by: string
+          details: NonNullable<Json>
+          expected_cents: number
+          first_due_on: string | null
+          id: string
+          is_active: boolean
+          recurrence: string
+          recurring: boolean
+          source_kind: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          contact_id?: string | null
+          created_at?: string
+          created_by: string
+          details?: NonNullable<Json>
+          expected_cents?: number
+          first_due_on?: string | null
+          id?: string
+          is_active?: boolean
+          recurrence?: string
+          recurring?: boolean
+          source_kind: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          category_id?: string
+          contact_id?: string | null
+          created_at?: string
+          created_by?: string
+          details?: NonNullable<Json>
+          expected_cents?: number
+          first_due_on?: string | null
+          id?: string
+          is_active?: boolean
+          recurrence?: string
+          recurring?: boolean
+          source_kind?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_expense_sources_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_expense_sources_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_expense_sources_workspace_id_category_id_fkey"
+            columns: ["workspace_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "finance_categories"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_expense_sources_workspace_id_contact_id_fkey"
+            columns: ["workspace_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_expense_sources_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_loan_events: {
+        Row: {
+          created_at: string
+          created_by: string
+          event_type: string
+          fees_cents: number
+          id: string
+          installment_id: string | null
+          interest_cents: number
+          loan_id: string
+          movement_id: string
+          notes: string
+          occurred_at: string
+          principal_cents: number
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          event_type: string
+          fees_cents?: number
+          id?: string
+          installment_id?: string | null
+          interest_cents?: number
+          loan_id: string
+          movement_id: string
+          notes?: string
+          occurred_at: string
+          principal_cents?: number
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          event_type?: string
+          fees_cents?: number
+          id?: string
+          installment_id?: string | null
+          interest_cents?: number
+          loan_id?: string
+          movement_id?: string
+          notes?: string
+          occurred_at?: string
+          principal_cents?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_loan_events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_loan_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_loan_events_workspace_id_installment_id_fkey"
+            columns: ["workspace_id", "installment_id"]
+            isOneToOne: false
+            referencedRelation: "finance_loan_installments"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_loan_events_workspace_id_loan_id_fkey"
+            columns: ["workspace_id", "loan_id"]
+            isOneToOne: false
+            referencedRelation: "finance_loans"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_loan_events_workspace_id_movement_id_fkey"
+            columns: ["workspace_id", "movement_id"]
+            isOneToOne: false
+            referencedRelation: "finance_movements"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_loan_installments: {
+        Row: {
+          created_at: string
+          due_on: string
+          fees_cents: number
+          id: string
+          interest_cents: number
+          loan_id: string
+          number: number
+          principal_cents: number
+          status: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          due_on: string
+          fees_cents?: number
+          id?: string
+          interest_cents?: number
+          loan_id: string
+          number: number
+          principal_cents?: number
+          status?: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          due_on?: string
+          fees_cents?: number
+          id?: string
+          interest_cents?: number
+          loan_id?: string
+          number?: number
+          principal_cents?: number
+          status?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_loan_installments_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_loan_installments_workspace_id_loan_id_fkey"
+            columns: ["workspace_id", "loan_id"]
+            isOneToOne: false
+            referencedRelation: "finance_loans"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_loans: {
+        Row: {
+          contact_id: string | null
+          contract_date: string | null
+          correction_index: string
+          counterparty_name: string
+          created_at: string
+          created_by: string
+          direction: string
+          first_due_on: string | null
+          id: string
+          installment_count: number
+          interest_percent: number
+          notes: string
+          principal_cents: number
+          request_id: string | null
+          status: string
+          terms: NonNullable<Json>
+          title: string
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          contact_id?: string | null
+          contract_date?: string | null
+          correction_index?: string
+          counterparty_name: string
+          created_at?: string
+          created_by: string
+          direction: string
+          first_due_on?: string | null
+          id?: string
+          installment_count?: number
+          interest_percent?: number
+          notes?: string
+          principal_cents: number
+          request_id?: string | null
+          status?: string
+          terms?: NonNullable<Json>
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          contact_id?: string | null
+          contract_date?: string | null
+          correction_index?: string
+          counterparty_name?: string
+          created_at?: string
+          created_by?: string
+          direction?: string
+          first_due_on?: string | null
+          id?: string
+          installment_count?: number
+          interest_percent?: number
+          notes?: string
+          principal_cents?: number
+          request_id?: string | null
+          status?: string
+          terms?: NonNullable<Json>
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_loans_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_loans_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_loans_workspace_id_contact_id_fkey"
+            columns: ["workspace_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_loans_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_movement_allocations: {
+        Row: {
+          amount_cents: number
+          category_id: string
+          created_at: string
+          id: string
+          movement_id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          category_id: string
+          created_at?: string
+          id?: string
+          movement_id: string
+          workspace_id: string
+        }
+        Update: {
+          amount_cents?: number
+          category_id?: string
+          created_at?: string
+          id?: string
+          movement_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_movement_allocations_workspace_id_category_id_fkey"
+            columns: ["workspace_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "finance_categories"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_movement_allocations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_movement_allocations_workspace_id_movement_id_fkey"
+            columns: ["workspace_id", "movement_id"]
+            isOneToOne: false
+            referencedRelation: "finance_movements"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_movements: {
+        Row: {
+          amount_cents: number
+          category_id: string | null
+          created_at: string
+          created_by: string
+          currency_code: string
+          description: string
+          destination_account_id: string | null
+          destination_contact_id: string | null
+          destination_label: string
+          due_on: string | null
+          id: string
+          idempotency_key: string | null
+          movement_type: string
+          notes: string
+          occurred_at: string
+          settled_at: string | null
+          source_account_id: string | null
+          source_contact_id: string | null
+          source_entity_id: string | null
+          source_label: string
+          source_module: string
+          status: string
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          category_id?: string | null
+          created_at?: string
+          created_by: string
+          currency_code?: string
+          description?: string
+          destination_account_id?: string | null
+          destination_contact_id?: string | null
+          destination_label?: string
+          due_on?: string | null
+          id?: string
+          idempotency_key?: string | null
+          movement_type: string
+          notes?: string
+          occurred_at: string
+          settled_at?: string | null
+          source_account_id?: string | null
+          source_contact_id?: string | null
+          source_entity_id?: string | null
+          source_label?: string
+          source_module?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          amount_cents?: number
+          category_id?: string | null
+          created_at?: string
+          created_by?: string
+          currency_code?: string
+          description?: string
+          destination_account_id?: string | null
+          destination_contact_id?: string | null
+          destination_label?: string
+          due_on?: string | null
+          id?: string
+          idempotency_key?: string | null
+          movement_type?: string
+          notes?: string
+          occurred_at?: string
+          settled_at?: string | null
+          source_account_id?: string | null
+          source_contact_id?: string | null
+          source_entity_id?: string | null
+          source_label?: string
+          source_module?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_movements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_movements_destination_contact_fk"
+            columns: ["workspace_id", "destination_contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_movements_source_contact_fk"
+            columns: ["workspace_id", "source_contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_movements_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_movements_workspace_id_category_id_fkey"
+            columns: ["workspace_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "finance_categories"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_movements_workspace_id_destination_account_id_fkey"
+            columns: ["workspace_id", "destination_account_id"]
+            isOneToOne: false
+            referencedRelation: "finance_account_balances"
+            referencedColumns: ["workspace_id", "account_id"]
+          },
+          {
+            foreignKeyName: "finance_movements_workspace_id_destination_account_id_fkey"
+            columns: ["workspace_id", "destination_account_id"]
+            isOneToOne: false
+            referencedRelation: "finance_accounts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_movements_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_movements_workspace_id_source_account_id_fkey"
+            columns: ["workspace_id", "source_account_id"]
+            isOneToOne: false
+            referencedRelation: "finance_account_balances"
+            referencedColumns: ["workspace_id", "account_id"]
+          },
+          {
+            foreignKeyName: "finance_movements_workspace_id_source_account_id_fkey"
+            columns: ["workspace_id", "source_account_id"]
+            isOneToOne: false
+            referencedRelation: "finance_accounts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_obligations: {
+        Row: {
+          category_id: string
+          contact_id: string | null
+          created_at: string
+          created_by: string
+          due_on: string
+          expected_cents: number
+          id: string
+          notes: string
+          source_id: string | null
+          status: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          contact_id?: string | null
+          created_at?: string
+          created_by: string
+          due_on: string
+          expected_cents: number
+          id?: string
+          notes?: string
+          source_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          category_id?: string
+          contact_id?: string | null
+          created_at?: string
+          created_by?: string
+          due_on?: string
+          expected_cents?: number
+          id?: string
+          notes?: string
+          source_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_obligations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_obligations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_obligations_workspace_id_category_id_fkey"
+            columns: ["workspace_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "finance_categories"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_obligations_workspace_id_contact_id_fkey"
+            columns: ["workspace_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_obligations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_obligations_workspace_id_source_id_fkey"
+            columns: ["workspace_id", "source_id"]
+            isOneToOne: false
+            referencedRelation: "finance_expense_sources"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_payment_events: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          created_by: string
+          id: string
+          movement_id: string
+          notes: string
+          obligation_id: string
+          paid_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          created_by: string
+          id?: string
+          movement_id: string
+          notes?: string
+          obligation_id: string
+          paid_at: string
+          workspace_id: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          created_by?: string
+          id?: string
+          movement_id?: string
+          notes?: string
+          obligation_id?: string
+          paid_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_payment_events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_payment_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_payment_events_workspace_id_movement_id_fkey"
+            columns: ["workspace_id", "movement_id"]
+            isOneToOne: false
+            referencedRelation: "finance_movements"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_payment_events_workspace_id_obligation_id_fkey"
+            columns: ["workspace_id", "obligation_id"]
+            isOneToOne: false
+            referencedRelation: "finance_obligation_balances"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_payment_events_workspace_id_obligation_id_fkey"
+            columns: ["workspace_id", "obligation_id"]
+            isOneToOne: false
+            referencedRelation: "finance_obligations"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_provider_accounts: {
+        Row: {
+          account_id: string
+          created_at: string
+          external_account_id: string
+          external_name: string
+          external_type: string
+          id: string
+          last_sync_at: string | null
+          provider_item_id: string
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          created_at?: string
+          external_account_id: string
+          external_name?: string
+          external_type?: string
+          id?: string
+          last_sync_at?: string | null
+          provider_item_id: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          external_account_id?: string
+          external_name?: string
+          external_type?: string
+          id?: string
+          last_sync_at?: string | null
+          provider_item_id?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_provider_accounts_workspace_id_account_id_fkey"
+            columns: ["workspace_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "finance_account_balances"
+            referencedColumns: ["workspace_id", "account_id"]
+          },
+          {
+            foreignKeyName: "finance_provider_accounts_workspace_id_account_id_fkey"
+            columns: ["workspace_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "finance_accounts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_provider_accounts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_provider_accounts_workspace_id_provider_item_id_fkey"
+            columns: ["workspace_id", "provider_item_id"]
+            isOneToOne: false
+            referencedRelation: "finance_provider_items"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_provider_credentials: {
+        Row: {
+          client_id: string
+          client_secret: string
+          connection_slot: string
+          created_by: string
+          id: string
+          provider: string
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          client_secret: string
+          connection_slot?: string
+          created_by: string
+          id?: string
+          provider: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          client_id?: string
+          client_secret?: string
+          connection_slot?: string
+          created_by?: string
+          id?: string
+          provider?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_provider_credentials_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_provider_credentials_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_provider_items: {
+        Row: {
+          connected_at: string
+          connection_name: string
+          connection_slot: string
+          created_at: string
+          created_by: string
+          external_item_id: string
+          id: string
+          last_error: string
+          last_sync_at: string | null
+          provider: string
+          status: string
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          connected_at?: string
+          connection_name?: string
+          connection_slot?: string
+          created_at?: string
+          created_by: string
+          external_item_id: string
+          id?: string
+          last_error?: string
+          last_sync_at?: string | null
+          provider: string
+          status?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          connected_at?: string
+          connection_name?: string
+          connection_slot?: string
+          created_at?: string
+          created_by?: string
+          external_item_id?: string
+          id?: string
+          last_error?: string
+          last_sync_at?: string | null
+          provider?: string
+          status?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_provider_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_provider_items_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_provider_transactions: {
+        Row: {
+          amount_cents: number
+          bill_external_id: string | null
+          bill_forecast_period: string | null
+          captured_at: string
+          category_name: string
+          currency_code: string
+          description: string
+          direction: string
+          external_transaction_id: string
+          id: string
+          installment_number: number | null
+          merchant_name: string
+          metadata: NonNullable<Json>
+          provider_account_id: string
+          provider_status: string
+          total_installments: number | null
+          transaction_date: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          bill_external_id?: string | null
+          bill_forecast_period?: string | null
+          captured_at?: string
+          category_name?: string
+          currency_code?: string
+          description?: string
+          direction: string
+          external_transaction_id: string
+          id?: string
+          installment_number?: number | null
+          merchant_name?: string
+          metadata?: NonNullable<Json>
+          provider_account_id: string
+          provider_status?: string
+          total_installments?: number | null
+          transaction_date: string
+          workspace_id: string
+        }
+        Update: {
+          amount_cents?: number
+          bill_external_id?: string | null
+          bill_forecast_period?: string | null
+          captured_at?: string
+          category_name?: string
+          currency_code?: string
+          description?: string
+          direction?: string
+          external_transaction_id?: string
+          id?: string
+          installment_number?: number | null
+          merchant_name?: string
+          metadata?: NonNullable<Json>
+          provider_account_id?: string
+          provider_status?: string
+          total_installments?: number | null
+          transaction_date?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_provider_transactions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_provider_transactions_workspace_id_provider_accoun_fkey"
+            columns: ["workspace_id", "provider_account_id"]
+            isOneToOne: false
+            referencedRelation: "finance_provider_accounts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_receipt_events: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          created_by: string
+          id: string
+          movement_id: string
+          notes: string
+          receivable_id: string
+          received_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          created_by: string
+          id?: string
+          movement_id: string
+          notes?: string
+          receivable_id: string
+          received_at: string
+          workspace_id: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          created_by?: string
+          id?: string
+          movement_id?: string
+          notes?: string
+          receivable_id?: string
+          received_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_receipt_events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_receipt_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_receipt_events_workspace_id_movement_id_fkey"
+            columns: ["workspace_id", "movement_id"]
+            isOneToOne: false
+            referencedRelation: "finance_movements"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_receipt_events_workspace_id_receivable_id_fkey"
+            columns: ["workspace_id", "receivable_id"]
+            isOneToOne: false
+            referencedRelation: "finance_receivable_balances"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_receipt_events_workspace_id_receivable_id_fkey"
+            columns: ["workspace_id", "receivable_id"]
+            isOneToOne: false
+            referencedRelation: "finance_receivables"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_receivables: {
+        Row: {
+          category_id: string
+          contact_id: string | null
+          contract_id: string | null
+          created_at: string
+          created_by: string
+          due_on: string
+          expected_cents: number
+          id: string
+          installment_number: number | null
+          notes: string
+          source_id: string | null
+          status: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          contact_id?: string | null
+          contract_id?: string | null
+          created_at?: string
+          created_by: string
+          due_on: string
+          expected_cents: number
+          id?: string
+          installment_number?: number | null
+          notes?: string
+          source_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          category_id?: string
+          contact_id?: string | null
+          contract_id?: string | null
+          created_at?: string
+          created_by?: string
+          due_on?: string
+          expected_cents?: number
+          id?: string
+          installment_number?: number | null
+          notes?: string
+          source_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_receivables_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_receivables_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_receivables_workspace_id_category_id_fkey"
+            columns: ["workspace_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "finance_categories"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_receivables_workspace_id_contact_id_fkey"
+            columns: ["workspace_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_receivables_workspace_id_contract_id_fkey"
+            columns: ["workspace_id", "contract_id"]
+            isOneToOne: false
+            referencedRelation: "finance_sales_contracts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_receivables_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_receivables_workspace_id_source_id_fkey"
+            columns: ["workspace_id", "source_id"]
+            isOneToOne: false
+            referencedRelation: "finance_revenue_sources"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_reconciliations: {
+        Row: {
+          allocated_cents: number
+          id: string
+          matched_at: string
+          matched_by: string
+          movement_id: string
+          notes: string
+          provider_transaction_id: string
+          status: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          allocated_cents: number
+          id?: string
+          matched_at?: string
+          matched_by: string
+          movement_id: string
+          notes?: string
+          provider_transaction_id: string
+          status?: string
+          workspace_id: string
+        }
+        Update: {
+          allocated_cents?: number
+          id?: string
+          matched_at?: string
+          matched_by?: string
+          movement_id?: string
+          notes?: string
+          provider_transaction_id?: string
+          status?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_reconciliations_matched_by_fkey"
+            columns: ["matched_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_reconciliations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_reconciliations_workspace_id_movement_id_fkey"
+            columns: ["workspace_id", "movement_id"]
+            isOneToOne: false
+            referencedRelation: "finance_movements"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_reconciliations_workspace_id_provider_transaction__fkey"
+            columns: ["workspace_id", "provider_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "finance_provider_transactions"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      finance_revenue_sources: {
+        Row: {
+          category_id: string
+          contact_id: string | null
+          created_at: string
+          created_by: string
+          details: NonNullable<Json>
+          expected_cents: number
+          first_due_on: string | null
+          id: string
+          is_active: boolean
+          recurrence: string
+          recurring: boolean
+          source_kind: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          contact_id?: string | null
+          created_at?: string
+          created_by: string
+          details?: NonNullable<Json>
+          expected_cents?: number
+          first_due_on?: string | null
+          id?: string
+          is_active?: boolean
+          recurrence?: string
+          recurring?: boolean
+          source_kind: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          category_id?: string
+          contact_id?: string | null
+          created_at?: string
+          created_by?: string
+          details?: NonNullable<Json>
+          expected_cents?: number
+          first_due_on?: string | null
+          id?: string
+          is_active?: boolean
+          recurrence?: string
+          recurring?: boolean
+          source_kind?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_revenue_sources_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_revenue_sources_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_revenue_sources_workspace_id_category_id_fkey"
+            columns: ["workspace_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "finance_categories"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_revenue_sources_workspace_id_contact_id_fkey"
+            columns: ["workspace_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_revenue_sources_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_sales_contracts: {
+        Row: {
+          buyer_document: string
+          buyer_name: string
+          contact_id: string | null
+          correction_index: string
+          created_at: string
+          created_by: string
+          down_payment_cents: number
+          fine_percent: number
+          id: string
+          installment_count: number
+          interest_percent: number
+          notes: string
+          request_id: string | null
+          signed_on: string | null
+          status: string
+          terms: NonNullable<Json>
+          title: string
+          total_cents: number
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_document?: string
+          buyer_name: string
+          contact_id?: string | null
+          correction_index?: string
+          created_at?: string
+          created_by: string
+          down_payment_cents?: number
+          fine_percent?: number
+          id?: string
+          installment_count?: number
+          interest_percent?: number
+          notes?: string
+          request_id?: string | null
+          signed_on?: string | null
+          status?: string
+          terms?: NonNullable<Json>
+          title: string
+          total_cents: number
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          buyer_document?: string
+          buyer_name?: string
+          contact_id?: string | null
+          correction_index?: string
+          created_at?: string
+          created_by?: string
+          down_payment_cents?: number
+          fine_percent?: number
+          id?: string
+          installment_count?: number
+          interest_percent?: number
+          notes?: string
+          request_id?: string | null
+          signed_on?: string | null
+          status?: string
+          terms?: NonNullable<Json>
+          title?: string
+          total_cents?: number
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_sales_contracts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_sales_contracts_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_sales_contracts_workspace_id_contact_id_fkey"
+            columns: ["workspace_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_sales_contracts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       permissions: {
         Row: {
           description: string
@@ -353,11 +2499,233 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      finance_account_balances: {
+        Row: {
+          account_id: string | null
+          account_kind: string | null
+          currency_code: string | null
+          last_movement_at: string | null
+          ledger_balance_cents: number | null
+          name: string | null
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "finance_accounts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_card_invoice_projection: {
+        Row: {
+          card_id: string | null
+          due_on: string | null
+          installment_count: number | null
+          invoice_confirmed: boolean | null
+          period: string | null
+          projected_cents: number | null
+          projection_source: string | null
+          status: string | null
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      finance_monthly_commitments: {
+        Row: {
+          cards_cents: number | null
+          obligations_cents: number | null
+          period: string | null
+          total_commitments_cents: number | null
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      finance_monthly_receivables: {
+        Row: {
+          expected_cents: number | null
+          open_cents: number | null
+          period: string | null
+          receivable_count: number | null
+          received_cents: number | null
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "finance_receivables_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_obligation_balances: {
+        Row: {
+          balance_status: string | null
+          due_on: string | null
+          expected_cents: number | null
+          id: string | null
+          open_cents: number | null
+          paid_cents: number | null
+          status: string | null
+          title: string | null
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "finance_obligations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_receivable_balances: {
+        Row: {
+          balance_status: string | null
+          due_on: string | null
+          expected_cents: number | null
+          id: string | null
+          open_cents: number | null
+          received_cents: number | null
+          status: string | null
+          title: string | null
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "finance_receivables_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       bootstrap_first_owner: {
         Args: { p_user_id: string; p_workspace_name: string }
+        Returns: string
+      }
+      finance_create_account: {
+        Args: {
+          p_account_kind: string
+          p_card?: Json
+          p_institution?: string
+          p_name: string
+          p_opening_balance_cents?: number
+          p_opening_balance_date?: string
+          p_workspace_id: string
+        }
+        Returns: string
+      }
+      finance_create_card_purchase: {
+        Args: {
+          p_card_id: string
+          p_category_id: string
+          p_description: string
+          p_first_due_on: string
+          p_installment_count: number
+          p_merchant_name: string
+          p_purchase_on: string
+          p_request_id: string
+          p_total_cents: number
+          p_workspace_id: string
+        }
+        Returns: string
+      }
+      finance_create_loan: {
+        Args: {
+          p_installments: Json
+          p_loan: Json
+          p_request_id: string
+          p_workspace_id: string
+        }
+        Returns: string
+      }
+      finance_create_movement: {
+        Args: { p_movement: Json; p_workspace_id: string }
+        Returns: string
+      }
+      finance_create_sales_contract: {
+        Args: {
+          p_contract: Json
+          p_installments: Json
+          p_request_id: string
+          p_workspace_id: string
+        }
+        Returns: string
+      }
+      finance_reconcile_provider_transaction: {
+        Args: {
+          p_allocated_cents: number
+          p_movement_id: string
+          p_provider_transaction_id: string
+          p_workspace_id: string
+        }
+        Returns: string
+      }
+      finance_record_card_invoice_payment: {
+        Args: {
+          p_amount_cents: number
+          p_invoice_id: string
+          p_paid_at: string
+          p_request_id: string
+          p_source_account_id: string
+          p_workspace_id: string
+        }
+        Returns: string
+      }
+      finance_record_loan_event: {
+        Args: {
+          p_account_id: string
+          p_amount_cents: number
+          p_category_id?: string
+          p_event_type: string
+          p_fees_cents: number
+          p_installment_id: string
+          p_interest_cents: number
+          p_loan_id: string
+          p_occurred_at: string
+          p_principal_cents: number
+          p_request_id: string
+          p_workspace_id: string
+        }
+        Returns: string
+      }
+      finance_record_payment: {
+        Args: {
+          p_account_id: string
+          p_amount_cents: number
+          p_notes?: string
+          p_obligation_id: string
+          p_paid_at: string
+          p_request_id: string
+          p_workspace_id: string
+        }
+        Returns: string
+      }
+      finance_record_receipt: {
+        Args: {
+          p_account_id: string
+          p_amount_cents: number
+          p_notes?: string
+          p_receivable_id: string
+          p_received_at: string
+          p_request_id: string
+          p_workspace_id: string
+        }
         Returns: string
       }
     }
