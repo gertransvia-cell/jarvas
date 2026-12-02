@@ -13,8 +13,13 @@
 - Regras de assinatura, rescisão e arquivamento aplicadas também no banco.
 - Documentos em bucket privado com caminho vinculado ao contrato e ao usuário.
 
+## Evidências executadas em `jarvas-production`
+- As três migrações contratuais e a migração de idempotência pendente de Renda Extra foram aplicadas com sucesso.
+- Seis tabelas contratuais, 13 políticas RLS, bucket privado, 17 triggers e RPC de aditivos confirmados após a aplicação.
+- Teste sob role `authenticated`: criação de contrato, parte e obrigação; execução do RPC de aditivo; auditoria transacional; negação de permissão em workspace inexistente; privilégios diretos de INSERT/DELETE restritos; policy de INSERT do bucket validada por linha em `storage.objects`. Todos os dados de teste foram revertidos.
+- Tipos Supabase regenerados após o schema final.
+
 ## Ainda não atestado
-- Aplicação das migrations em banco isolado.
-- Testes autenticados de RLS, isolamento entre workspaces e Storage.
-- Upload/download de documentos contratuais.
-- CI completo sobre o head atual.
+- Upload binário e download por URL assinada executados pela Storage API real.
+- Isolamento ponta a ponta entre duas contas/workspaces reais (o projeto tem apenas um usuário e um workspace ativo no momento).
+- CI completo no último commit após a regeneração final dos tipos (execução em andamento na última consulta).
