@@ -6,7 +6,7 @@ create unique index finance_sales_contracts_request_idx
 alter table public.finance_loans add column request_id uuid;
 create unique index finance_loans_request_idx
   on public.finance_loans(workspace_id,request_id) where request_id is not null;
-create unique index finance_loan_events_movement_idx
+create unique index finance_loan_events_movement_unique_idx
   on public.finance_loan_events(workspace_id,movement_id);
 
 create or replace function private.validate_finance_event_movement()
