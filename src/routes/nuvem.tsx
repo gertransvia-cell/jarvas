@@ -298,7 +298,7 @@ function NuvemPage() {
     setError("");
 
     try {
-      await ensureVaultForUser(password, user.id);
+      await ensureVaultForUser(password, user.id, user.email);
       setVault(await loadVaultConfig());
       setStatus("unlocked");
       setLockedUntil(null);
