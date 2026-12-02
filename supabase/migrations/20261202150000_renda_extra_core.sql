@@ -145,7 +145,7 @@ create table public.extra_income_earning_payments (
   created_at timestamptz not null default now(),
   unique (workspace_id, id),
   foreign key (workspace_id, earning_id)
-    references public.extra_income_earnings(workspace_id, id) on delete cascade
+    references public.extra_income_earnings(workspace_id, id) on delete restrict
 );
 
 create table public.extra_income_expenses (
@@ -253,6 +253,39 @@ begin
 end
 $policies$;
 
+create or replace function private.guard_extra_income_earning_change()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+declare
+  v_paid bigint;
+begin
+  select coalesce(sum(p.amount_cents), 0) into v_paid
+  from public.extra_income_earning_payments p
+  where p.workspace_id = old.workspace_id and p.earning_id = old.id;
+
+  if tg_op = 'DELETE' then
+    if v_paid > 0 then
+      raise exception 'An earning with confirmed payments cannot be deleted';
+    end if;
+    return old;
+  end if;
+
+  if new.amount_cents < v_paid then
+    raise exception 'Earning amount cannot be lower than confirmed payments';
+  end if;
+  if new.earning_type = 'platform_discount' and v_paid > 0 then
+    raise exception 'An earning with payment events cannot become a platform discount';
+  end if;
+  return new;
+end;
+$function$;
+
+create trigger extra_income_earnings_guard
+before update or delete on public.extra_income_earnings
+for each row execute function private.guard_extra_income_earning_change();
+
 create or replace function private.validate_extra_income_payment()
 returns trigger
 language plpgsql
@@ -261,14 +294,18 @@ as $function$
 declare
   v_amount bigint;
   v_paid bigint;
+  v_earning_type text;
 begin
-  select e.amount_cents into v_amount
+  select e.amount_cents, e.earning_type into v_amount, v_earning_type
   from public.extra_income_earnings e
   where e.workspace_id = new.workspace_id and e.id = new.earning_id
   for update;
 
   if not found then
     raise exception 'Earning does not exist in this workspace';
+  end if;
+  if v_earning_type = 'platform_discount' then
+    raise exception 'Platform discounts cannot receive payment events';
   end if;
 
   select coalesce(sum(p.amount_cents), 0) into v_paid
