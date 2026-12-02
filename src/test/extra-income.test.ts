@@ -36,6 +36,18 @@ describe("extra income calculations", () => {
       ],
     })).toBeCloseTo(63.17, 2);
   });
+  it("rejects invalid vehicle-cost denominators and residual values", () => {
+    expect(() => calculateVehicleCostPerKm({
+      annual_estimated_km: 0, projected_lifetime_km: 100000,
+      acquisition_value_cents: 100000, residual_value_cents: 0,
+      cost_items: [],
+    })).toThrow("Quilometragem anual");
+    expect(() => calculateVehicleCostPerKm({
+      annual_estimated_km: 10000, projected_lifetime_km: 100000,
+      acquisition_value_cents: 100000, residual_value_cents: 120000,
+      cost_items: [],
+    })).toThrow("Valor residual não pode superar o valor de aquisição.");
+  });
   it("calculates route net profit and hourly/km rates", () => {
     expect(calculateShiftProfit(30000, 2500, 100, 84, 5)).toEqual({
       vehicle_cost_cents: 8400, net_profit_cents: 19100,
