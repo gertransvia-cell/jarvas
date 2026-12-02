@@ -5,8 +5,8 @@ import { Download, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { quoteRevenueInstallments } from '@/lib/finance/finance-revenue.functions';
-import { adjustRevenue } from '@/lib/finance/finance-revenue.functions';
+import { quoteRevenueInstallments, adjustRevenue } from '@/lib/finance/finance-revenue.functions';
+
 import { generateInvoice, deliverInvoice, pixRecipientSchema, type ContractQuote } from '@/lib/finance/invoice';
 import { formatBRL, formatDateBR } from '@/lib/finance/money';
 import { todayBR, type RevenueContract } from '@/lib/finance/revenue';
