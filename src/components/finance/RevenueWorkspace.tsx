@@ -34,7 +34,7 @@ function RevenueAccountingMoney({cents,received=false}:{cents:number;received?:b
     <span className="text-xs">R$</span><span className="text-right">{amount}</span>
   </span>;
 }
-export function RevenueWorkspace({ mode = 'registration', detailContractId, asReceitas = false }: { mode?: 'registration' | 'annual' | 'history' | 'contracts'; detailContractId?: string; asReceitas?: boolean }) {
+export function RevenueWorkspace({ mode = 'registration', detailContractId, asReceitas = false, embedded = false }: { mode?: 'registration' | 'annual' | 'history' | 'contracts'; detailContractId?: string; asReceitas?: boolean; embedded?: boolean }) {
   const [editInstallment, setEditInstallment] = useState<RevenueEntry | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
@@ -164,7 +164,7 @@ export function RevenueWorkspace({ mode = 'registration', detailContractId, asRe
 
   const title = mode === 'history' ? 'Histórico de Recebimentos' : mode === 'annual' ? (asReceitas ? 'Receitas' : 'Contas a receber') : mode === 'contracts' ? 'Contratos parcelados' : 'Receitas';
 
-  return <AppShell active={mode === 'history' ? 'historico-receitas' : mode === 'annual' ? (asReceitas ? 'receitas' : 'contas-a-receber') : mode === 'contracts' ? 'crediario' : 'receitas'} user={user}><div className="p-6 lg:p-8">
+  const content = <div className="p-6 lg:p-8">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs font-semibold uppercase text-muted-foreground">Controle financeiro{mode === "annual" && <TableLock unlocked={unlocked} onToggle={() => {setCell(null);setEditing(null);setEditInstallment(null);setReajusteSource(null);setUnlocked(v => !v);}} />}</div><h1 className="text-3xl font-extrabold tracking-tight">{title}</h1>{mode==='history'&&<p className="text-sm text-muted-foreground">Recebimentos confirmados</p>}</div>
       <div className="no-print flex flex-wrap items-center gap-2">
         {mode === 'registration' && <><Button asChild variant="outline"><Link to="/contas-a-receber">Contas a receber <ArrowRight /></Link></Button><Button asChild variant="outline"><Link to="/crediario">Contratos parcelados</Link></Button><Button asChild variant="outline"><Link to="/historico-receitas">Histórico de receitas</Link></Button><Button variant="brand" onClick={() => setNewOpen(true)}><Plus />Nova receita</Button></>}
@@ -380,5 +380,6 @@ export function RevenueWorkspace({ mode = 'registration', detailContractId, asRe
     {adjust && currentContract && <AdjustmentDialog entry={adjust} contract={currentContract} onClose={() => setAdjust(null)} onSaved={saved} onDocument={setDocument} />}
     {attachment && <Dialog open onOpenChange={o => !o && !fileBusy && setAttachment(null)}><DialogContent><DialogHeader><DialogTitle>Comprovantes e arquivos</DialogTitle><DialogDescription>Documentos vinculados ao registro.</DialogDescription></DialogHeader><div className="space-y-2">{files.filter(f => attachment.entryId ? f.entry_id === attachment.entryId : f.contract_id === attachment.contractId).map(f => <Button key={f.id} variant="outline" className="w-full justify-start" onClick={() => openAttachment(f.id)}><Paperclip />{f.name}</Button>)}</div>{fileBusy ? <p className="mt-3 text-sm text-muted-foreground">Enviando…</p> : <FileInput onChange={attach} />}</DialogContent></Dialog>}
     {document && <Dialog open onOpenChange={o => !o && setDocument(null)}><DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto"><DialogHeader><DialogTitle>Documento de Receitas</DialogTitle><DialogDescription>Atualização / contrato</DialogDescription></DialogHeader><pre className="whitespace-pre-wrap break-words font-sans text-sm">{document}</pre><Button variant="outline" onClick={() => { try { printRevenueDocument(document, null); } catch (error) { toast.error((error as Error).message); } }}> <Printer /> PDF / Impressão </Button></DialogContent></Dialog>}
-  </div></AppShell>;
+  </div>;
+  return embedded ? content : <AppShell active={mode === 'history' ? 'historico-receitas' : mode === 'annual' ? (asReceitas ? 'receitas' : 'contas-a-receber') : mode === 'contracts' ? 'crediario' : 'receitas'} user={user}>{content}</AppShell>;
 }
