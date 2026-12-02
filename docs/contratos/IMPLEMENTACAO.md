@@ -15,7 +15,7 @@ O Financeiro já possui contratos de venda, recebíveis, parcelas e eventos de r
 - [x] Seleção de partes a partir do Cadastro Central, preservando snapshot.
 - [ ] Seleção explícita entre múltiplos workspaces.
 - [x] Interface integrada à navegação, com cadastro, partes, obrigações, aditivos e documentos.
-- [x] Integração Agenda: obrigações e lembretes são consultados diretamente de `contract_obligations`, sem criar cópias em `agenda_records`.
+- [x] Integração Agenda: obrigações, lembretes, fim de vigência e aviso prévio são consultados diretamente de `contract_obligations` e `contracts`, sem criar cópias em `agenda_records`.
 - [ ] Testes unitários, CRUD autenticado, RLS, isolamento, imutabilidade e Storage.
 - [ ] Build, lint, testes e CI aprovados.
 - [ ] Tipos Supabase regenerados e documentação atualizada com evidências.
