@@ -57,26 +57,37 @@ export function getRuntime(): VaultRuntime {
   return runtime;
 }
 
-export async function ensureVaultForUser(password: string, userId: string) {
-  const existing = await loadVaultConfig();
+export async function loadRemoteVaultConfig(userId: string): Promise<CloudVaultConfig | null> {
+  const { data, error } = await supabase.from("cloud_vaults").select("config").eq("owner_id", userId).maybeSingle();
+  if (error) throw new Error("Não foi possível consultar o cofre remoto.");
+  return (data?.config as CloudVaultConfig | undefined) ?? null;
+}
 
-  if (existing && existing.userId === userId) {
+async function persistRemoteVaultConfig(config: CloudVaultConfig, userId: string): Promise<void> {
+  const { error } = await supabase.from("cloud_vaults").upsert({ owner_id: userId, config }, { onConflict: "owner_id" });
+  if (error) throw new Error("Não foi possível sincronizar a configuração do cofre.");
+}
+
+export async function ensureVaultForUser(password: string, userId: string) {
+  const remote = await loadRemoteVaultConfig(userId);
+  const local = await loadVaultConfig();
+  const existing = remote ?? (local?.userId === userId ? local : null);
+  if (existing) {
     const key = await unlockVaultConfig(existing, password);
     runtime.vaultConfig = existing;
     runtime.masterKey = key;
+    await saveVaultConfig(existing);
+    if (!remote) await persistRemoteVaultConfig(existing, userId);
     await clearVaultAttemptCounters();
     return { ok: true, created: false };
   }
-
   const config = await createFreshVault(password, userId);
   const key = await unlockVaultConfig(config, password);
   runtime.vaultConfig = config;
   runtime.masterKey = key;
   await clearVaultAttemptCounters();
-
   return { ok: true, created: true };
 }
-
 const STORE_ATTEMPTS = "attempts";
 const ATTEMPTS_KEY = "vault-attempts";
 const LAST_ATTEMPT_KEY = "vault-last-attempt";
@@ -163,6 +174,7 @@ async function writeIndexedValue(key: string, value: unknown) {
 
 export async function createFreshVault(password: string, userId: string): Promise<CloudVaultConfig> {
   const config = await createVaultConfig(password, userId);
+  await persistRemoteVaultConfig(config, userId);
   await saveVaultConfig(config);
   return config;
 }
