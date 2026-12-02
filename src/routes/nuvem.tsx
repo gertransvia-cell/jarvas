@@ -358,7 +358,9 @@ function NuvemPage() {
   }
 
   async function uploadFiles(fileList: File[]) {
-    if (!fileList.length) return;
+    const acceptedFiles = fileList.filter(file => file.size <= 50 * 1024 * 1024);
+    if (acceptedFiles.length !== fileList.length) toast.error("Arquivos acima de 50 MB não são aceitos.");
+    if (!acceptedFiles.length) return;
     if (status === "locked") {
       toast.error("Desbloqueie a Nuvem antes de enviar arquivos.");
       return;
@@ -368,7 +370,7 @@ function NuvemPage() {
     const ownerId = getRuntime().vaultConfig?.userId;
     if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
 
-    for (const file of fileList) {
+    for (const file of acceptedFiles) {
       const record = await encryptAndStoreFile(file, selectedFolderId);
       const encryptedBlob = await getEncryptedBlob(record.blobId);
       if (!encryptedBlob) continue;
@@ -386,7 +388,7 @@ function NuvemPage() {
       const nextFiles = await listVaultFiles();
       setFiles(nextFiles);
       await syncDisplayNames(nextFiles);
-      toast.success(`${fileList.length} arquivos cifrados e sincronizados.`);
+      toast.success(`${acceptedFiles.length} arquivos cifrados e sincronizados.`);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Erro ao sincronizar arquivos.";
       toast.error(message);
