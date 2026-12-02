@@ -410,6 +410,7 @@ function NuvemPage() {
     if (!confirmed) return;
 
     stopIdleLock();
+    await lockVault();
     await clearVaultDB();
     setVault(null);
     setFiles([]);
