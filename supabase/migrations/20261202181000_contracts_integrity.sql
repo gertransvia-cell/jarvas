@@ -65,7 +65,7 @@ create or replace function private.sync_contract_lifecycle_dates()
 returns trigger
 language plpgsql
 set search_path = ''
-as $ 
+as $
 begin
   if new.status = 'active' and new.signed_on is null then
     raise exception 'Active contracts require a signature date';
