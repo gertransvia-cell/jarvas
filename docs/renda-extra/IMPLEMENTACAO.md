@@ -10,6 +10,7 @@
 - Snapshot do custo/km calculado com os parâmetros disponíveis no momento do registro da jornada.
 - Lançamento de componentes de remuneração e descontos da plataforma.
 - Registro de pagamentos efetivamente recebidos em eventos append-only, aceitando recebimentos parciais e respeitando as travas do banco.
+- RPC transacional com chave idempotente por workspace; repetição da mesma requisição devolve o evento existente, e reutilização da chave com dados diferentes é rejeitada.
 - Registro de despesas operacionais vinculadas a uma jornada ou avulsas.
 - Painel com faturamento, custos, resultado líquido, lucro/hora, lucro/km, recebido confirmado e lista de jornadas.
 - Filtros de período e atualização das consultas após gravações.
@@ -34,7 +35,7 @@
 
 1. Adicionar testes de integração autenticados para jornadas, remunerações, pagamentos parciais, despesas e isolamento entre workspaces.
 2. Executar upload/download real de comprovantes no bucket privado `extra-income-files` e ligar os anexos à interface.
-3. Validar concorrência de pagamentos em chamadas simultâneas e idempotência de eventuais reenvios.
+3. Testar concorrência de pagamentos em chamadas simultâneas, incluindo chaves idempotentes iguais e diferentes.
 4. [x] Seleção explícita entre múltiplos workspaces, validada no servidor contra memberships ativos.
 5. [x] Edição/arquivamento lógico de veículos, componentes de custo e plataformas; edição de jornadas com preservação do snapshot histórico.
 6. Revisar e testar o custo veicular com os perfis completos e cenários de uso real, incluindo rateios anuais e custo de oportunidade.
