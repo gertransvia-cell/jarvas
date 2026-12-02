@@ -73,8 +73,20 @@ async function persistRemoteVaultConfig(config: CloudVaultConfig, userId: string
 }
 
 export async function ensureVaultForUser(password: string, userId: string) {
-  const remote = await loadRemoteVaultConfig(userId);
   const local = await loadVaultConfig();
+  let remote: CloudVaultConfig | null = null;
+  try {
+    remote = await loadRemoteVaultConfig(userId);
+  } catch (error) {
+    if (local?.userId === userId) {
+      const key = await unlockVaultConfig(local, password);
+      runtime.vaultConfig = local;
+      runtime.masterKey = key;
+      await clearVaultAttemptCounters();
+      return { ok: true, created: false, offline: true };
+    }
+    throw error;
+  }
   const existing = remote ?? (local?.userId === userId ? local : null);
   if (existing) {
     await saveVaultConfig(existing);
@@ -193,7 +205,7 @@ export async function listVaultFolders(): Promise<CloudFolder[]> {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return listFolders();
   const { data, error } = await db.from("cloud_folders").select("*").eq("owner_id", auth.user.id).order("created_at");
-  if (error) throw new Error("Não foi possível sincronizar as pastas da Nuvem.");
+  if (error) return listFolders();
   const folders: CloudFolder[] = (data ?? []).map((row: any) => ({
     id: row.id, parentId: row.parent_id, nameEnc: row.name_enc, nameIvB64: row.name_iv_b64,
     createdAt: row.created_at, updatedAt: row.updated_at,
@@ -207,7 +219,7 @@ export async function listVaultFiles(): Promise<CloudFile[]> {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return listFiles();
   const { data, error } = await db.from("cloud_files").select("*").eq("owner_id", auth.user.id).order("created_at", { ascending: false });
-  if (error) throw new Error("Não foi possível sincronizar os arquivos da Nuvem.");
+  if (error) return listFiles();
   const files: CloudFile[] = await Promise.all((data ?? []).map(async (row: any) => {
     const cached = await getEncryptedBlob(row.blob_id);
     return {
