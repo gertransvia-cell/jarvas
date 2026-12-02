@@ -58,3 +58,7 @@
 - O arquivo `src/integrations/supabase/foundation.types.ts` é gerado a partir do schema oficial da fundação. Não editar manualmente; regenerar após mudanças no banco.
 - As tabelas legadas ainda descritas em `types.ts` não fazem parte do banco novo. Não usá-las como se já estivessem migradas.
 - Índices de chaves estrangeiras fazem parte da migração de fundação.
+
+- O diretório central de contatos usa a tabela `public.contacts`, com registros de pessoas e empresas por workspace; leitura e escrita dependem das permissões `contacts.read` e `contacts.write`.
+- Alterações de contatos geram trilha de auditoria no banco; payloads de auditoria omitem telefone, e-mail, documento, observações, site e data de nascimento.
+- O módulo de contatos não deve consultar tabelas legadas `personal_contacts`; integração com aniversários da Agenda será feita quando o módulo Agenda for migrado para o schema nativo.
