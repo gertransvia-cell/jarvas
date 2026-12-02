@@ -84,7 +84,10 @@ export const getExtraIncomeData = createServerFn({ method: "POST" })
     for (const result of [vehicles, platforms, shifts, totals, expenses, earnings, payments, costItems]) if (result.error) throw new Error(result.error.message);
     if (!(platforms.data ?? []).length) {
       const defaults = ["Mercado Livre","Amazon","Shopee","Uber","99","Particular","Outro"];
-      const seeded = await db.from("extra_income_platforms").insert(defaults.map(name => ({ workspace_id: workspaceId, created_by: context.userId, name })));
+      const seeded = await db.from("extra_income_platforms").upsert(
+        defaults.map(name => ({ workspace_id: workspaceId, created_by: context.userId, name })),
+        { onConflict: "workspace_id,name", ignoreDuplicates: true },
+      );
       if (seeded.error) throw new Error(seeded.error.message);
       const refreshed = await db.from("extra_income_platforms").select("*").eq("workspace_id", workspaceId).eq("is_active", true).order("name");
       if (refreshed.error) throw new Error(refreshed.error.message);
