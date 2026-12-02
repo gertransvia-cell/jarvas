@@ -69,6 +69,95 @@ export type Database = {
           },
         ]
       }
+      contacts: {
+        Row: {
+          archived_at: string | null
+          birthday: string | null
+          category: string
+          company_name: string | null
+          contact_type: string
+          created_at: string
+          created_by: string
+          email: string
+          id: string
+          legal_name: string | null
+          name: string
+          notes: string
+          phone: string
+          subcategory: string
+          tax_id: string | null
+          updated_at: string
+          updated_by: string | null
+          website: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          birthday?: string | null
+          category?: string
+          company_name?: string | null
+          contact_type?: string
+          created_at?: string
+          created_by: string
+          email?: string
+          id?: string
+          legal_name?: string | null
+          name: string
+          notes?: string
+          phone?: string
+          subcategory?: string
+          tax_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          website?: string
+          workspace_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          birthday?: string | null
+          category?: string
+          company_name?: string | null
+          contact_type?: string
+          created_at?: string
+          created_by?: string
+          email?: string
+          id?: string
+          legal_name?: string | null
+          name?: string
+          notes?: string
+          phone?: string
+          subcategory?: string
+          tax_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          website?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contacts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contacts_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contacts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       permissions: {
         Row: {
           description: string
