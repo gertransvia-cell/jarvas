@@ -19,5 +19,6 @@ describe("Open Finance movement filtering", () => {
     expect(isInstallmentProviderTransaction({ description: "TRANSFERÊNCIA RECEBIDA" })).toBe(false);
     expect(isInstallmentProviderTransaction({ description: "SUPERMERCADO À VISTA" })).toBe(false);
     expect(isInstallmentProviderTransaction({ description: "PAGAMENTO BOLETO" })).toBe(false);
+    expect(isInstallmentProviderTransaction({ description: null, metadata: "malformed" })).toBe(false);
   });
 });
