@@ -16,7 +16,7 @@
 ## Evidências executadas em `jarvas-production`
 - As três migrações contratuais e a migração de idempotência pendente de Renda Extra foram aplicadas com sucesso.
 - Seis tabelas contratuais, 13 políticas RLS, bucket privado, 17 triggers e RPC de aditivos confirmados após a aplicação.
-- Teste sob role `authenticated`: criação de contrato, parte e obrigação; execução do RPC de aditivo; auditoria transacional; negação de permissão em workspace inexistente; privilégios diretos de INSERT/DELETE restritos; policy de INSERT do bucket validada por linha em `storage.objects`. Todos os dados de teste foram revertidos.
+- Teste sob role `authenticated`: criação de contrato, parte e obrigação; execução do RPC de aditivo; auditoria transacional; negação de permissão em workspace inexistente; leitura de contrato e objeto Storage negada a subject sem membership; privilégios diretos de INSERT/DELETE restritos; policy de INSERT do bucket validada por linha em `storage.objects`. Todos os dados de teste foram revertidos.
 - Tipos Supabase regenerados após o schema final.
 
 ## Ainda não atestado
