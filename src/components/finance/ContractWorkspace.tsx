@@ -10,7 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from '@/components/ui/select';
 import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription } from '@/components/ui/dialog';
 import { CONTRACT_STATUSES,contractStatus,fullyPaid,amountDue,installmentNote } from '@/lib/finance/contract-plan';
-import { setRevenueContractStatus,editRevenueInstallment } from '@/lib/finance/contracts.functions';
+import { setRevenueContractStatus,editRevenueInstallment } from '@/lib/finance/finance-revenue.functions';
 import { formatBRL,formatDateBR,diffLabel,parseBRL } from '@/lib/finance/money';
 import { todayBR,type RevenueContract,type RevenueEntry } from '@/lib/finance/revenue';
 import { ContractInvoiceDialog } from './ContractInvoiceDialog';
