@@ -44,51 +44,60 @@ export function openDb(): Promise<IDBDatabase> {
 
 export async function saveVaultConfig(config: CloudVaultConfig): Promise<void> {
   const db = await openDb();
-
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_VAULT, "readwrite");
     const store = tx.objectStore(STORE_VAULT);
-
     store.put({ id: "vault-current", config });
-
+    store.put({ id: `vault-${config.userId}`, config });
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("Erro ao salvar vault"));
   });
 }
 
-export async function loadVaultConfig(): Promise<CloudVaultConfig | null> {
+export async function loadVaultConfig(userId?: string): Promise<CloudVaultConfig | null> {
   const db = await openDb();
-
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_VAULT, "readonly");
-    const store = tx.objectStore(STORE_VAULT);
-    const request = store.get("vault-current");
-
+    const key = userId ? `vault-${userId}` : "vault-current";
+    const request = tx.objectStore(STORE_VAULT).get(key);
     request.onsuccess = () => {
       const row = request.result as { id: string; config: CloudVaultConfig } | undefined;
       resolve(row?.config ?? null);
     };
-
     request.onerror = () => reject(request.error ?? new Error("Erro ao carregar vault"));
   });
 }
-
-export async function clearVaultDB(): Promise<void> {
+export async function clearVaultDB(ownerId?: string): Promise<void> {
   const db = await openDb();
-
+  if (!ownerId) {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([STORE_VAULT, STORE_FOLDERS, STORE_FILES, STORE_BLOBS], "readwrite");
+      tx.objectStore(STORE_VAULT).clear();
+      tx.objectStore(STORE_FOLDERS).clear();
+      tx.objectStore(STORE_FILES).clear();
+      tx.objectStore(STORE_BLOBS).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("Erro ao limpar dados da nuvem"));
+    });
+    return;
+  }
+  const [folders, files, current] = await Promise.all([listFolders(), listFiles(), loadVaultConfig()]);
+  const ownedFolderIds = folders.filter(folder => folder.ownerId === ownerId).map(folder => folder.id);
+  const ownedFiles = files.filter(file => file.ownerId === ownerId);
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction([STORE_VAULT, STORE_FOLDERS, STORE_FILES, STORE_BLOBS], "readwrite");
-
-    tx.objectStore(STORE_VAULT).clear();
-    tx.objectStore(STORE_FOLDERS).clear();
-    tx.objectStore(STORE_FILES).clear();
-    tx.objectStore(STORE_BLOBS).clear();
-
+    const vaultStore = tx.objectStore(STORE_VAULT);
+    vaultStore.delete(`vault-${ownerId}`);
+    if (current?.userId === ownerId) vaultStore.delete("vault-current");
+    const folderStore = tx.objectStore(STORE_FOLDERS);
+    for (const id of ownedFolderIds) folderStore.delete(id);
+    const fileStore = tx.objectStore(STORE_FILES);
+    const blobStore = tx.objectStore(STORE_BLOBS);
+    for (const file of ownedFiles) { fileStore.delete(file.id); blobStore.delete(file.blobId); }
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error("Erro ao limpar dados da nuvem"));
+    tx.onerror = () => reject(tx.error ?? new Error("Erro ao limpar cache do cofre"));
   });
 }
-
 export async function saveFolder(folder: CloudFolder): Promise<void> {
   const db = await openDb();
 
@@ -168,4 +177,15 @@ export async function getEncryptedBlob(id: string): Promise<EncryptedBlob | null
 
     request.onerror = () => reject(request.error ?? new Error("Erro ao carregar blob"));
   });
+}
+
+
+export async function migrateLegacyCacheOwner(newUserId: string): Promise<void> {
+  const [folders, files] = await Promise.all([listFolders(), listFiles()]);
+  for (const folder of folders) {
+    if (!folder.ownerId) await saveFolder({ ...folder, ownerId: newUserId });
+  }
+  for (const file of files) {
+    if (!file.ownerId) await saveFile({ ...file, ownerId: newUserId });
+  }
 }
