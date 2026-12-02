@@ -1,6 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Finance provider tables are not yet present in generated Supabase types; all reads are scoped to a validated workspace membership. */
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
-
 type AccountKind = "BANK" | "CREDIT";
 type ResolvedFinanceAccount = {
   id: string;
@@ -10,7 +8,8 @@ type ResolvedFinanceAccount = {
   name: string;
 };
 
-async function workspaceForUser(userId: string, permission: "finance.read" | "finance.write"): Promise<string> {
+async function workspaceForUser(userId: string, permission: "finance.read" | "finance.write") {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await (supabaseAdmin as any).from("workspace_members")
     .select("workspace_id").eq("user_id", userId).eq("status", "active").limit(2);
   if (error) throw new Error("Não foi possível validar o workspace da conta.");
@@ -24,21 +23,21 @@ async function workspaceForUser(userId: string, permission: "finance.read" | "fi
   const { data: permissions, error: permissionError } = await (supabaseAdmin as any).from("role_permissions")
     .select("permission_key").eq("role_id", membership.role_id).eq("permission_key", permission);
   if (permissionError || !permissions?.length) throw new Error("Sem permissão para consultar contas financeiras.");
-  return workspaceId;
+  return { workspaceId, admin: supabaseAdmin };
 }
 
 async function resolveFinanceAccount(userId: string, accountId: string, permission: "finance.read" | "finance.write"): Promise<ResolvedFinanceAccount> {
-  const workspaceId = await workspaceForUser(userId, permission);
-  const { data: account, error: accountError } = await (supabaseAdmin as any).from("finance_accounts")
+  const { workspaceId, admin } = await workspaceForUser(userId, permission);
+  const { data: account, error: accountError } = await (admin as any).from("finance_accounts")
     .select("id,account_kind,name,institution,number_masked,is_active,origin")
     .eq("workspace_id", workspaceId).eq("id", accountId).eq("is_active", true).eq("origin", "open_finance").maybeSingle();
   if (accountError || !account) throw new Error("Conta financeira não encontrada ou inativa neste workspace.");
 
-  const { data: providerAccount, error: providerError } = await (supabaseAdmin as any).from("finance_provider_accounts")
+  const { data: providerAccount, error: providerError } = await (admin as any).from("finance_provider_accounts")
     .select("id,provider_item_id").eq("workspace_id", workspaceId).eq("account_id", accountId).maybeSingle();
   if (providerError || !providerAccount) throw new Error("A conta não possui vínculo Open Finance válido.");
 
-  const { data: providerItem, error: itemError } = await (supabaseAdmin as any).from("finance_provider_items")
+  const { data: providerItem, error: itemError } = await (admin as any).from("finance_provider_items")
     .select("status").eq("workspace_id", workspaceId).eq("id", providerAccount.provider_item_id).maybeSingle();
   if (itemError || providerItem?.status !== "active") throw new Error("A conexão Open Finance desta conta não está ativa.");
 
@@ -68,7 +67,7 @@ export async function authorizedMovementAccount(userId: string, accountId: strin
 export async function authorizedBankMovementEvidence(userId: string, accountId: string, transactionId: string, from: string) {
   const account = await resolveFinanceAccount(userId, accountId, "finance.write");
   if (account.type !== "BANK") throw new Error("Conciliação de conta bancária indisponível para este cartão.");
-  const { data: transaction, error } = await (supabaseAdmin as any).from("finance_provider_transactions")
+  const { data: transaction, error } = await (admin as any).from("finance_provider_transactions")
     .select("external_transaction_id,amount_cents,direction,provider_status,description,transaction_date")
     .eq("workspace_id", account.workspaceId).eq("provider_account_id", account.providerAccountId)
     .eq("external_transaction_id", transactionId).gte("transaction_date", from).maybeSingle();
