@@ -35,6 +35,8 @@ create table public.cloud_files (
   updated_at timestamptz not null default now(),
   unique(owner_id,id),
   unique(owner_id,remote_path),
+  check(blob_id=id),
+  check(remote_path=owner_id::text || '/cloud/' || id::text || '.enc'),
   foreign key(owner_id,folder_id) references public.cloud_folders(owner_id,id) on delete set null (folder_id)
 );
 
