@@ -215,7 +215,7 @@ export async function listVaultFolders(): Promise<CloudFolder[]> {
   }));
   for (const folder of folders) await saveFolder(folder);
   const remoteIds = new Set(folders.map(folder => folder.id));
-  const localPending = (await listFolders()).filter(folder => folder.ownerId === ownerId && !remoteIds.has(folder.id));
+  const localPending = (await listFolders()).filter(folder => folder.ownerId === auth.user.id && !remoteIds.has(folder.id));
   return [...folders, ...localPending];
 }
 
@@ -245,6 +245,8 @@ export async function createFolderRecord(name: string, parentId: string | null):
     throw new Error("Cofre bloqueado.");
   }
 
+  const ownerId = runtime.vaultConfig?.userId;
+  if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
   const id = crypto.randomUUID();
   const encryptedName = await encryptBytes(new TextEncoder().encode(name.trim()), runtime.masterKey);
 
@@ -260,8 +262,6 @@ export async function createFolderRecord(name: string, parentId: string | null):
 
   await saveFolder(folder);
   const db = supabase as any;
-  const ownerId = runtime.vaultConfig?.userId;
-  if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
   const { error } = await db.from("cloud_folders").upsert({
     id: folder.id, owner_id: ownerId, parent_id: folder.parentId, name_enc: folder.nameEnc, name_iv_b64: folder.nameIvB64,
   }, { onConflict: "id" });
