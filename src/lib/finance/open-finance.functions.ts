@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/foundation.types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { projectProviderInstallmentRows } from "./finance-projections";
+import { isInstallmentProviderTransaction } from "./open-finance";
 
 const PLUGGY_API = "https://api.pluggy.ai";
 type Db = SupabaseClient<Database>;
@@ -521,7 +522,7 @@ export const getOpenFinanceWallet = createServerFn({ method: "GET" })
       db.from("finance_cards").select("id,account_id,brand,credit_limit_cents,due_day,closing_day").eq("workspace_id", workspaceId).eq("is_active", true),
       db.from("finance_provider_accounts").select("id,account_id,provider_item_id,external_account_id").eq("workspace_id", workspaceId),
       db.from("finance_provider_items").select("id,external_item_id,connection_name,connection_slot,status,last_error").eq("workspace_id", workspaceId).eq("provider", "pluggy").neq("status", "disabled"),
-      db.from("finance_provider_transactions").select("id,provider_account_id,external_transaction_id,amount_cents,direction,description,transaction_date,category_name").eq("workspace_id", workspaceId).gte("transaction_date", new Date(Date.now() - 365 * 86400000).toISOString()).order("transaction_date", { ascending: false }).limit(5000),
+      db.from("finance_provider_transactions").select("id,provider_account_id,external_transaction_id,amount_cents,direction,description,transaction_date,category_name,installment_number,total_installments,metadata").eq("workspace_id", workspaceId).gte("transaction_date", new Date(Date.now() - 365 * 86400000).toISOString()).order("transaction_date", { ascending: false }).limit(5000),
       db.from("finance_card_invoices").select("card_id,due_on,closing_on").eq("workspace_id", workspaceId).neq("status", "cancelled").order("due_on"),
     ]);
     for (const result of [accountsResult,snapshotsResult,cardsResult,providerAccountsResult,itemsResult,transactionsResult,invoicesResult]) {
@@ -556,7 +557,7 @@ export const getOpenFinanceWallet = createServerFn({ method: "GET" })
         dueDate: nextInvoice?.due_on ?? null, closingDate: nextInvoice?.closing_on ?? null,
       }];
     });
-    const transactionRows = transactionsResult.data ?? [];
+    const transactionRows = (transactionsResult.data ?? []).filter(transaction => !isInstallmentProviderTransaction(transaction));
     const walletTransactions: OpenFinanceWalletTransaction[] = transactionRows.flatMap(transaction => {
       const provider = providerById.get(transaction.provider_account_id);
       const account = provider ? accounts.find(item => item.id === provider.account_id) : null;
