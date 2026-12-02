@@ -196,3 +196,46 @@ export const getAgendaFinanceItems = createServerFn({ method: "POST" })
     }
     return items;
   });
+
+
+/** Contratos são uma fonte externa da Agenda: esta consulta é somente leitura e não cria cópias em agenda_records. */
+export const getAgendaContractItems = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value: unknown) => z.object({ period: z.string().regex(/^\\d{4}-(0[1-9]|1[0-2])$/) }).parse(value))
+  .handler(async ({ data, context }) => {
+    const workspaceId = await getActiveWorkspaceId(context.supabase, context.userId);
+    const [year, month] = data.period.split("-").map(Number);
+    const monthStart = new Date(Date.UTC(year, month - 1, 1));
+    const monthEnd = new Date(Date.UTC(year, month, 0));
+    const toDate = (d: Date) => d.toISOString().slice(0, 10);
+    const queryEnd = new Date(monthEnd);
+    queryEnd.setUTCDate(queryEnd.getUTCDate() + 3650);
+    const { data: rows, error } = await context.supabase.from("contract_obligations")
+      .select("id,title,description,due_on,status,reminder_days,contracts!inner(id,code,title,status)")
+      .eq("workspace_id", workspaceId).gte("due_on", toDate(monthStart)).lte("due_on", toDate(queryEnd));
+    if (error) throw new Error("Não foi possível consultar as obrigações contratuais da Agenda.");
+    const result: Array<{id:string;date:string;title:string;kind:"vencimento";detail?:string;done:boolean}> = [];
+    for (const row of rows ?? []) {
+      const contract = row.contracts as unknown as {id:string;code:string;title:string;status:string};
+      const due = new Date(row.due_on + "T12:00:00.000Z");
+      const dueInMonth = row.due_on >= toDate(monthStart) && row.due_on <= toDate(monthEnd);
+      if (dueInMonth && contract.status !== "archived") result.push({
+        id: "contract-obligation:" + row.id, date: row.due_on, title: row.title, kind: "vencimento",
+        detail: contract.code + " · " + contract.title + (row.description ? " · " + row.description : ""),
+        done: row.status === "completed" || row.status === "waived",
+      });
+      if (row.status !== "completed" && row.status !== "waived" && contract.status !== "archived") {
+        for (const offset of (row.reminder_days ?? []) as number[]) {
+          if (!Number.isInteger(offset) || offset <= 0 || offset > 3650) continue;
+          const reminder = new Date(due);
+          reminder.setUTCDate(reminder.getUTCDate() - offset);
+          const reminderDate = toDate(reminder);
+          if (reminderDate >= toDate(monthStart) && reminderDate <= toDate(monthEnd)) result.push({
+            id: "contract-reminder:" + row.id + ":" + reminderDate, date: reminderDate, title: "Lembrete: " + row.title,
+            kind: "vencimento", detail: contract.code + " · " + contract.title + " · vence em " + offset + " dia(s)", done: false,
+          });
+        }
+      }
+    }
+    return result;
+  });
