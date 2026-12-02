@@ -10,6 +10,7 @@ import {
   unwrapKeyWithMasterKey,
   wrapKeyWithMasterKey,
   toBase64,
+  decodeEncryptedPayload,
 } from "./crypto";
 import {
   getEncryptedBlob,
@@ -338,7 +339,7 @@ async function loadEncryptedBlob(fileRecord: CloudFile): Promise<EncryptedBlob |
   if (error || !data) throw new Error("Não foi possível baixar o arquivo cifrado da Nuvem.");
   const bytes = new Uint8Array(await data.arrayBuffer());
   if (bytes.length <= 12) throw new Error("Arquivo cifrado remoto inválido.");
-  const payload = { ivB64: toBase64(bytes.slice(0, 12)), ciphertextB64: toBase64(bytes.slice(12)) };
+  const payload = decodeEncryptedPayload(bytes);
   const blob: EncryptedBlob = { id: fileRecord.blobId, payload, createdAt: fileRecord.createdAt };
   await saveEncryptedBlob(blob);
   await saveFile({ ...fileRecord, isOfflineAvailable: true });
