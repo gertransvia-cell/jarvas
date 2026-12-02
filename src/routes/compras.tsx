@@ -121,7 +121,7 @@ function ShoppingPage() {
               {Object.entries(groups).map(([store, rows]) => <section key={store} className="rounded-xl border p-3">
                 <div className="mb-2 flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">{store}</h3><span className="text-xs text-muted-foreground">Subtotal {formatBRL(shoppingGroupTotalCents(rows))}</span></div>
                 {rows.map(row => {
-                  const done = checks.some((check: any) => check.record_id === record.id && check.occurrence_date === record.start_date && check.item_key === row.key && check.done);
+                  const done = checks.some((check) => check.record_id === record.id && check.occurrence_date === record.start_date && check.item_key === row.key && check.done);
                   return <label key={row.key} className="flex items-start gap-2 border-t py-2 text-sm first:border-0">
                     <Checkbox checked={done} onCheckedChange={value => void toggle(record, row.key, value === true)} className="mt-0.5" />
                     <span className={done ? "min-w-0 flex-1 line-through text-muted-foreground" : "min-w-0 flex-1"}>{row.description}<span className="block text-xs text-muted-foreground">{row.quantity} × {formatBRL(row.cents)} · {formatBRL(Math.round(row.quantity * row.cents))}</span></span>
