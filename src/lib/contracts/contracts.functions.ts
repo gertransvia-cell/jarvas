@@ -105,3 +105,75 @@ export const saveContractObligation=createServerFn({method:"POST"}).middleware([
     if(ev.error) throw new Error(ev.error.message);
     return obligation;
   });
+
+
+const amendmentSchema=z.object({
+  contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().trim().min(1).max(10000),
+  effective_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),value_delta_cents:z.number().int().nullable().optional(),
+  terms_snapshot:z.record(z.string(),z.unknown()).default({}),
+});
+export const addContractAmendment=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+  .inputValidator((v:unknown)=>amendmentSchema.parse(v))
+  .handler(async({data,context})=>{
+    const {db,workspaceId}=await workspaceContext(context);
+    const {data:result,error}=await db.rpc("add_contract_amendment",{
+      p_workspace_id:workspaceId,p_contract_id:data.contract_id,p_title:data.title,p_description:data.description,
+      p_effective_on:data.effective_on,p_value_delta_cents:data.value_delta_cents??null,p_terms_snapshot:data.terms_snapshot,
+    });
+    if(error) throw new Error(error.message);
+    return result?.[0]??null;
+  });
+
+const documentMime=z.enum(["application/pdf","image/jpeg","image/png","image/webp"]);
+export const createContractDocumentUpload=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+  .inputValidator((v:unknown)=>z.object({
+    contract_id:uuid,original_name:z.string().trim().min(1).max(180),mime_type:documentMime,
+    size_bytes:z.number().int().min(1).max(20*1024*1024),document_type:z.enum(["draft","signed_contract","amendment","identity","evidence","termination","other"]),
+  }).parse(v))
+  .handler(async({data,context})=>{
+    const {db,workspaceId,userId}=await workspaceContext(context);
+    const {data:contract,error:contractError}=await db.from("contracts").select("id").eq("workspace_id",workspaceId).eq("id",data.contract_id).single();
+    if(contractError||!contract) throw new Error("Contrato não encontrado neste workspace.");
+    const safeName=data.original_name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g,"_").slice(-120)||"document";
+    const path=workspaceId+"/"+userId+"/"+data.contract_id+"/"+crypto.randomUUID()+"-"+safeName;
+    const {data:upload,error}=await db.storage.from("contract-documents").createSignedUploadUrl(path,{upsert:false});
+    if(error||!upload) throw new Error(error?.message??"Não foi possível preparar o envio.");
+    return {path,token:upload.token,signedUrl:upload.signedUrl,original_name:data.original_name,mime_type:data.mime_type,size_bytes:data.size_bytes,document_type:data.document_type};
+  });
+
+export const registerContractDocument=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+  .inputValidator((v:unknown)=>z.object({
+    contract_id:uuid,storage_path:z.string().min(1).max(500),original_name:z.string().min(1).max(180),
+    mime_type:documentMime,size_bytes:z.number().int().min(1).max(20*1024*1024),
+    document_type:z.enum(["draft","signed_contract","amendment","identity","evidence","termination","other"]),
+  }).parse(v))
+  .handler(async({data,context})=>{
+    const {db,workspaceId,userId}=await workspaceContext(context);
+    const prefix=workspaceId+"/"+userId+"/"+data.contract_id+"/";
+    if(!data.storage_path.startsWith(prefix)) throw new Error("Caminho de documento inválido.");
+    const {data:contract,error:contractError}=await db.from("contracts").select("id").eq("workspace_id",workspaceId).eq("id",data.contract_id).single();
+    if(contractError||!contract) throw new Error("Contrato não encontrado neste workspace.");
+    const folder=prefix.slice(0,-1), filename=data.storage_path.slice(prefix.length);
+    const {data:objects,error:storageError}=await db.storage.from("contract-documents").list(folder,{search:filename,limit:10});
+    if(storageError||!objects?.some((item:{name:string})=>item.name===filename)) throw new Error("O arquivo não foi localizado no Storage.");
+    const {data:document,error}=await db.from("contract_documents").insert({
+      workspace_id:workspaceId,contract_id:data.contract_id,storage_path:data.storage_path,
+      original_name:data.original_name,mime_type:data.mime_type,size_bytes:data.size_bytes,
+      document_type:data.document_type,created_by:userId,
+    }).select("*").single();
+    if(error) throw new Error(error.message);
+    const ev=await db.from("contract_events").insert({workspace_id:workspaceId,contract_id:data.contract_id,event_type:"document_added",summary:"Documento anexado: "+data.original_name,created_by:userId});
+    if(ev.error) throw new Error(ev.error.message);
+    return document;
+  });
+
+export const getContractDocumentUrl=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+  .inputValidator((v:unknown)=>z.object({document_id:uuid}).parse(v))
+  .handler(async({data,context})=>{
+    const {db,workspaceId}=await workspaceContext(context);
+    const {data:document,error}=await db.from("contract_documents").select("storage_path").eq("workspace_id",workspaceId).eq("id",data.document_id).single();
+    if(error||!document) throw new Error("Documento não encontrado neste workspace.");
+    const {data:signed,error:signedError}=await db.storage.from("contract-documents").createSignedUrl(document.storage_path,60);
+    if(signedError||!signed) throw new Error("Não foi possível gerar o link temporário.");
+    return {url:signed.signedUrl,expires_in:60};
+  });
