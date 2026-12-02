@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { formatBRL, formatDateBR, diffLabel, parseBRL } from '@/lib/finance/money';
 import { printRevenueDocument } from '@/lib/finance/revenue-document';
-import { getRevenue, openRevenueFile, uploadRevenueFile, updateRevenueSourceAdjustment } from '@/lib/finance/revenue.functions';
+import { getRevenue, openRevenueFile, uploadRevenueFile, updateRevenueSourceAdjustment } from '@/lib/finance/finance-revenue.functions';
 import { annualRevenue, receivedRevenue, revenueSourceKey, revenueSummary, revenueMonthEntries, revenueSettled, todayBR, type RevenueEntry, type RevenueContract, type RevenueSource } from '@/lib/finance/revenue';
 import { NewRevenueDialog, ReceiveDialog, AdjustmentDialog, FileInput, uploadFiles } from './RevenueForms';
 import { RevenueTable } from './RevenueTable';
