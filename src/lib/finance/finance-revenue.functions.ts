@@ -67,8 +67,9 @@ function addMonths(dateValue: string, amount: number) {
   const lastDay = new Date(Date.UTC(targetYear, normalizedMonth + 1, 0)).getUTCDate();
   return new Date(Date.UTC(targetYear, normalizedMonth, Math.min(day!, lastDay))).toISOString().slice(0, 10);
 }
-async function indexRate(indexName: string, dueDate: string, paymentDate: string, manualRate?: number) {
+async function indexRate(indexName: string, dueDate: string, paymentDate: string, manualRate?: number, forceManual = false) {
   if (!indexName || indexName === "none" || indexName === "Sem correção") return { rate: 0, months: [] as MonthlyCorrectionIndex[] };
+  if (forceManual && manualRate !== undefined) return { rate: manualRate, months: [] as MonthlyCorrectionIndex[] };
   const series = indexName.toUpperCase() === "IPCA" ? 433 : indexName.toUpperCase() === "IGPM" || indexName.toUpperCase() === "IGP-M" ? 189 : null;
   if (!series) {
     if (manualRate === undefined) throw new Error("Informe a taxa manual para o índice contratado.");
@@ -311,7 +312,8 @@ export const adjustRevenue = createServerFn({ method: "POST" })
       .eq("workspace_id", workspace).eq("receivable_id", entry.id);
     if (eventsError) throw new Error(eventsError.message);
     const original = Math.max(0, entry.expected_cents - (events.data ?? []).reduce((sum,row)=>sum+row.principal_cents,0));
-    const correction = await indexRate(contract.correction_index, entry.due_on, data.adjustment.date, data.adjustment.rate);
+    const manual = data.adjustment.note.startsWith("Taxa manual informada") || !["IPCA","IGPM","IGP-M","Sem correção","none"].includes(contract.correction_index.toUpperCase());
+    const correction = await indexRate(contract.correction_index, entry.due_on, data.adjustment.date, data.adjustment.rate, manual);
     const rate = correction.rate;
     if (data.adjustment.rate !== undefined && Math.abs(data.adjustment.rate - rate) > 0.0000001) throw new Error("A taxa de correção mudou. Recalcule a parcela.");
     const expected = lateCharges(original, entry.due_on, data.adjustment.date, Number(contract.interest_percent), Number(contract.fine_percent), rate);
@@ -352,7 +354,7 @@ export const quoteRevenueInstallments = createServerFn({ method: "POST" })
       const key = contract.correction_index.toUpperCase();
       let correction = indexes.get(key);
       if (!correction) {
-        correction = await indexRate(contract.correction_index,row.due_on,data.date,data.manualRate ?? undefined);
+        correction = await indexRate(contract.correction_index,row.due_on,data.date,data.manualRate ?? undefined,data.manualRate !== null && data.manualRate !== undefined);
         indexes.set(key,correction);
       }
       const charges = lateCharges(original,row.due_on,data.date,Number(contract.interest_percent),Number(contract.fine_percent),correction.rate);
@@ -373,9 +375,11 @@ export const quoteRevenueInstallments = createServerFn({ method: "POST" })
     const latest = rows.flatMap(row => row.months).map(row => row.month).sort().at(-1) ?? null;
     const source = contract.correction_index === "none" || contract.correction_index === "Sem correção"
       ? "Sem correção monetária"
-      : ["IPCA","IGPM","IGP-M"].includes(contract.correction_index.toUpperCase())
-        ? "Índice oficial " + contract.correction_index.toUpperCase()
-        : "Taxa manual informada";
+      : data.manualRate !== null && data.manualRate !== undefined
+        ? "Taxa manual informada"
+        : ["IPCA","IGPM","IGP-M"].includes(contract.correction_index.toUpperCase())
+          ? "Índice oficial " + contract.correction_index.toUpperCase()
+          : "Taxa manual informada";
     const convention = "Juros e multa conforme os percentuais cadastrados no contrato; correção monetária conforme o índice selecionado.";
     return { contract: mappedContract as unknown as RevenueContract, date: data.date, source, latest, convention, rows, total: rows.reduce((sum,row)=>sum+row.charges.total,0) };
   });
