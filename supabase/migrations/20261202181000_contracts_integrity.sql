@@ -62,7 +62,10 @@ create trigger contracts_event_after_update
 
 
 -- Audit events are emitted by database triggers so the domain change and history row
--- commit or roll back together. Clients must not create a second, detached event.
+-- commit or roll back together. Clients must not forge detached timeline entries.
+drop policy contract_events_insert on public.contract_events;
+revoke insert, update, delete on public.contract_events from authenticated;
+grant select on public.contract_events to authenticated;
 create or replace function private.audit_contract_child_change()
 returns trigger
 language plpgsql
