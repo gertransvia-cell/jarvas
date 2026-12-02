@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { DEFAULT_PLANNING_CATEGORIES } from "./planning-engine";
 
 type Ctx = { supabase: any; userId: string };
-const period = z.string().regex(/^\\d{4}-(0[1-9]|1[0-2])$/);
+const period = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const uuid = z.string().uuid();
 const cents = z.number().int().min(0).max(999999999999);
 const range = z.object({ fromPeriod: period, toPeriod: period }).refine(v => v.toPeriod >= v.fromPeriod, "Período final anterior ao inicial.");
