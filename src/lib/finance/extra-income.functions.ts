@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const date = z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/);
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const cents = z.number().int().nonnegative().max(9_999_999_999_999);
 const uuid = z.string().uuid();
 
