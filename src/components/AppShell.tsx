@@ -133,7 +133,6 @@ function SidebarAccount({user,onNavigate}: {user:AppUser | null;onNavigate?: (()
             <details className="no-print">
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-border bg-white/10 px-3 py-2.5 text-xs font-semibold text-white/90 transition-colors hover:border-primary/20 hover:bg-accent/50" aria-label="Outros recursos do Órion"><Settings2 className="size-4" /><span>Outros recursos</span></summary>
               <div className="mt-2 flex max-h-[35dvh] w-full flex-col gap-1 overflow-y-auto rounded-2xl border bg-card p-2 shadow-soft">
-                <Link to="/notas" onClick={onNavigate} className="rounded-md p-2 text-sm hover:bg-accent">Anotações</Link>
                 <Link to="/nuvem" onClick={onNavigate} className="rounded-md p-2 text-sm hover:bg-accent">Nuvem</Link>
                 <Link to="/perfil" onClick={onNavigate} className="rounded-md p-2 text-sm hover:bg-accent">Perfil</Link>
                 <Link to="/financeiro" onClick={onNavigate} className="rounded-md p-2 text-sm hover:bg-accent">Financeiro Geral · Open Finance</Link>
