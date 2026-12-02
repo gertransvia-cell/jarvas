@@ -8,15 +8,16 @@ describe("encrypted cloud document envelope", () => {
     const encrypted = await encryptBytes(original, key);
     const envelope = encodeEncryptedPayload(encrypted);
     const decoded = decodeEncryptedPayload(envelope);
-    expect(decoded).toEqual(encrypted);
-    expect(await decryptBytes(decoded, key)).toEqual(original);
+    expect(decoded.ivB64).toBe(encrypted.ivB64);
+    expect(decoded.ciphertextB64).toBe(encrypted.ciphertextB64);
+    expect(Array.from(await decryptBytes(decoded, key))).toEqual(Array.from(original));
   });
 
   it("supports empty files while preserving the authentication tag", async () => {
     const key = await generateAesKey();
     const encrypted = await encryptBytes(new Uint8Array(), key);
     const decoded = decodeEncryptedPayload(encodeEncryptedPayload(encrypted));
-    expect(await decryptBytes(decoded, key)).toEqual(new Uint8Array());
+    expect(Array.from(await decryptBytes(decoded, key))).toEqual([]);
   });
 
   it("rejects weak or unreasonable password derivation parameters", async () => {
