@@ -74,7 +74,7 @@ create table public.contract_obligations (
   unique (workspace_id, id),
   foreign key (workspace_id, contract_id) references public.contracts(workspace_id, id) on delete cascade,
   check (array_position(reminder_days, null) is null),
-  check (0 <= all(reminder_days) and 3650 >= all(reminder_days)),
+  check (1 <= all(reminder_days) and 3650 >= all(reminder_days)),
   check (status <> 'completed' or completed_at is not null)
 );
 
