@@ -73,6 +73,7 @@ function NuvemPage() {
   const [displayNames, setDisplayNames] = useState<Record<string, string>>({});
   const [folderNames, setFolderNames] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [attemptCount, setAttemptCount] = useState(0);
@@ -205,13 +206,14 @@ function NuvemPage() {
 
   const filteredFiles = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return files;
+    if (!term) return files.filter(file => file.folderId === selectedFolderId);
 
     return files.filter((file) => {
+      if (file.folderId !== selectedFolderId) return false;
       const value = (displayNames[file.id] ?? file.nameEnc).toLowerCase();
       return value.includes(term);
     });
-  }, [files, displayNames, search]);
+  }, [files, displayNames, search, selectedFolderId]);
 
   async function createVault() {
     if (!user) return;
@@ -367,7 +369,7 @@ function NuvemPage() {
     if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
 
     for (const file of fileList) {
-      const record = await encryptAndStoreFile(file, null);
+      const record = await encryptAndStoreFile(file, selectedFolderId);
       const encryptedBlob = await getEncryptedBlob(record.blobId);
       if (!encryptedBlob) continue;
 
@@ -598,8 +600,11 @@ function NuvemPage() {
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
+                <button type="button" onClick={() => setSelectedFolderId(null)} className={`rounded-2xl border p-4 text-left ${selectedFolderId === null ? "border-primary bg-primary/5" : "bg-muted/20"}`}>
+                  <div className="flex items-center gap-3"><FolderPlus className="size-5 text-muted-foreground"/><div className="font-medium">Todos os arquivos</div></div>
+                </button>
                 {folders.map((folder) => (
-                  <div key={folder.id} className="rounded-2xl border bg-muted/20 p-4">
+                  <button type="button" key={folder.id} onClick={() => setSelectedFolderId(folder.id)} className={`rounded-2xl border p-4 text-left ${selectedFolderId === folder.id ? "border-primary bg-primary/5" : "bg-muted/20"}`}>
                     <div className="flex items-center gap-3">
                       <FolderPlus className="size-5 text-muted-foreground" />
                       <div className="min-w-0 flex-1">
@@ -607,7 +612,7 @@ function NuvemPage() {
                         <div className="text-xs text-muted-foreground">{new Date(folder.createdAt).toLocaleString("pt-BR")}</div>
                       </div>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
 
