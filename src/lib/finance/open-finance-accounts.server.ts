@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Finance provider tables are not yet present in generated Supabase types; all reads are scoped to a validated workspace membership. */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 type AccountKind = "BANK" | "CREDIT";
