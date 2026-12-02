@@ -285,7 +285,7 @@ function NuvemPage() {
       setCooldownMs(0);
       setAttemptCount(0);
       setLockReason(null);
-      try { await syncPendingVaultFiles(); } catch { toast.info("Arquivos locais aguardam sincronização com a nuvem."); }
+      try { await syncPendingVaultFolders(); await syncPendingVaultFiles(); } catch { toast.info("Pastas e arquivos locais aguardam sincronização com a nuvem."); }
       const nextFiles = await listVaultFiles();
       const nextFolders = await listVaultFolders();
       setFiles(nextFiles);
