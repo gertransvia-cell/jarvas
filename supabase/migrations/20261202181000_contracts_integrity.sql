@@ -153,4 +153,8 @@ create trigger contract_documents_audit_after_insert
   after insert on public.contract_documents
   for each row execute function private.audit_contract_child_change();
 
+-- These SECURITY DEFINER routines are trigger-only, never RPC entry points.
+revoke all on function private.write_contract_event() from public, anon, authenticated;
+revoke all on function private.audit_contract_child_change() from public, anon, authenticated;
+
 commit;
