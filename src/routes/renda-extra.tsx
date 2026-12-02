@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { CalendarDays, CarFront, CircleDollarSign, Clock3, Gauge, Plus, Route as RouteIcon, Wallet } from "lucide-react";
 import { AppShell, useRequireUser } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,119 +11,138 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Line, LineChart } from "recharts";
-import { Coins, Gauge, Clock3, TrendingUp, Truck, Wallet } from "lucide-react";
-import { brlToCents, calculateVehicleCost, centsToBRL } from "@/lib/finance/extra-income";
-import { createExtraIncomeExpense, getExtraIncomeData, markExtraIncomeShiftPaid, saveExtraIncomeShift, saveExtraIncomeVehicle } from "@/lib/finance/extra-income.functions";
+import { brlToCents, centsToBRL } from "@/lib/finance/extra-income";
+import { createExtraIncomeEarning, createExtraIncomeExpense, getExtraIncomeData, recordExtraIncomePayment, saveExtraIncomeShift, saveExtraIncomeVehicle } from "@/lib/finance/extra-income.functions";
 
 export const Route = createFileRoute("/renda-extra")({ ssr: false, component: ExtraIncomePage });
-
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-const firstDay = () => today().slice(0, 8) + "01";
-const platforms = ["Mercado Livre","Amazon","Shopee","Uber","99 Pop","Particular","Outro"] as const;
+const monthStart = () => today().slice(0, 8) + "01";
+const money = (value: string) => brlToCents(value || "0");
 
 function ExtraIncomePage() {
   const user = useRequireUser();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState("overview");
-  const [from, setFrom] = useState(firstDay());
-  const [to, setTo] = useState(today());
-  const [platform, setPlatform] = useState<(typeof platforms)[number]>("Mercado Livre");
-  const [date, setDate] = useState(today());
-  const [km, setKm] = useState("0");
-  const [hours, setHours] = useState("0");
-  const [gross, setGross] = useState("0,00");
-  const [direct, setDirect] = useState("0,00");
-  const [packages, setPackages] = useState("0");
-  const [vehicle, setVehicle] = useState({
-    vehicle_name: "", annual_estimated_km: "15000", fuel_price: "5,10", fuel_consumption_kml: "12",
-    oil_interval: "6000", oil_cost: "300,00", tire_interval: "40000", tire_cost: "1200,00",
-    ipva: "1500,00", licensing: "140,00", insurance: "2000,00", maintenance: "1500,00",
-    wash: "600,00", extra: "0,00", purchase: "50000,00", residual: "40000,00", years: "5",
-  });
-  const [expense, setExpense] = useState({ date: today(), category: "Combustível", amount: "0,00", method: "Pix", description: "" });
   const load = useServerFn(getExtraIncomeData);
   const saveShift = useServerFn(saveExtraIncomeShift);
   const saveVehicle = useServerFn(saveExtraIncomeVehicle);
-  const addExpense = useServerFn(createExtraIncomeExpense);
-  const markPaid = useServerFn(markExtraIncomeShiftPaid);
-  const query = useQuery({
-    queryKey: ["extra-income", from, to],
-    queryFn: () => load({ data: { from, to } }),
-    enabled: !!user,
-  });
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["extra-income"] });
-  const shiftMutation = useMutation({ mutationFn: saveShift, onSuccess: () => { toast.success("Rota salva."); refresh(); }, onError: e => toast.error(e.message) });
-  const vehicleMutation = useMutation({ mutationFn: saveVehicle, onSuccess: () => { toast.success("Parâmetros do veículo salvos."); refresh(); }, onError: e => toast.error(e.message) });
-  const expenseMutation = useMutation({ mutationFn: addExpense, onSuccess: () => { toast.success("Despesa registrada."); refresh(); }, onError: e => toast.error(e.message) });
-  const paidMutation = useMutation({ mutationFn: markPaid, onSuccess: () => { toast.success("Receita consolidada em Receitas."); refresh(); }, onError: e => toast.error(e.message) });
-  const rows = query.data?.shifts ?? [];
-  const expenses = query.data?.expenses ?? [];
-  const summary = useMemo(() => rows.reduce((acc: any, row: any) => ({
-    gross: acc.gross + Number(row.gross_cents), expenses: acc.expenses + Number(row.direct_expenses_cents) + Number(row.vehicle_cost_cents),
-    net: acc.net + Number(row.net_profit_cents), hours: acc.hours + Number(row.hours_worked), km: acc.km + Number(row.km_driven),
-  }), { gross: 0, expenses: 0, net: 0, hours: 0, km: 0 }), [rows]);
-  const byPlatform = useMemo(() => platforms.slice(0, 6).map(name => {
-    const group = rows.filter((r: any) => r.platform === name);
-    return { platform: name, lucro: group.reduce((s: number,r: any)=>s+Number(r.net_profit_cents),0)/100, bruto: group.reduce((s: number,r: any)=>s+Number(r.gross_cents),0)/100 };
-  }), [rows]);
-  const byDate = useMemo(() => [...new Set(rows.map((r: any) => String(r.date)))].sort().map(day => ({
-    date: String(day).slice(5), faturamento: rows.filter((r: any)=>r.date===day).reduce((s: number,r: any)=>s+Number(r.gross_cents),0)/100,
-    custos: rows.filter((r: any)=>r.date===day).reduce((s: number,r: any)=>s+Number(r.direct_expenses_cents)+Number(r.vehicle_cost_cents),0)/100,
-  })), [rows]);
-  const vehicleInput = () => ({
-    vehicle_name: vehicle.vehicle_name, annual_estimated_km: Number(vehicle.annual_estimated_km),
-    fuel_price_cents: brlToCents(vehicle.fuel_price), fuel_consumption_kml: Number(vehicle.fuel_consumption_kml),
-    oil_change_interval_km: Number(vehicle.oil_interval), oil_change_cost_cents: brlToCents(vehicle.oil_cost),
-    tire_change_interval_km: Number(vehicle.tire_interval), tire_change_cost_cents: brlToCents(vehicle.tire_cost),
-    annual_ipva_cents: brlToCents(vehicle.ipva), annual_licensing_dpvat_cents: brlToCents(vehicle.licensing),
-    annual_insurance_cents: brlToCents(vehicle.insurance), annual_maintenance_cents: brlToCents(vehicle.maintenance),
-    annual_wash_cents: brlToCents(vehicle.wash), annual_extra_cents: brlToCents(vehicle.extra),
-    purchase_value_cents: brlToCents(vehicle.purchase), fipe_or_residual_cents: brlToCents(vehicle.residual),
-    depreciation_years: Number(vehicle.years),
-  });
-  let preview = 0;
-  try { preview = calculateVehicleCost(vehicleInput()).total_cents_per_km; } catch { /* inputs still being edited */ }
-  const changeVehicle = (key: keyof typeof vehicle, value: string) => setVehicle(v => ({ ...v, [key]: value }));
+  const saveEarning = useServerFn(createExtraIncomeEarning);
+  const savePayment = useServerFn(recordExtraIncomePayment);
+  const saveExpense = useServerFn(createExtraIncomeExpense);
+  const [from, setFrom] = useState(monthStart());
+  const [to, setTo] = useState(today());
+  const [tab, setTab] = useState("overview");
+  const [shift, setShift] = useState({ title: "Jornada de entregas", service_date: today(), platform_id: "", vehicle_id: "", status: "completed" as const, total_km: "0", paid_km: "0", hours_worked: "0", packages_count: "0", stops_count: "0", gross: "0,00", started_at: "", ended_at: "", notes: "" });
+  const [vehicle, setVehicle] = useState({ name: "", vehicle_type: "car", brand: "", model: "", model_year: "", plate: "", acquisition: "0,00", residual: "0,00", lifetime: "150000", annual_km: "15000", fuel_consumption: "", fuel_price: "", notes: "" });
+  const [earning, setEarning] = useState({ shift_id: "", earning_type: "bonus", description: "", amount: "0,00", occurred_on: today() });
+  const [payment, setPayment] = useState({ earning_id: "", amount: "0,00", paid_at: new Date().toISOString().slice(0,16), payment_reference: "" });
+  const [expense, setExpense] = useState({ expense_date: today(), category: "fuel", description: "", amount: "0,00", payment_method: "pix", shift_id: "", notes: "" });
+  const query = useQuery({ queryKey: ["extra-income-native", from, to], queryFn: () => load({ data: { from, to } }), enabled: !!user });
+  const data = query.data;
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["extra-income-native"] });
+  const mutate = (fn: any, success: string) => useMutation({ mutationFn: fn, onSuccess: () => { toast.success(success); refresh(); }, onError: (e: Error) => toast.error(e.message) });
+  const shiftMutation = mutate(saveShift, "Jornada registrada.");
+  const vehicleMutation = mutate(saveVehicle, "Veículo cadastrado.");
+  const earningMutation = mutate(saveEarning, "Remuneração registrada.");
+  const paymentMutation = mutate(savePayment, "Pagamento confirmado.");
+  const expenseMutation = mutate(saveExpense, "Despesa registrada.");
+  const totals = data?.totals ?? [];
+  const summary = useMemo(() => totals.reduce((a: any, r: any) => ({
+    gross: a.gross + Number(r.gross_cents ?? 0),
+    expenses: a.expenses + Number(r.direct_expenses_cents ?? 0) + Number(r.vehicle_cost_cents ?? 0),
+    net: a.net + Number(r.net_result_cents ?? 0),
+    hours: a.hours + Number(r.hours_worked ?? 0),
+    km: a.km + Number(r.total_km ?? 0),
+    paid: a.paid + Number(r.paid_cents ?? 0),
+  }), { gross: 0, expenses: 0, net: 0, hours: 0, km: 0, paid: 0 }), [totals]);
+  const shiftMap = new Map((data?.shifts ?? []).map((s: any) => [s.id, s]));
+  const earningsWithShift = (data?.earnings ?? []).map((e: any) => ({ ...e, shift: shiftMap.get(e.shift_id) }));
   if (!user) return null;
+
   return <AppShell user={user} active="renda-extra">
     <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-7">
-      <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm text-muted-foreground">Controle financeiro · Operação</p><h1 className="text-3xl font-semibold tracking-tight">Renda Extra</h1><p className="mt-1 text-sm text-muted-foreground">Rotas, entregas e rentabilidade real por aplicativo.</p></div><div className="flex gap-2"><Input aria-label="Data inicial" type="date" value={from} onChange={e=>setFrom(e.target.value)} className="w-36"/><Input aria-label="Data final" type="date" value={to} onChange={e=>setTo(e.target.value)} className="w-36"/></div></div>
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="flex h-auto flex-wrap"><TabsTrigger value="overview">Visão geral</TabsTrigger><TabsTrigger value="routes">Rotas e entregas</TabsTrigger><TabsTrigger value="expenses">Despesas</TabsTrigger><TabsTrigger value="vehicle">Custo do veículo</TabsTrigger></TabsList>
-        <TabsContent value="overview" className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            {[
-              ["Faturamento bruto",summary.gross,TrendingUp],["Custos operacionais",summary.expenses,Coins],["Lucro líquido real",summary.net,Wallet],["Média por hora",summary.hours?summary.net/summary.hours:0,Clock3],["Média por KM",summary.km?summary.net/summary.km:0,Gauge],
-            ].map(([label,value,Icon]: any)=><Card key={label}><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle><Icon className="size-4 text-muted-foreground"/></CardHeader><CardContent><div className="text-2xl font-semibold tabular-nums">{centsToBRL(value as number)}</div></CardContent></Card>)}
-          </div>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card><CardHeader><CardTitle>Rendimento por aplicativo</CardTitle></CardHeader><CardContent className="h-72"><ResponsiveContainer width="100%" height="100%"><BarChart data={byPlatform}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="platform"/><YAxis/><Tooltip formatter={(v:any)=>centsToBRL(Number(v)*100)}/><Bar dataKey="bruto" name="Bruto" fill="hsl(var(--chart-1))"/><Bar dataKey="lucro" name="Lucro" fill="hsl(var(--chart-2))"/></BarChart></ResponsiveContainer></CardContent></Card>
-            <Card><CardHeader><CardTitle>Faturamento vs. custos por dia</CardTitle></CardHeader><CardContent className="h-72"><ResponsiveContainer width="100%" height="100%"><LineChart data={byDate}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="date"/><YAxis/><Tooltip formatter={(v:any)=>centsToBRL(Number(v)*100)}/><Line type="monotone" dataKey="faturamento" stroke="hsl(var(--chart-1))" name="Faturamento"/><Line type="monotone" dataKey="custos" stroke="hsl(var(--chart-3))" name="Custos"/></LineChart></ResponsiveContainer></CardContent></Card>
-          </div>
-        </TabsContent>
-        <TabsContent value="routes" className="space-y-4">
-          <Card><CardHeader><CardTitle className="flex items-center gap-2"><Truck className="size-5"/>Registrar rota / entrega</CardTitle></CardHeader><CardContent><form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={e=>{e.preventDefault();shiftMutation.mutate({data:{date,platform,packages_count:Number(packages),stops_count:0,km_driven:Number(km),hours_worked:Number(hours),gross_cents:brlToCents(gross),direct_expenses_cents:brlToCents(direct),status:"concluida",notes:""}});}}>
-            <div className="space-y-1"><Label>Plataforma</Label><select className="h-10 w-full rounded-md border bg-background px-3" value={platform} onChange={e=>setPlatform(e.target.value as any)}>{platforms.map(p=><option key={p}>{p}</option>)}</select></div>
-            <div className="space-y-1"><Label>Data</Label><Input type="date" value={date} onChange={e=>setDate(e.target.value)}/></div>
-            <div className="space-y-1"><Label>Pacotes</Label><Input type="number" min="0" value={packages} onChange={e=>setPackages(e.target.value)}/></div>
-            <div className="space-y-1"><Label>KM rodado</Label><Input type="number" min="0" step="0.1" value={km} onChange={e=>setKm(e.target.value)}/></div>
-            <div className="space-y-1"><Label>Horas trabalhadas</Label><Input type="number" min="0" step="0.25" value={hours} onChange={e=>setHours(e.target.value)}/></div>
-            <div className="space-y-1"><Label>Valor bruto (R$)</Label><Input value={gross} onChange={e=>setGross(e.target.value)}/></div>
-            <div className="space-y-1"><Label>Despesas diretas (R$)</Label><Input value={direct} onChange={e=>setDirect(e.target.value)}/></div>
-            <div className="flex items-end"><Button type="submit" disabled={shiftMutation.isPending} className="w-full">Salvar rota</Button></div>
-          </form></CardContent></Card>
-          <Card><CardHeader><CardTitle>Rotas no período</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Plataforma</TableHead><TableHead>KM</TableHead><TableHead>Bruto</TableHead><TableHead>Lucro líquido</TableHead><TableHead>Status</TableHead><TableHead/></TableRow></TableHeader><TableBody>{rows.map((r:any)=><TableRow key={r.id}><TableCell>{r.date}</TableCell><TableCell>{r.platform}</TableCell><TableCell>{r.km_driven}</TableCell><TableCell>{centsToBRL(r.gross_cents)}</TableCell><TableCell>{centsToBRL(r.net_profit_cents)}</TableCell><TableCell>{r.status}</TableCell><TableCell>{r.status!=="paga"&&<Button size="sm" variant="outline" onClick={()=>paidMutation.mutate({data:{id:r.id,payment_date:today()}})}>Marcar paga</Button>}</TableCell></TableRow>)}{!rows.length&&<TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Nenhuma rota neste período.</TableCell></TableRow>}</TableBody></Table></CardContent></Card>
-        </TabsContent>
-        <TabsContent value="expenses" className="space-y-4"><Card><CardHeader><CardTitle>Registrar despesa operacional</CardTitle></CardHeader><CardContent><form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={e=>{e.preventDefault();expenseMutation.mutate({data:{date:expense.date,category:expense.category as any,description:expense.description,amount_cents:brlToCents(expense.amount),payment_method:expense.method as any,shift_id:null}});}}><div><Label>Data</Label><Input type="date" value={expense.date} onChange={e=>setExpense(v=>({...v,date:e.target.value}))}/></div><div><Label>Categoria</Label><select className="h-10 w-full rounded-md border bg-background px-3" value={expense.category} onChange={e=>setExpense(v=>({...v,category:e.target.value}))}>{["Combustível","Alimentação","Pedágio","Lavagem","Manutenção","Outros"].map(x=><option key={x}>{x}</option>)}</select></div><div><Label>Valor (R$)</Label><Input value={expense.amount} onChange={e=>setExpense(v=>({...v,amount:e.target.value}))}/></div><div><Label>Pagamento</Label><select className="h-10 w-full rounded-md border bg-background px-3" value={expense.method} onChange={e=>setExpense(v=>({...v,method:e.target.value}))}>{["Dinheiro","Débito","Crédito","Pix"].map(x=><option key={x}>{x}</option>)}</select></div><div><Label>Descrição</Label><Input value={expense.description} onChange={e=>setExpense(v=>({...v,description:e.target.value}))}/></div><div className="sm:col-span-2 lg:col-span-5"><Button type="submit" disabled={expenseMutation.isPending}>Registrar saída</Button></div></form></CardContent></Card><Card><CardHeader><CardTitle>Despesas do período</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Categoria</TableHead><TableHead>Descrição</TableHead><TableHead>Pagamento</TableHead><TableHead>Valor</TableHead></TableRow></TableHeader><TableBody>{expenses.map((e:any)=><TableRow key={e.id}><TableCell>{e.date}</TableCell><TableCell>{e.category}</TableCell><TableCell>{e.description}</TableCell><TableCell>{e.payment_method}</TableCell><TableCell>{centsToBRL(e.amount_cents)}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card></TabsContent>
-        <TabsContent value="vehicle" className="space-y-4"><Card><CardHeader><CardTitle className="flex items-center gap-2"><Gauge className="size-5"/>Calculadora de custo por KM</CardTitle><p className="text-sm text-muted-foreground">Valores em reais; o cálculo interno utiliza centavos e rateio anual.</p></CardHeader><CardContent><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {([
-            ["vehicle_name","Veículo"],["annual_estimated_km","KM anual"],["fuel_price","Preço litro (R$)"],["fuel_consumption_kml","Consumo (km/l)"],["oil_interval","Intervalo óleo (km)"],["oil_cost","Troca óleo (R$)"],["tire_interval","Durabilidade pneus (km)"],["tire_cost","Troca pneus (R$)"],["ipva","IPVA anual (R$)"],["licensing","Licenciamento (R$)"],["insurance","Seguro anual (R$)"],["maintenance","Manutenção anual (R$)"],["wash","Lavagens anuais (R$)"],["extra","Outros anuais (R$)"],["purchase","Valor pago (R$)"],["residual","Valor residual (R$)"],["years","Depreciação (anos)"],
-          ] as [keyof typeof vehicle,string][]).map(([key,label])=><div key={key} className="space-y-1"><Label>{label}</Label><Input value={vehicle[key]} onChange={e=>changeVehicle(key,e.target.value)}/></div>)}
-        </div><div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-muted/30 p-4"><div><p className="text-sm text-muted-foreground">Custo estimado por KM</p><p className="text-3xl font-semibold">{centsToBRL(preview)}</p></div><Button onClick={()=>vehicleMutation.mutate({data:vehicleInput()})} disabled={vehicleMutation.isPending}>Salvar parâmetros</Button></div></CardContent></Card></TabsContent>
-      </Tabs>
-      {query.isError&&<p role="alert" className="text-sm text-destructive">{(query.error as Error).message}</p>}
-      {query.isLoading&&<p className="text-sm text-muted-foreground">Carregando dados...</p>}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><p className="text-sm text-muted-foreground">Operação · rentabilidade</p><h1 className="text-3xl font-semibold tracking-tight">Renda Extra</h1><p className="mt-1 text-sm text-muted-foreground">Jornadas, remunerações, despesas e custo real por quilômetro.</p></div>
+        <div className="flex gap-2"><Input aria-label="Data inicial" type="date" value={from} onChange={e => setFrom(e.target.value)} className="w-36"/><Input aria-label="Data final" type="date" value={to} onChange={e => setTo(e.target.value)} className="w-36"/></div>
+      </div>
+      {query.isLoading ? <p className="py-10 text-center text-muted-foreground">Carregando dados do workspace…</p> : query.isError ? <Card><CardContent className="py-8 text-sm text-destructive">{(query.error as Error).message}</CardContent></Card> : <>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          {[[ "Faturamento bruto", summary.gross, CircleDollarSign ],[ "Custos operacionais", summary.expenses, Wallet ],[ "Resultado líquido", summary.net, Gauge ],[ "Lucro por hora", summary.hours ? summary.net / summary.hours : 0, Clock3 ],[ "Lucro por KM", summary.km ? summary.net / summary.km : 0, RouteIcon ]].map(([label, value, Icon]: any) =>
+            <Card key={label}><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle><Icon className="size-4 text-muted-foreground"/></CardHeader><CardContent><div className="text-2xl font-semibold tabular-nums">{centsToBRL(value)}</div></CardContent></Card>)}
+        </div>
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList className="flex h-auto flex-wrap"><TabsTrigger value="overview">Visão geral</TabsTrigger><TabsTrigger value="shifts">Jornadas</TabsTrigger><TabsTrigger value="earnings">Remunerações</TabsTrigger><TabsTrigger value="expenses">Despesas</TabsTrigger><TabsTrigger value="vehicles">Veículos e custos</TabsTrigger></TabsList>
+          <TabsContent value="overview" className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-3">
+              <Card><CardHeader><CardTitle>Recebido efetivamente</CardTitle></CardHeader><CardContent><p className="text-2xl font-semibold">{centsToBRL(summary.paid)}</p><p className="text-xs text-muted-foreground">Somente eventos de pagamento confirmados.</p></CardContent></Card>
+              <Card><CardHeader><CardTitle>Quilometragem</CardTitle></CardHeader><CardContent><p className="text-2xl font-semibold">{summary.km.toLocaleString("pt-BR")} km</p><p className="text-xs text-muted-foreground">Inclui deslocamentos não remunerados.</p></CardContent></Card>
+              <Card><CardHeader><CardTitle>Horas trabalhadas</CardTitle></CardHeader><CardContent><p className="text-2xl font-semibold">{summary.hours.toLocaleString("pt-BR")} h</p><p className="text-xs text-muted-foreground">Base para comparar o retorno por hora.</p></CardContent></Card>
+            </div>
+            <Card><CardHeader><CardTitle>Resultado por jornada</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Status</TableHead><TableHead>KM</TableHead><TableHead>Bruto</TableHead><TableHead>Custos</TableHead><TableHead>Resultado</TableHead><TableHead>R$/hora</TableHead><TableHead>R$/km</TableHead></TableRow></TableHeader><TableBody>{totals.map((r: any) => <TableRow key={r.shift_id}><TableCell>{r.service_date}</TableCell><TableCell>{r.status}</TableCell><TableCell>{Number(r.total_km).toLocaleString("pt-BR")}</TableCell><TableCell>{centsToBRL(Number(r.gross_cents))}</TableCell><TableCell>{centsToBRL(Number(r.direct_expenses_cents) + Number(r.vehicle_cost_cents))}</TableCell><TableCell className="font-semibold">{centsToBRL(Number(r.net_result_cents))}</TableCell><TableCell>{r.net_per_hour_cents == null ? "—" : centsToBRL(Number(r.net_per_hour_cents))}</TableCell><TableCell>{r.net_per_km_cents == null ? "—" : centsToBRL(Number(r.net_per_km_cents))}</TableCell></TableRow>)}{!totals.length && <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">Nenhuma jornada no período selecionado.</TableCell></TableRow>}</TableBody></Table></CardContent></Card>
+          </TabsContent>
+          <TabsContent value="shifts" className="space-y-4">
+            <Card><CardHeader><CardTitle className="flex items-center gap-2"><CalendarDays className="size-5"/>Nova jornada</CardTitle></CardHeader><CardContent><form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={e => { e.preventDefault(); shiftMutation.mutate({ title: shift.title, service_date: shift.service_date, platform_id: shift.platform_id || null, vehicle_id: shift.vehicle_id || null, status: shift.status, total_km: Number(shift.total_km), paid_km: Number(shift.paid_km), hours_worked: Number(shift.hours_worked), packages_count: Number(shift.packages_count), stops_count: Number(shift.stops_count), started_at: shift.started_at ? new Date(shift.started_at).toISOString() : null, ended_at: shift.ended_at ? new Date(shift.ended_at).toISOString() : null, notes: shift.notes }); }}>
+              <div><Label>Descrição</Label><Input value={shift.title} onChange={e=>setShift(v=>({...v,title:e.target.value}))}/></div>
+              <div><Label>Data</Label><Input type="date" value={shift.service_date} onChange={e=>setShift(v=>({...v,service_date:e.target.value}))}/></div>
+              <div><Label>Plataforma</Label><select className="h-10 w-full rounded-md border bg-background px-3" value={shift.platform_id} onChange={e=>setShift(v=>({...v,platform_id:e.target.value}))}><option value="">Selecione</option>{(data?.platforms??[]).map((p:any)=><option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+              <div><Label>Veículo</Label><select className="h-10 w-full rounded-md border bg-background px-3" value={shift.vehicle_id} onChange={e=>setShift(v=>({...v,vehicle_id:e.target.value}))}><option value="">Sem veículo</option>{(data?.vehicles??[]).map((v:any)=><option key={v.id} value={v.id}>{v.name}</option>)}</select></div>
+              <div><Label>KM total (hodômetro)</Label><Input type="number" min="0" step="0.01" value={shift.total_km} onChange={e=>setShift(v=>({...v,total_km:e.target.value}))}/></div>
+              <div><Label>KM remunerados</Label><Input type="number" min="0" step="0.01" value={shift.paid_km} onChange={e=>setShift(v=>({...v,paid_km:e.target.value}))}/></div>
+              <div><Label>Horas efetivas</Label><Input type="number" min="0" step="0.01" value={shift.hours_worked} onChange={e=>setShift(v=>({...v,hours_worked:e.target.value}))}/></div>
+              <div><Label>Pacotes</Label><Input type="number" min="0" value={shift.packages_count} onChange={e=>setShift(v=>({...v,packages_count:e.target.value}))}/></div>
+              <div><Label>Paradas</Label><Input type="number" min="0" value={shift.stops_count} onChange={e=>setShift(v=>({...v,stops_count:e.target.value}))}/></div>
+              <div><Label>Início</Label><Input type="datetime-local" value={shift.started_at} onChange={e=>setShift(v=>({...v,started_at:e.target.value}))}/></div>
+              <div><Label>Fim</Label><Input type="datetime-local" value={shift.ended_at} onChange={e=>setShift(v=>({...v,ended_at:e.target.value}))}/></div>
+              <div><Label>Situação</Label><select className="h-10 w-full rounded-md border bg-background px-3" value={shift.status} onChange={e=>setShift(v=>({...v,status:e.target.value as any}))}><option value="planned">Planejada</option><option value="in_progress">Em andamento</option><option value="completed">Concluída</option><option value="cancelled">Cancelada</option></select></div>
+              <div className="sm:col-span-2 lg:col-span-4"><Label>Observações</Label><Input value={shift.notes} onChange={e=>setShift(v=>({...v,notes:e.target.value}))}/></div>
+              <div className="sm:col-span-2 lg:col-span-4"><Button type="submit" disabled={shiftMutation.isPending}><Plus className="mr-2 size-4"/>Salvar jornada</Button></div>
+            </form></CardContent></Card>
+            <Card><CardHeader><CardTitle>Jornadas recentes</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Descrição</TableHead><TableHead>Situação</TableHead><TableHead>KM</TableHead><TableHead>Horas</TableHead></TableRow></TableHeader><TableBody>{(data?.shifts??[]).map((s:any)=><TableRow key={s.id}><TableCell>{s.service_date}</TableCell><TableCell>{s.title}</TableCell><TableCell>{s.status}</TableCell><TableCell>{s.total_km}</TableCell><TableCell>{s.hours_worked}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
+          </TabsContent>
+          <TabsContent value="earnings" className="space-y-4">
+            <Card><CardHeader><CardTitle>Adicionar remuneração à jornada</CardTitle></CardHeader><CardContent><form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={e=>{e.preventDefault();earningMutation.mutate({shift_id:earning.shift_id,earning_type:earning.earning_type,description:earning.description,amount_cents:money(earning.amount),occurred_on:earning.occurred_on});}}>
+              <div><Label>Jornada</Label><select className="h-10 w-full rounded-md border bg-background px-3" required value={earning.shift_id} onChange={e=>setEarning(v=>({...v,shift_id:e.target.value}))}><option value="">Selecione</option>{(data?.shifts??[]).map((s:any)=><option key={s.id} value={s.id}>{s.service_date} · {s.title}</option>)}</select></div>
+              <div><Label>Tipo</Label><select className="h-10 w-full rounded-md border bg-background px-3" value={earning.earning_type} onChange={e=>setEarning(v=>({...v,earning_type:e.target.value}))}><option value="base">Valor base</option><option value="bonus">Adicional/bônus</option><option value="tip">Gorjeta</option><option value="adjustment">Ajuste</option><option value="platform_discount">Desconto da plataforma</option><option value="other">Outro</option></select></div>
+              <div><Label>Valor (R$)</Label><Input value={earning.amount} onChange={e=>setEarning(v=>({...v,amount:e.target.value}))}/></div>
+              <div><Label>Data</Label><Input type="date" value={earning.occurred_on} onChange={e=>setEarning(v=>({...v,occurred_on:e.target.value}))}/></div>
+              <div><Label>Descrição</Label><Input value={earning.description} onChange={e=>setEarning(v=>({...v,description:e.target.value}))}/></div>
+              <div className="sm:col-span-2 lg:col-span-5"><Button type="submit" disabled={earningMutation.isPending}>Adicionar remuneração</Button></div>
+            </form></CardContent></Card>
+            <Card><CardHeader><CardTitle>Confirmar recebimento</CardTitle></CardHeader><CardContent><form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={e=>{e.preventDefault();paymentMutation.mutate({earning_id:payment.earning_id,amount_cents:money(payment.amount),paid_at:new Date(payment.paid_at).toISOString(),payment_reference:payment.payment_reference});}}>
+              <div><Label>Remuneração</Label><select className="h-10 w-full rounded-md border bg-background px-3" required value={payment.earning_id} onChange={e=>setPayment(v=>({...v,earning_id:e.target.value}))}><option value="">Selecione</option>{earningsWithShift.filter((e:any)=>e.earning_type!=="platform_discount").map((e:any)=><option key={e.id} value={e.id}>{e.shift?.service_date ?? "—"} · {e.description || e.earning_type} · {centsToBRL(Number(e.amount_cents))}</option>)}</select></div>
+              <div><Label>Valor recebido (R$)</Label><Input value={payment.amount} onChange={e=>setPayment(v=>({...v,amount:e.target.value}))}/></div>
+              <div><Label>Data/hora do recebimento</Label><Input type="datetime-local" value={payment.paid_at} onChange={e=>setPayment(v=>({...v,paid_at:e.target.value}))}/></div>
+              <div><Label>Referência</Label><Input value={payment.payment_reference} onChange={e=>setPayment(v=>({...v,payment_reference:e.target.value}))}/></div>
+              <div className="sm:col-span-2 lg:col-span-4"><Button type="submit" disabled={paymentMutation.isPending}>Registrar pagamento</Button></div>
+            </form></CardContent></Card>
+            <Card><CardHeader><CardTitle>Eventos de recebimento</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Referência</TableHead><TableHead>Valor</TableHead></TableRow></TableHeader><TableBody>{(data?.payments??[]).map((p:any)=><TableRow key={p.id}><TableCell>{new Date(p.paid_at).toLocaleString("pt-BR")}</TableCell><TableCell>{p.payment_reference || "—"}</TableCell><TableCell>{centsToBRL(Number(p.amount_cents))}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
+          </TabsContent>
+          <TabsContent value="expenses" className="space-y-4">
+            <Card><CardHeader><CardTitle>Registrar despesa operacional</CardTitle></CardHeader><CardContent><form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={e=>{e.preventDefault();expenseMutation.mutate({expense_date:expense.expense_date,category:expense.category,description:expense.description,amount_cents:money(expense.amount),payment_method:expense.payment_method,shift_id:expense.shift_id||null,vehicle_id:null,notes:expense.notes});}}>
+              <div><Label>Data</Label><Input type="date" value={expense.expense_date} onChange={e=>setExpense(v=>({...v,expense_date:e.target.value}))}/></div>
+              <div><Label>Categoria</Label><select className="h-10 w-full rounded-md border bg-background px-3" value={expense.category} onChange={e=>setExpense(v=>({...v,category:e.target.value}))}><option value="fuel">Combustível</option><option value="toll">Pedágio</option><option value="meal">Alimentação</option><option value="parking">Estacionamento</option><option value="washing">Lavagem</option><option value="maintenance">Manutenção</option><option value="supplies">Suprimentos</option><option value="other">Outros</option></select></div>
+              <div><Label>Valor (R$)</Label><Input value={expense.amount} onChange={e=>setExpense(v=>({...v,amount:e.target.value}))}/></div>
+              <div><Label>Pagamento</Label><select className="h-10 w-full rounded-md border bg-background px-3" value={expense.payment_method} onChange={e=>setExpense(v=>({...v,payment_method:e.target.value}))}><option value="cash">Dinheiro</option><option value="debit">Débito</option><option value="credit">Crédito</option><option value="pix">Pix</option><option value="transfer">Transferência</option><option value="unknown">Não informado</option></select></div>
+              <div><Label>Jornada (opcional)</Label><select className="h-10 w-full rounded-md border bg-background px-3" value={expense.shift_id} onChange={e=>setExpense(v=>({...v,shift_id:e.target.value}))}><option value="">Despesa avulsa</option>{(data?.shifts??[]).map((s:any)=><option key={s.id} value={s.id}>{s.service_date} · {s.title}</option>)}</select></div>
+              <div className="sm:col-span-2 lg:col-span-5"><Label>Descrição/observação</Label><Input value={expense.description} onChange={e=>setExpense(v=>({...v,description:e.target.value}))}/></div>
+              <div className="sm:col-span-2 lg:col-span-5"><Button type="submit" disabled={expenseMutation.isPending}>Salvar despesa</Button></div>
+            </form></CardContent></Card>
+            <Card><CardHeader><CardTitle>Despesas no período</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Categoria</TableHead><TableHead>Descrição</TableHead><TableHead>Valor</TableHead></TableRow></TableHeader><TableBody>{(data?.expenses??[]).map((x:any)=><TableRow key={x.id}><TableCell>{x.expense_date}</TableCell><TableCell>{x.category}</TableCell><TableCell>{x.description}</TableCell><TableCell>{centsToBRL(Number(x.amount_cents))}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
+          </TabsContent>
+          <TabsContent value="vehicles" className="space-y-4">
+            <Card><CardHeader><CardTitle className="flex items-center gap-2"><CarFront className="size-5"/>Cadastrar veículo e premissas</CardTitle></CardHeader><CardContent><form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={e=>{e.preventDefault();vehicleMutation.mutate({name:vehicle.name,vehicle_type:vehicle.vehicle_type,brand:vehicle.brand,model:vehicle.model,model_year:vehicle.model_year?Number(vehicle.model_year):null,plate:vehicle.plate,acquisition_value_cents:money(vehicle.acquisition),residual_value_cents:money(vehicle.residual),projected_lifetime_km:Number(vehicle.lifetime),annual_estimated_km:Number(vehicle.annual_km),fuel_consumption_km_per_unit:vehicle.fuel_consumption?Number(vehicle.fuel_consumption):null,fuel_unit_price_cents:vehicle.fuel_price?money(vehicle.fuel_price):null,notes:vehicle.notes});}}>
+              <div><Label>Nome de identificação</Label><Input required value={vehicle.name} onChange={e=>setVehicle(v=>({...v,name:e.target.value}))}/></div>
+              <div><Label>Tipo</Label><select className="h-10 w-full rounded-md border bg-background px-3" value={vehicle.vehicle_type} onChange={e=>setVehicle(v=>({...v,vehicle_type:e.target.value}))}><option value="car">Carro</option><option value="motorcycle">Moto</option><option value="van">Van</option><option value="truck">Caminhão</option><option value="bicycle">Bicicleta</option><option value="other">Outro</option></select></div>
+              <div><Label>Marca</Label><Input value={vehicle.brand} onChange={e=>setVehicle(v=>({...v,brand:e.target.value}))}/></div><div><Label>Modelo</Label><Input value={vehicle.model} onChange={e=>setVehicle(v=>({...v,model:e.target.value}))}/></div>
+              <div><Label>Ano</Label><Input type="number" value={vehicle.model_year} onChange={e=>setVehicle(v=>({...v,model_year:e.target.value}))}/></div><div><Label>Placa (opcional)</Label><Input value={vehicle.plate} onChange={e=>setVehicle(v=>({...v,plate:e.target.value}))}/></div>
+              <div><Label>Valor de aquisição (R$)</Label><Input value={vehicle.acquisition} onChange={e=>setVehicle(v=>({...v,acquisition:e.target.value}))}/></div><div><Label>Valor residual (R$)</Label><Input value={vehicle.residual} onChange={e=>setVehicle(v=>({...v,residual:e.target.value}))}/></div>
+              <div><Label>Vida útil projetada (km)</Label><Input type="number" min="1" value={vehicle.lifetime} onChange={e=>setVehicle(v=>({...v,lifetime:e.target.value}))}/></div><div><Label>KM estimados/ano</Label><Input type="number" min="1" value={vehicle.annual_km} onChange={e=>setVehicle(v=>({...v,annual_km:e.target.value}))}/></div>
+              <div><Label>Consumo (km/l ou km/un.)</Label><Input type="number" step="0.001" value={vehicle.fuel_consumption} onChange={e=>setVehicle(v=>({...v,fuel_consumption:e.target.value}))}/></div><div><Label>Preço combustível (R$)</Label><Input value={vehicle.fuel_price} onChange={e=>setVehicle(v=>({...v,fuel_price:e.target.value}))}/></div>
+              <div className="sm:col-span-2 lg:col-span-4"><Button type="submit" disabled={vehicleMutation.isPending}>Salvar veículo</Button></div>
+            </form></CardContent></Card>
+            <Card><CardHeader><CardTitle>Veículos cadastrados</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Veículo</TableHead><TableHead>Tipo</TableHead><TableHead>KM/ano</TableHead><TableHead>Vida útil (km)</TableHead><TableHead>Consumo</TableHead></TableRow></TableHeader><TableBody>{(data?.vehicles??[]).map((v:any)=><TableRow key={v.id}><TableCell>{v.name}</TableCell><TableCell>{v.vehicle_type}</TableCell><TableCell>{Number(v.annual_estimated_km).toLocaleString("pt-BR")}</TableCell><TableCell>{Number(v.projected_lifetime_km).toLocaleString("pt-BR")}</TableCell><TableCell>{v.fuel_consumption_km_per_unit ?? "—"}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
+          </TabsContent>
+        </Tabs>
+      </>}
     </div>
   </AppShell>;
 }
