@@ -206,15 +206,4 @@ create policy contract_documents_storage_insert on storage.objects for insert to
   bucket_id='contract-documents' and private.has_workspace_permission(((storage.foldername(name))[1])::uuid,'contracts.write')
   and (storage.foldername(name))[2]=(select auth.uid())::text
 );
-create policy contract_documents_storage_update on storage.objects for update to authenticated using (
-  bucket_id='contract-documents' and private.has_workspace_permission(((storage.foldername(name))[1])::uuid,'contracts.write')
-  and (storage.foldername(name))[2]=(select auth.uid())::text
-) with check (
-  bucket_id='contract-documents' and private.has_workspace_permission(((storage.foldername(name))[1])::uuid,'contracts.write')
-  and (storage.foldername(name))[2]=(select auth.uid())::text
-);
-create policy contract_documents_storage_delete on storage.objects for delete to authenticated using (
-  bucket_id='contract-documents' and private.has_workspace_permission(((storage.foldername(name))[1])::uuid,'contracts.write')
-  and (storage.foldername(name))[2]=(select auth.uid())::text
-);
 commit;
