@@ -58,4 +58,66 @@ create trigger contracts_event_after_status_update
   for each row when (old.status is distinct from new.status)
   execute function private.write_contract_event();
 
+
+-- Audit events are emitted by database triggers so the domain change and history row
+-- commit or roll back together. Clients must not create a second, detached event.
+create or replace function private.audit_contract_child_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_contract_id uuid;
+  v_workspace_id uuid;
+  v_actor uuid;
+  v_summary text;
+  v_type text;
+begin
+  if tg_op = 'DELETE' then
+    raise exception 'Contract child records are not physically deleted';
+  end if;
+  v_contract_id := new.contract_id;
+  v_workspace_id := new.workspace_id;
+  v_actor := coalesce(new.updated_by, new.created_by);
+  if tg_table_name = 'contract_parties' then
+    v_type := 'updated';
+    v_summary := 'Parte adicionada: ' || new.display_name;
+  elsif tg_table_name = 'contract_obligations' then
+    if tg_op = 'INSERT' then
+      v_type := case when new.status = 'completed' then 'obligation_completed' else 'updated' end;
+      v_summary := 'Obrigação adicionada: ' || new.title;
+    elsif old.status is distinct from new.status then
+      v_type := case when new.status = 'completed' then 'obligation_completed' else 'updated' end;
+      v_summary := 'Obrigação atualizada: ' || new.title || ' · ' || new.status;
+    else
+      return new;
+    end if;
+  elsif tg_table_name = 'contract_documents' then
+    v_type := 'document_added';
+    v_summary := 'Documento anexado: ' || new.original_name;
+  else
+    return new;
+  end if;
+  insert into public.contract_events(workspace_id,contract_id,event_type,summary,payload,created_by)
+  values (v_workspace_id,v_contract_id,v_type,v_summary,
+    jsonb_build_object('source_table',tg_table_name,'source_id',new.id),v_actor);
+  return new;
+end;
+$;
+
+create trigger contract_parties_audit_after_insert
+  after insert on public.contract_parties
+  for each row execute function private.audit_contract_child_change();
+create trigger contract_obligations_audit_after_insert
+  after insert on public.contract_obligations
+  for each row execute function private.audit_contract_child_change();
+create trigger contract_obligations_audit_after_update
+  after update on public.contract_obligations
+  for each row when (old.status is distinct from new.status)
+  execute function private.audit_contract_child_change();
+create trigger contract_documents_audit_after_insert
+  after insert on public.contract_documents
+  for each row execute function private.audit_contract_child_change();
+
 commit;
