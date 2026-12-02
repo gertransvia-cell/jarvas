@@ -122,41 +122,51 @@ async function syncAccount(admin: Db, workspaceId: string, userId: string, itemI
     .select("id,account_id").eq("workspace_id", workspaceId).eq("provider_item_id", itemId).eq("external_account_id", account.id).maybeSingle();
   if (mapError) throw new Error("Falha ao consultar o vínculo da conta bancária.");
 
+  const providerKey = `${itemId}:${account.id}`;
   let accountId = existingMap?.account_id as string | undefined;
+  if (!accountId) {
+    const { data: orphanedAccount, error: orphanError } = await admin.from("finance_accounts")
+      .select("id").eq("workspace_id", workspaceId).eq("provider_account_key", providerKey).maybeSingle();
+    if (orphanError) throw new Error("Falha ao recuperar o vínculo de conta Open Finance.");
+    accountId = orphanedAccount?.id as string | undefined;
+  }
   if (!accountId) {
     const accountKind = account.type === "CREDIT" ? "credit_card"
       : /savings/i.test(account.subtype ?? "") ? "savings" : "checking";
     const { data: created, error } = await admin.from("finance_accounts").insert({
       workspace_id: workspaceId, account_kind: accountKind, origin: "open_finance",
+      provider_account_key: providerKey,
       name: account.marketingName || account.name, institution,
       currency_code: account.currencyCode || "BRL", number_masked: (account.number ?? "").slice(-4),
       opening_balance_cents: 0, created_by: userId,
     }).select("id").single();
     if (error || !created) throw new Error("Não foi possível criar a conta importada.");
     accountId = created.id as string;
-    if (account.type === "CREDIT") {
-      const dueDay = toDate(account.creditData?.balanceDueDate)?.slice(8, 10);
-      const closingDay = toDate(account.creditData?.balanceCloseDate)?.slice(8, 10);
-      const { error: cardError } = await admin.from("finance_cards").insert({
-        workspace_id: workspaceId, account_id: accountId, card_kind: "credit",
-        brand: normalizedBrand(account.creditData?.brand), last_four: (account.number ?? "").slice(-4),
-        credit_limit_cents: Math.round((account.creditData?.creditLimit ?? 0) * 100),
-        due_day: dueDay ? Number(dueDay) : null, closing_day: closingDay ? Number(closingDay) : null,
-        created_by: userId,
-      });
-      if (cardError) throw new Error("Não foi possível criar o perfil do cartão importado.");
-    }
-    const { error: linkError } = await admin.from("finance_provider_accounts").insert({
-      workspace_id: workspaceId, provider_item_id: itemId, external_account_id: account.id,
-      account_id: accountId, external_type: account.type, external_name: account.marketingName || account.name,
-    });
-    if (linkError) throw new Error("Não foi possível vincular a conta importada.");
   } else {
     await admin.from("finance_accounts").update({
       name: account.marketingName || account.name, institution,
       currency_code: account.currencyCode || "BRL", number_masked: (account.number ?? "").slice(-4),
     }).eq("workspace_id", workspaceId).eq("id", accountId);
   }
+
+  if (account.type === "CREDIT") {
+    const dueDay = toDate(account.creditData?.balanceDueDate)?.slice(8, 10);
+    const closingDay = toDate(account.creditData?.balanceCloseDate)?.slice(8, 10);
+    const { error: cardError } = await admin.from("finance_cards").upsert({
+      workspace_id: workspaceId, account_id: accountId, card_kind: "credit",
+      brand: normalizedBrand(account.creditData?.brand), last_four: (account.number ?? "").slice(-4),
+      credit_limit_cents: Math.round((account.creditData?.creditLimit ?? 0) * 100),
+      due_day: dueDay ? Number(dueDay) : null, closing_day: closingDay ? Number(closingDay) : null,
+      created_by: userId,
+    }, { onConflict: "workspace_id,account_id" });
+    if (cardError) throw new Error("Não foi possível criar ou atualizar o perfil do cartão importado.");
+  }
+
+  const { error: linkError } = await admin.from("finance_provider_accounts").upsert({
+    workspace_id: workspaceId, provider_item_id: itemId, external_account_id: account.id,
+    account_id: accountId, external_type: account.type, external_name: account.marketingName || account.name,
+  }, { onConflict: "workspace_id,provider_item_id,external_account_id" });
+  if (linkError) throw new Error("Não foi possível vincular a conta importada.");
 
   const { data: providerAccount, error: providerAccountError } = await admin.from("finance_provider_accounts")
     .select("id").eq("workspace_id", workspaceId).eq("provider_item_id", itemId).eq("external_account_id", account.id).single();
