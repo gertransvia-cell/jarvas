@@ -289,8 +289,8 @@ function NuvemPage() {
       return;
     }
 
-    if (password.length < 12) {
-      setError("A senha da Nuvem deve ter no mínimo 12 caracteres.");
+    if (!password) {
+      setError("Informe a senha do cofre.");
       return;
     }
 
