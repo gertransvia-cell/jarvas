@@ -2,9 +2,18 @@ import { projectCardInstallments } from "./card-installment-forecast";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertUserCreditCard, assertUserFinanceAccount, fetchAuthorizedCardBills, fetchAuthorizedCardInstallments } from "@/lib/pluggy.functions";
+import { getActiveWorkspaceId } from "@/lib/workspace-context";
 import { CARD_PROFILES_MIGRATION_MESSAGE, isMissingCardProfileTable } from "./card-profile-status";
 
+async function assertUserFinanceAccount(db: any, userId: string, accountId: string): Promise<"BANK" | "CREDIT"> {
+  const workspaceId = await getActiveWorkspaceId(db, userId);
+  const { data, error } = await db.from("finance_accounts").select("account_kind").eq("workspace_id", workspaceId).eq("id", accountId).maybeSingle();
+  if (error || !data) throw new Error("Conta não pertence ao workspace ativo.");
+  return data.account_kind === "credit_card" ? "CREDIT" : "BANK";
+}
+async function assertUserCreditCard(db: any, userId: string, accountId: string): Promise<void> {
+  if (await assertUserFinanceAccount(db, userId, accountId) !== "CREDIT") throw new Error("A conta informada não é um cartão de crédito.");
+}
 const profileSchema = z.object({
   accountId: z.string().min(1).max(200),
   displayName: z.string().trim().max(100).nullable(),
@@ -99,8 +108,7 @@ export const syncProviderClosedCardInvoices = createServerFn({ method: "POST" })
     for (const profile of profiles ?? []) {
       linkedCards++;
       try {
-        const {verifyAndCacheAccount}=await import("./launcher-accounts.server");
-        await verifyAndCacheAccount(userId,profile.account_id);
+
         const providerBills = await fetchAuthorizedCardBills(supabase, userId, profile.account_id);
         for (const bill of providerBills) {
           const close = bill.billClosingDate?.slice(0, 10);
