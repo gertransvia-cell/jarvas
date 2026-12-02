@@ -247,8 +247,10 @@ export async function createFolderRecord(name: string, parentId: string | null):
 
   const ownerId = runtime.vaultConfig?.userId;
   if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
+  const normalizedName = name.trim();
+  if (!normalizedName || normalizedName.length > 100) throw new Error("O nome da pasta deve ter entre 1 e 100 caracteres.");
   const id = crypto.randomUUID();
-  const encryptedName = await encryptBytes(new TextEncoder().encode(name.trim()), runtime.masterKey);
+  const encryptedName = await encryptBytes(new TextEncoder().encode(normalizedName), runtime.masterKey);
 
   const folder: CloudFolder = {
     id,
