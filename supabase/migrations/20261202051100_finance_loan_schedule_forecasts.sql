@@ -31,7 +31,8 @@ group by i.workspace_id,i.id,i.loan_id,l.direction,l.title,l.counterparty_name,l
 
 grant select on public.finance_loan_installment_balances to authenticated;
 
-create or replace view public.finance_monthly_commitments
+drop view if exists public.finance_monthly_commitments;
+create view public.finance_monthly_commitments
 with (security_invoker = true)
 as
 with card_projection as (
@@ -75,14 +76,15 @@ periods as (
 select p.workspace_id,p.period,
   coalesce(o.obligations_cents,0)::bigint as obligations_cents,
   coalesce(c.cards_cents,0)::bigint as cards_cents,
-  coalesce(l.loan_repayments_cents,0)::bigint as loan_repayments_cents,
-  (coalesce(o.obligations_cents,0)+coalesce(c.cards_cents,0)+coalesce(l.loan_repayments_cents,0))::bigint as total_commitments_cents
+  (coalesce(o.obligations_cents,0)+coalesce(c.cards_cents,0)+coalesce(l.loan_repayments_cents,0))::bigint as total_commitments_cents,
+  coalesce(l.loan_repayments_cents,0)::bigint as loan_repayments_cents
 from periods p
 left join monthly_obligations o using(workspace_id,period)
 left join monthly_cards c using(workspace_id,period)
 left join monthly_loan_repayments l using(workspace_id,period);
 
-create or replace view public.finance_monthly_receivables
+drop view if exists public.finance_monthly_receivables;
+create view public.finance_monthly_receivables
 with (security_invoker = true)
 as
 with receivables as (
