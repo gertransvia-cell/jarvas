@@ -75,7 +75,8 @@ async function persistRemoteVaultConfig(config: CloudVaultConfig, userId: string
 }
 
 export async function ensureVaultForUser(password: string, userId: string, legacyUserId?: string) {
-  const local = await loadVaultConfig();
+  const currentLocal = await loadVaultConfig();
+  const local = await loadVaultConfig(userId) ?? (legacyUserId ? await loadVaultConfig(legacyUserId) : null) ?? (currentLocal?.userId === userId || currentLocal?.userId === legacyUserId ? currentLocal : null);
   const localMatches = local?.userId === userId;
   const legacyMatches = !!legacyUserId && local?.userId === legacyUserId;
   let remote: CloudVaultConfig | null = null;
@@ -101,6 +102,7 @@ export async function ensureVaultForUser(password: string, userId: string, legac
   }
   const existing = remote ?? (localMatches || legacyMatches ? local : null);
   if (existing) {
+    await saveVaultConfig(existing);
     const key = await unlockVaultConfig(existing, password);
     if (legacyMatches) {
       await migrateLegacyCacheOwner(userId);
