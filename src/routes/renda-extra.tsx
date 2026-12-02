@@ -44,7 +44,7 @@ function ExtraIncomePage() {
   const [vehicle, setVehicle] = useState({ name: "", vehicle_type: "car", brand: "", model: "", model_year: "", plate: "", acquisition: "0,00", residual: "0,00", lifetime: "150000", annual_km: "15000", fuel_consumption: "", fuel_price: "", notes: "" });
   const [costItem, setCostItem] = useState({ vehicle_id: "", name: "", cost_type: "fixed_annual", amount: "0,00", interval_km: "10000", annual_amount: "0,00", notes: "" });
   const [earning, setEarning] = useState({ shift_id: "", earning_type: "bonus", description: "", amount: "0,00", occurred_on: today() });
-  const [payment, setPayment] = useState({ earning_id: "", amount: "0,00", paid_at: new Date().toISOString().slice(0,16), payment_reference: "" });
+  const [payment, setPayment] = useState({ earning_id: "", amount: "0,00", paid_at: new Date().toISOString().slice(0,16), payment_reference: "", idempotency_key: crypto.randomUUID() });
   const [expense, setExpense] = useState({ expense_date: today(), category: "fuel", description: "", amount: "0,00", payment_method: "pix", shift_id: "", notes: "" });
   const workspacesQuery = useQuery({ queryKey: ["extra-income-workspaces"], queryFn: () => listWorkspaces(), enabled: !!user });
   const activeWorkspaceId = workspaceId || (workspacesQuery.data?.length === 1 ? workspacesQuery.data[0].id : "");
@@ -89,7 +89,7 @@ function ExtraIncomePage() {
     setCostItemId(null); setPlatformForm({ id: "", name: "" });
     setCostItem({ vehicle_id: "", name: "", cost_type: "fixed_annual", amount: "0,00", interval_km: "10000", annual_amount: "0,00", notes: "" });
     setEarning({ shift_id: "", earning_type: "bonus", description: "", amount: "0,00", occurred_on: today() });
-    setPayment({ earning_id: "", amount: "0,00", paid_at: new Date().toISOString().slice(0,16), payment_reference: "" });
+    setPayment({ earning_id: "", amount: "0,00", paid_at: new Date().toISOString().slice(0,16), payment_reference: "", idempotency_key: crypto.randomUUID() });
     setExpense({ expense_date: today(), category: "fuel", description: "", amount: "0,00", payment_method: "pix", shift_id: "", notes: "" });
   }
   const shiftMap = new Map((data?.shifts ?? []).map((s: any) => [s.id, s]));
@@ -145,7 +145,7 @@ function ExtraIncomePage() {
               <div><Label>Descrição</Label><Input value={earning.description} onChange={e=>setEarning(v=>({...v,description:e.target.value}))}/></div>
               <div className="sm:col-span-2 lg:col-span-5"><Button type="submit" disabled={earningMutation.isPending}>Adicionar remuneração</Button></div>
             </form></CardContent></Card>
-            <Card><CardHeader><CardTitle>Confirmar recebimento</CardTitle></CardHeader><CardContent><form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={e=>{e.preventDefault();paymentMutation.mutate({earning_id:payment.earning_id,amount_cents:money(payment.amount),paid_at:new Date(payment.paid_at).toISOString(),payment_reference:payment.payment_reference});}}>
+            <Card><CardHeader><CardTitle>Confirmar recebimento</CardTitle></CardHeader><CardContent><form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={e=>{e.preventDefault();paymentMutation.mutate({earning_id:payment.earning_id,amount_cents:money(payment.amount),paid_at:new Date(payment.paid_at).toISOString(),payment_reference:payment.payment_reference,idempotency_key:payment.idempotency_key},{onSuccess:()=>setPayment(v=>({...v,idempotency_key:crypto.randomUUID()}))});}}>
               <div><Label>Remuneração</Label><select className="h-10 w-full rounded-md border bg-background px-3" required value={payment.earning_id} onChange={e=>setPayment(v=>({...v,earning_id:e.target.value}))}><option value="">Selecione</option>{earningsWithShift.filter((e:any)=>e.earning_type!=="platform_discount").map((e:any)=><option key={e.id} value={e.id}>{e.shift?.service_date ?? "—"} · {e.description || e.earning_type} · {centsToBRL(Number(e.amount_cents))}</option>)}</select></div>
               <div><Label>Valor recebido (R$)</Label><Input value={payment.amount} onChange={e=>setPayment(v=>({...v,amount:e.target.value}))}/></div>
               <div><Label>Data/hora do recebimento</Label><Input type="datetime-local" value={payment.paid_at} onChange={e=>setPayment(v=>({...v,paid_at:e.target.value}))}/></div>
