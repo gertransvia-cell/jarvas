@@ -374,20 +374,6 @@ export async function syncPendingVaultFiles(): Promise<number> {
   }
   return synced;
 }
-export async function saveEncryptedFileToRemote(fileRecord: CloudFile, blob: Blob): Promise<string> {
-  const path = `cloud/${fileRecord.id}.enc`;
-
-  const { data, error } = await supabase.storage.from("cloud-docs").upload(path, blob, {
-    upsert: true,
-    contentType: blob.type || "application/octet-stream",
-  });
-
-  if (error) {
-    throw new Error(getStorageErrorMessage(error, error.message));
-  }
-
-  return data?.path ?? path;
-}
 
 async function loadEncryptedBlob(fileRecord: CloudFile): Promise<EncryptedBlob | null> {
   const cached = await getEncryptedBlob(fileRecord.blobId);
