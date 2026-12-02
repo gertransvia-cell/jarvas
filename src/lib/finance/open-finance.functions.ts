@@ -111,7 +111,7 @@ function toDate(value?: string | null) {
   return /^\d{4}-\d{2}-\d{2}$/.test(result) ? result : null;
 }
 
-function toPeriod(value?: string | null, fallback?: string) {
+function normalizedBrand(value?: string | null) {\n  const brand = (value ?? "").toUpperCase();\n  return ["VISA","MASTERCARD","ELO","AMEX","HIPERCARD"].includes(brand) ? brand : "OTHER";\n}\n\nfunction toPeriod(value?: string | null, fallback?: string) {
   if (value && /^\d{4}-(0[1-9]|1[0-2])/.test(value)) return value.slice(0, 7);
   return fallback?.slice(0, 7) ?? null;
 }
@@ -138,7 +138,7 @@ async function syncAccount(admin: Db, workspaceId: string, userId: string, itemI
       const closingDay = toDate(account.creditData?.balanceCloseDate)?.slice(8, 10);
       const { error: cardError } = await admin.from("finance_cards").insert({
         workspace_id: workspaceId, account_id: accountId, card_kind: "credit",
-        brand: (account.creditData?.brand ?? "OTHER").toUpperCase(), last_four: (account.number ?? "").slice(-4),
+        brand: normalizedBrand(account.creditData?.brand), last_four: (account.number ?? "").slice(-4),
         credit_limit_cents: Math.round((account.creditData?.creditLimit ?? 0) * 100),
         due_day: dueDay ? Number(dueDay) : null, closing_day: closingDay ? Number(closingDay) : null,
         created_by: userId,
@@ -175,7 +175,7 @@ async function syncAccount(admin: Db, workspaceId: string, userId: string, itemI
 
   if (account.type === "CREDIT") {
     const cardFields: Record<string, unknown> = {};
-    if (account.creditData?.brand) cardFields.brand = account.creditData.brand.toUpperCase();
+    if (account.creditData?.brand) cardFields.brand = normalizedBrand(account.creditData.brand);
     if (account.creditData?.creditLimit != null) cardFields.credit_limit_cents = Math.round(account.creditData.creditLimit * 100);
     const dueDay = toDate(account.creditData?.balanceDueDate)?.slice(8, 10);
     const closingDay = toDate(account.creditData?.balanceCloseDate)?.slice(8, 10);
@@ -226,14 +226,14 @@ async function syncAccount(admin: Db, workspaceId: string, userId: string, itemI
       .eq("workspace_id", workspaceId).eq("account_id", accountId).single();
     if (card) {
       const { data: providerRows, error: providerRowsError } = await admin.from("finance_provider_transactions")
-        .select("id,description,amount_cents,transaction_date,bill_forecast_period,installment_number,total_installments,provider_status")
+        .select("id,description,amount_cents,transaction_date,bill_forecast_period,installment_number,total_installments,provider_status,metadata")
         .eq("workspace_id", workspaceId).eq("provider_account_id", providerAccount.id)
         .not("installment_number", "is", null).not("total_installments", "is", null);
       if (providerRowsError) throw new Error("Parcelas do cartão não puderam ser consultadas.");
       const schedules = projectProviderInstallmentRows((providerRows ?? []).map((tx: any) => ({
         id: tx.id, description: tx.description, amountCents: Number(tx.amount_cents),
         period: tx.bill_forecast_period ?? tx.transaction_date.slice(0, 7),
-        installmentNumber: tx.installment_number, totalInstallments: tx.total_installments,
+        installmentNumber: tx.installment_number, totalInstallments: tx.total_installments, purchaseDate: tx.metadata?.purchaseDate ?? null,
       })), card.due_day ?? 10);
       await admin.from("finance_card_installments").update({ status: "cancelled" })
         .eq("workspace_id", workspaceId).eq("card_id", card.id).eq("origin", "open_finance")
@@ -242,7 +242,7 @@ async function syncAccount(admin: Db, workspaceId: string, userId: string, itemI
       const providerIdMap = new Map((providerRows ?? []).map((row: any) => [row.id, row.id]));
       const installmentRows = schedules.map(s => ({
         workspace_id: workspaceId, card_id: card.id, purchase_id: null,
-        provider_transaction_id: providerIdMap.get(s.providerTransactionId),
+        provider_transaction_id: s.providerTransactionId,
         installment_number: s.installmentNumber, total_installments: s.totalInstallments,
         period: s.period, due_on: s.dueOn, amount_cents: s.amountCents,
         status: s.installmentNumber === (providerRows ?? []).find((r: any) => r.id === s.providerTransactionId)?.installment_number
@@ -280,7 +280,7 @@ async function syncAccount(admin: Db, workspaceId: string, userId: string, itemI
 
   await admin.from("finance_provider_accounts").update({ last_sync_at: capturedAt })
     .eq("workspace_id", workspaceId).eq("id", providerAccount.id);
-  return { accountId, importedTransactions: rows.length, accountType: account.type };
+  let invoiceCount = 0;\n  return { accountId, importedTransactions: rows.length, accountType: account.type, invoiceCount };
 }
 
 async function fetchBills(apiKey: string, accountId: string): Promise<PluggyBill[]> {
@@ -414,7 +414,7 @@ export const syncOpenFinanceWorkspace = createServerFn({ method: "POST" })
           try {
             const synced = await syncAccount(admin, workspaceId, context.userId, savedItem.id, account, apiKey, institution);
             accounts++;
-            transactions += synced.importedTransactions;
+            transactions += synced.importedTransactions;\n            invoices += synced.invoiceCount;
           } catch (error) {
             errors.push(`${account.marketingName || account.name}: ${error instanceof Error ? error.message : "Falha na sincronização"}`);
           }
