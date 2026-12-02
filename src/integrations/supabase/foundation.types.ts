@@ -990,6 +990,82 @@ export type Database = {
           },
         ]
       }
+      finance_files: {
+        Row: {
+          byte_size: number
+          contract_id: string | null
+          created_at: string
+          created_by: string
+          file_name: string
+          id: string
+          mime_type: string
+          receivable_id: string | null
+          storage_path: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          byte_size: number
+          contract_id?: string | null
+          created_at?: string
+          created_by: string
+          file_name: string
+          id?: string
+          mime_type: string
+          receivable_id?: string | null
+          storage_path: string
+          workspace_id: string
+        }
+        Update: {
+          byte_size?: number
+          contract_id?: string | null
+          created_at?: string
+          created_by?: string
+          file_name?: string
+          id?: string
+          mime_type?: string
+          receivable_id?: string | null
+          storage_path?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_files_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_files_workspace_id_contract_id_fkey"
+            columns: ["workspace_id", "contract_id"]
+            isOneToOne: false
+            referencedRelation: "finance_sales_contracts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_files_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_files_workspace_id_receivable_id_fkey"
+            columns: ["workspace_id", "receivable_id"]
+            isOneToOne: false
+            referencedRelation: "finance_receivable_balances"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_files_workspace_id_receivable_id_fkey"
+            columns: ["workspace_id", "receivable_id"]
+            isOneToOne: false
+            referencedRelation: "finance_receivables"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
       finance_loan_events: {
         Row: {
           created_at: string
@@ -1874,11 +1950,16 @@ export type Database = {
       finance_receipt_events: {
         Row: {
           amount_cents: number
+          correction_cents: number
           created_at: string
           created_by: string
+          fine_cents: number
           id: string
+          interest_cents: number
           movement_id: string
           notes: string
+          principal_cents: number
+          reason: string
           receivable_id: string
           received_at: string
           workspace_id: string
@@ -1886,22 +1967,32 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount_cents: number
+          correction_cents?: number
           created_at?: string
           created_by: string
+          fine_cents?: number
           id?: string
+          interest_cents?: number
           movement_id: string
           notes?: string
+          principal_cents?: number
+          reason?: string
           receivable_id: string
           received_at: string
           workspace_id: string
         }
         Update: {
           amount_cents?: number
+          correction_cents?: number
           created_at?: string
           created_by?: string
+          fine_cents?: number
           id?: string
+          interest_cents?: number
           movement_id?: string
           notes?: string
+          principal_cents?: number
+          reason?: string
           receivable_id?: string
           received_at?: string
           workspace_id?: string
@@ -1944,8 +2035,69 @@ export type Database = {
           },
         ]
       }
+      finance_receivable_adjustments: {
+        Row: {
+          adjustment: NonNullable<Json>
+          created_at: string
+          created_by: string
+          id: string
+          reason: string
+          receivable_id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          adjustment: NonNullable<Json>
+          created_at?: string
+          created_by: string
+          id?: string
+          reason?: string
+          receivable_id: string
+          workspace_id: string
+        }
+        Update: {
+          adjustment?: NonNullable<Json>
+          created_at?: string
+          created_by?: string
+          id?: string
+          reason?: string
+          receivable_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_receivable_adjustments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_receivable_adjustments_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_receivable_adjustments_workspace_id_receivable_id_fkey"
+            columns: ["workspace_id", "receivable_id"]
+            isOneToOne: false
+            referencedRelation: "finance_receivable_balances"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_receivable_adjustments_workspace_id_receivable_id_fkey"
+            columns: ["workspace_id", "receivable_id"]
+            isOneToOne: false
+            referencedRelation: "finance_receivables"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
       finance_receivables: {
         Row: {
+          adjustment: NonNullable<Json>
           category_id: string
           contact_id: string | null
           contract_id: string | null
@@ -1965,6 +2117,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          adjustment?: NonNullable<Json>
           category_id: string
           contact_id?: string | null
           contract_id?: string | null
@@ -1983,6 +2136,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          adjustment?: NonNullable<Json>
           category_id?: string
           contact_id?: string | null
           contract_id?: string | null
@@ -2217,20 +2371,32 @@ export type Database = {
       }
       finance_sales_contracts: {
         Row: {
+          address: string
+          buyer_cpf: string
           buyer_document: string
           buyer_name: string
+          buyer_rg: string
+          city: string
           contact_id: string | null
           correction_index: string
           created_at: string
           created_by: string
           down_payment_cents: number
+          email: string
           fine_percent: number
+          first_due_on: string | null
           id: string
+          installment_amount_cents: number | null
           installment_count: number
+          installment_plan_mode: string
           interest_percent: number
           notes: string
+          phone: string
+          postal_code: string
+          remainder_at: string | null
           request_id: string | null
           signed_on: string | null
+          state: string
           status: string
           terms: NonNullable<Json>
           title: string
@@ -2241,20 +2407,32 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          address?: string
+          buyer_cpf?: string
           buyer_document?: string
           buyer_name: string
+          buyer_rg?: string
+          city?: string
           contact_id?: string | null
           correction_index?: string
           created_at?: string
           created_by: string
           down_payment_cents?: number
+          email?: string
           fine_percent?: number
+          first_due_on?: string | null
           id?: string
+          installment_amount_cents?: number | null
           installment_count?: number
+          installment_plan_mode?: string
           interest_percent?: number
           notes?: string
+          phone?: string
+          postal_code?: string
+          remainder_at?: string | null
           request_id?: string | null
           signed_on?: string | null
+          state?: string
           status?: string
           terms?: NonNullable<Json>
           title: string
@@ -2264,20 +2442,32 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          address?: string
+          buyer_cpf?: string
           buyer_document?: string
           buyer_name?: string
+          buyer_rg?: string
+          city?: string
           contact_id?: string | null
           correction_index?: string
           created_at?: string
           created_by?: string
           down_payment_cents?: number
+          email?: string
           fine_percent?: number
+          first_due_on?: string | null
           id?: string
+          installment_amount_cents?: number | null
           installment_count?: number
+          installment_plan_mode?: string
           interest_percent?: number
           notes?: string
+          phone?: string
+          postal_code?: string
+          remainder_at?: string | null
           request_id?: string | null
           signed_on?: string | null
+          state?: string
           status?: string
           terms?: NonNullable<Json>
           title?: string
@@ -2638,11 +2828,23 @@ export type Database = {
       }
       finance_receivable_balances: {
         Row: {
+          adjustment: Json | null
           balance_status: string | null
+          cash_received_cents: number | null
+          correction_received_cents: number | null
+          due_cents: number | null
           due_on: string | null
           expected_cents: number | null
+          fine_received_cents: number | null
           id: string | null
+          interest_received_cents: number | null
+          last_received_at: string | null
           open_cents: number | null
+          open_correction_cents: number | null
+          open_fine_cents: number | null
+          open_interest_cents: number | null
+          open_principal_cents: number | null
+          principal_received_cents: number | null
           received_cents: number | null
           status: string | null
           title: string | null
@@ -2663,6 +2865,15 @@ export type Database = {
     Functions: {
       bootstrap_first_owner: {
         Args: { p_user_id: string; p_workspace_name: string }
+        Returns: string
+      }
+      finance_adjust_receivable: {
+        Args: {
+          p_adjustment: Json
+          p_reason?: string
+          p_receivable_id: string
+          p_workspace_id: string
+        }
         Returns: string
       }
       finance_create_account: {
@@ -2722,6 +2933,16 @@ export type Database = {
         }
         Returns: string
       }
+      finance_edit_receivable_installment: {
+        Args: {
+          p_due_on: string
+          p_expected_cents: number
+          p_notes?: string
+          p_receivable_id: string
+          p_workspace_id: string
+        }
+        Returns: string
+      }
       finance_generate_recurring_schedules: {
         Args: { p_from: string; p_to: string; p_workspace_id: string }
         Returns: number
@@ -2731,6 +2952,19 @@ export type Database = {
           p_allocated_cents: number
           p_movement_id: string
           p_provider_transaction_id: string
+          p_workspace_id: string
+        }
+        Returns: string
+      }
+      finance_record_adjusted_receipt: {
+        Args: {
+          p_account_id: string
+          p_amount_cents: number
+          p_notes?: string
+          p_reason?: string
+          p_receivable_id: string
+          p_received_at: string
+          p_request_id: string
           p_workspace_id: string
         }
         Returns: string
@@ -2783,6 +3017,26 @@ export type Database = {
           p_receivable_id: string
           p_received_at: string
           p_request_id: string
+          p_workspace_id: string
+        }
+        Returns: string
+      }
+      finance_set_sales_contract_status: {
+        Args: {
+          p_contract_id: string
+          p_status: string
+          p_workspace_id: string
+        }
+        Returns: string
+      }
+      finance_update_revenue_source: {
+        Args: { p_source: Json; p_source_id: string; p_workspace_id: string }
+        Returns: string
+      }
+      finance_update_revenue_source_adjustment: {
+        Args: {
+          p_adjustment: Json
+          p_source_id: string
           p_workspace_id: string
         }
         Returns: string
