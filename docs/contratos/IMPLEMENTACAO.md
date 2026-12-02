@@ -13,10 +13,11 @@ O Financeiro já possui contratos de venda, recebíveis, parcelas e eventos de r
 - [x] Upload/download de documentos por URL assinada, bucket privado e validação de workspace.
 - [x] Transições de status, arquivamento lógico e rescisão com data/motivo.
 - [x] Seleção de partes a partir do Cadastro Central, preservando snapshot.
-- [ ] Seleção explícita entre múltiplos workspaces.
+- [x] Seleção explícita entre múltiplos workspaces; todas as operações validam membership ativo no servidor e incluem workspace nas chaves de cache.
 - [x] Interface integrada à navegação, com cadastro, partes, obrigações, aditivos e documentos.
 - [x] Integração Agenda: obrigações, lembretes, fim de vigência e aviso prévio são consultados diretamente de `contract_obligations` e `contracts`, sem criar cópias em `agenda_records`.
-- [ ] Testes unitários, CRUD autenticado, RLS, isolamento, imutabilidade e Storage.
+- [x] Testes unitários de regras de domínio, prazos, lembretes e seleção/autorização de workspace.
+- [ ] CRUD autenticado, RLS, isolamento entre contas, imutabilidade e Storage em ambiente isolado.
 - [ ] Build, lint, testes e CI aprovados.
 - [ ] Tipos Supabase regenerados e documentação atualizada com evidências.
 
@@ -40,6 +41,8 @@ O Financeiro já possui contratos de venda, recebíveis, parcelas e eventos de r
 ## Estado de validação
 - A migration permanece versionada e ainda não foi aplicada ao Supabase de produção.
 - A branch e a PR permanecem separadas de `main`.
+- Seleção explícita de workspace implementada no servidor e na interface; IDs recebidos são validados contra memberships ativos.
+- Auditoria de contratos, partes, obrigações e documentos emitida por triggers na mesma transação da alteração.
 - CI, build, testes autenticados, RLS, isolamento multi-workspace e Storage precisam estar aprovados antes de marcar o módulo como concluído.
 
 - Validação contínua vinculada à PR de integração do módulo.
