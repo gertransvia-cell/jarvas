@@ -55,7 +55,7 @@ export const getFinanceDashboard = createServerFn({ method: "GET" })
       db.from("finance_obligation_balances").select("*").eq("workspace_id", workspaceId).order("due_on").limit(300),
       db.from("finance_sales_contracts").select("id,title,buyer_name,total_cents,down_payment_cents,installment_count,status,signed_on").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(100),
       db.from("finance_loans").select("id,direction,counterparty_name,title,principal_cents,installment_count,status,first_due_on").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(100),
-      db.from("finance_loan_installments").select("id,loan_id,number,due_on,principal_cents,interest_cents,fees_cents,status").eq("workspace_id", workspaceId).order("due_on").limit(300),
+      db.from("finance_loan_installment_balances").select("*").eq("workspace_id", workspaceId).order("due_on").limit(300),
     ]);
     for (const result of [workspace, accounts, balances, cards, categories, movements, invoices, projections, commitments, receivables, providerItems, receivableRows, obligationRows, salesContracts, loans, loanInstallments]) {
       if (result.error) throw new Error("Falha ao carregar o módulo financeiro: " + result.error.message);
