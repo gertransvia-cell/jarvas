@@ -41,3 +41,11 @@
 - Sem integração automática com Financeiro, Agenda ou marketplaces.
 - Sem importação de extratos ou GPS.
 - A rotina de transferência financeira e auditoria de eventos confirmados será desenhada em etapa própria, antes de ser exposta na interface.
+
+
+## Implantação e validação
+- Migração `renda_extra_core` aplicada ao projeto Supabase `jarvas-production` e registrada no histórico de migrações.
+- Verificação pós-implantação: oito tabelas-base presentes; RLS habilitada nas oito; políticas específicas de leitura/escrita presentes; eventos de pagamento com somente SELECT/INSERT; bucket de comprovantes privado com limite de 10 MiB e MIME allowlist.
+- Funções de proteção de pagamentos instaladas como SECURITY INVOKER.
+- O Supabase Security Advisor também reporta avisos preexistentes de Auth e funções SECURITY DEFINER do módulo Financeiro; nenhum desses avisos foi introduzido pelas funções novas de Renda Extra.
+- Testes de fluxo autenticado entre workspaces e upload/download real de Storage permanecem para a etapa de implementação de serviços e interface, quando existir contexto de sessão de usuário para exercitá-los.
