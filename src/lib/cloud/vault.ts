@@ -46,7 +46,7 @@ function getStorageErrorMessage(error: unknown, fallback: string): string {
   const normalized = text.toLowerCase();
 
   if (normalized.includes("bucket not found") || normalized.includes("storage bucket") || normalized.includes("not found") && normalized.includes("bucket")) {
-    return "Bucket 'cloud-docs' não encontrado. Crie o bucket no Supabase Storage e confirme que o nome está exatamente 'cloud-docs'.";
+    return "Bucket 'cloud-docs' não encontrado. Verifique a aplicação da migration cloud_vault_sync no Supabase.";
   }
 
   if (normalized.includes("row level security") || normalized.includes("policy")) {
