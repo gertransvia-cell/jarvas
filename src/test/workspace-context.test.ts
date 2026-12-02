@@ -11,8 +11,7 @@ type Query = {
 
 function clientReturning(result: { data: { workspace_id?: string } | null; error: { message: string } | null }) {
   let requestedLimit = 0;
-  let query: Query;
-  query = {
+  const query: Query = {
     select: () => query,
     eq: () => query,
     order: () => query,
