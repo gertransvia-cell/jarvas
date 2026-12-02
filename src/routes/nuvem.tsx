@@ -245,7 +245,7 @@ function NuvemPage() {
     setError("");
 
     try {
-      await ensureVaultForUser(password, user.id, user.email);
+      await ensureVaultForUser(password, user.id, user.email ?? undefined);
       const config = await loadVaultConfig();
       if (!config) throw new Error("Não foi possível recuperar a configuração do cofre.");
       setVault(config);
@@ -298,7 +298,7 @@ function NuvemPage() {
     setError("");
 
     try {
-      await ensureVaultForUser(password, user.id, user.email);
+      await ensureVaultForUser(password, user.id, user.email ?? undefined);
       setVault(await loadVaultConfig());
       setStatus("unlocked");
       setLockedUntil(null);
