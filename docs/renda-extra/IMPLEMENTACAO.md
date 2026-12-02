@@ -19,7 +19,7 @@
 
 - O cliente não usa service-role key.
 - Os serviços usam o cliente autenticado recebido pelo middleware e consultam o workspace ativo do usuário.
-- Todas as gravações incluem `workspace_id` e `created_by`; a autorização efetiva continua sendo aplicada pelas policies RLS e permissões do banco.
+- Todas as gravações incluem `workspace_id` e `created_by`; o servidor exige a seleção explícita quando há mais de um vínculo ativo e valida membership antes de acessar dados. A autorização efetiva continua sendo aplicada pelas policies RLS e permissões do banco.
 - Nenhuma operação cria lançamentos no Financeiro ou modifica o Planejamento Orçamentário.
 - Um pagamento confirmado não altera a remuneração original; cada confirmação é um evento separado.
 - A jornada não considera a remuneração recebida automaticamente.
@@ -35,7 +35,7 @@
 1. Adicionar testes de integração autenticados para jornadas, remunerações, pagamentos parciais, despesas e isolamento entre workspaces.
 2. Executar upload/download real de comprovantes no bucket privado `extra-income-files` e ligar os anexos à interface.
 3. Validar concorrência de pagamentos em chamadas simultâneas e idempotência de eventuais reenvios.
-4. Revisar experiência de múltiplos workspaces e seleção do workspace ativo, em vez de assumir o primeiro vínculo ativo.
+4. [x] Seleção explícita entre múltiplos workspaces, validada no servidor contra memberships ativos.
 5. Adicionar edição/arquivamento de veículos, componentes de custo, plataformas e jornadas.
 6. Revisar e testar o custo veicular com os perfis completos e cenários de uso real, incluindo rateios anuais e custo de oportunidade.
 7. Acrescentar testes específicos da nova camada de serviços; os arquivos do módulo já foram incluídos na etapa de lint do CI.
