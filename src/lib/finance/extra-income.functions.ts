@@ -171,12 +171,19 @@ export const createExtraIncomeEarning = createServerFn({ method: "POST" })
 
 export const recordExtraIncomePayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((v: unknown) => z.object({ workspace_id: uuid, earning_id: uuid, amount_cents: cents.min(1), paid_at: z.string().datetime(), payment_reference: z.string().max(200).default("") }).parse(v))
+  .inputValidator((v: unknown) => z.object({ workspace_id: uuid, earning_id: uuid, amount_cents: cents.min(1), paid_at: z.string().datetime(), payment_reference: z.string().max(200).default(""), idempotency_key: uuid }).parse(v))
   .handler(async ({ data, context }) => {
     const { db, workspaceId, userId } = await workspaceContext(context, data.workspace_id);
-    const result = await db.from("extra_income_earning_payments").insert({ ...data, workspace_id: workspaceId, created_by: userId }).select("*").single();
-    if (result.error) throw new Error(result.error.message);
-    return result.data;
+    const { data: result, error } = await db.rpc("record_extra_income_payment", {
+      p_workspace_id: workspaceId,
+      p_earning_id: data.earning_id,
+      p_amount_cents: data.amount_cents,
+      p_paid_at: data.paid_at,
+      p_payment_reference: data.payment_reference,
+      p_idempotency_key: data.idempotency_key,
+    });
+    if (error) throw new Error(error.message);
+    return Array.isArray(result) ? result[0] : result;
   });
 
 export const createExtraIncomeExpense = createServerFn({ method: "POST" })
