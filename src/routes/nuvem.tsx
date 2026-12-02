@@ -437,6 +437,7 @@ function NuvemPage() {
     setVault(null);
     setFiles([]);
     setFolders([]);
+    setSelectedFolderId(null);
     setStatus("locked");
     setPassword("");
     setError("");
