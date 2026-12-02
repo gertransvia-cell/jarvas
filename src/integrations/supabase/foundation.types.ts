@@ -267,7 +267,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      bootstrap_first_owner: {
+        Args: { p_user_id: string; p_workspace_name: string }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
