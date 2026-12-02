@@ -17,7 +17,7 @@ export async function getActiveWorkspaceId(client: unknown, userId: string): Pro
     .limit(1)
     .maybeSingle();
   if (error || typeof data?.workspace_id !== "string") {
-    throw new Error("Sua conta não possui um workspace ativo.");
+    throw new Error(error ? "Não foi possível resolver o workspace; selecione um workspace ativo." : "Sua conta não possui um workspace ativo.");
   }
   return data.workspace_id;
 }
