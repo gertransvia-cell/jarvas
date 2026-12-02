@@ -62,3 +62,10 @@ A primeira estrutura nativa foi aplicada ao Supabase: perfis, workspaces, membro
 ### Financeiro Geral
 
 O módulo financeiro nativo reúne contas e carteiras manuais, cartões, lançamentos, origens de receita, recebíveis, contratos de venda parcelada, despesas, obrigações, empréstimos e Open Finance. Valores são armazenados em centavos; movimentos bancários importados são evidências conciliáveis, não lançamentos duplicados. Faturas oficiais substituem projeções de parcelas na mesma competência.
+
+
+### Financeiro Geral
+
+O módulo financeiro nativo centraliza carteiras e contas, cartões, receitas, contratos de venda e parcelas, despesas e obrigações, empréstimos, movimentos e integração Open Finance/Pluggy. As previsões mensais combinam recebíveis, compromissos, parcelas de cartões e empréstimos, evitando dupla contagem entre faturas confirmadas e parcelas projetadas.
+
+O histórico de cada movimento preserva a origem e o destino financeiro. Recebimentos, pagamentos, renegociações, liquidações e conciliações são operações atômicas e auditadas, isoladas por workspace. A gestão de contratos mantém planos por quantidade ou valor, correção monetária, juros, multa, pagamentos parciais, descontos negociados e documentos privados.
