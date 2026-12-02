@@ -48,7 +48,7 @@ export const getPersonalAgenda = createServerFn({ method: "POST" })
     for (const result of [records, checks, contacts]) {
       if (result.error) throw new Error("Não foi possível carregar a agenda pessoal.");
     }
-    const birthdayRecords: PersonalRecord[] = (contacts.data ?? []).filter((c: any) => c.birthday).map((c: any) => ({
+    const birthdayRecords: PersonalRecord[] = (contacts.data ?? []).filter(c => c.birthday).map(c => ({
       id: c.id,
       contact_id: c.id,
       kind: "birthday",
@@ -62,7 +62,7 @@ export const getPersonalAgenda = createServerFn({ method: "POST" })
       items: [],
     }));
     return {
-      records: (records.data ?? []).map((r: any) => ({
+      records: (records.data ?? []).map(r => ({
         ...r,
         items: r.items as PersonalRecord["items"],
         work_details: (r.work_details ?? {}) as PersonalRecord["work_details"],
@@ -147,21 +147,25 @@ export const getAgendaFinanceItems = createServerFn({ method: "POST" })
     for (const result of [receivables, obligations, receipts, payments]) {
       if (result.error) throw new Error("Não foi possível consultar os compromissos financeiros da agenda.");
     }
-    const receiptIds = [...new Set((receipts.data ?? []).map((event: any) => event.receivable_id))];
-    const paymentIds = [...new Set((payments.data ?? []).map((event: any) => event.obligation_id))];
-    const knownReceivableIds = new Set((receivables.data ?? []).map((row: any) => row.id));
-    const knownObligationIds = new Set((obligations.data ?? []).map((row: any) => row.id));
+    const receiptIds = [...new Set((receipts.data ?? []).map(event => event.receivable_id))];
+    const paymentIds = [...new Set((payments.data ?? []).map(event => event.obligation_id))];
+    const knownReceivableIds = new Set((receivables.data ?? []).map(row => row.id));
+    const knownObligationIds = new Set((obligations.data ?? []).map(row => row.id));
     const [olderReceivables, olderObligations] = await Promise.all([
-      receiptIds.some((id: string) => !knownReceivableIds.has(id))
+      receiptIds.some(id => !knownReceivableIds.has(id))
         ? context.supabase.from("finance_receivables").select("id,title").eq("workspace_id", workspaceId).in("id", receiptIds)
-        : Promise.resolve({ data: [], error: null }),
-      paymentIds.some((id: string) => !knownObligationIds.has(id))
+        : Promise.resolve({ data: [] as Array<{ id: string; title: string }>, error: null }),
+      paymentIds.some(id => !knownObligationIds.has(id))
         ? context.supabase.from("finance_obligations").select("id,title").eq("workspace_id", workspaceId).in("id", paymentIds)
-        : Promise.resolve({ data: [], error: null }),
+        : Promise.resolve({ data: [] as Array<{ id: string; title: string }>, error: null }),
     ]);
     if (olderReceivables.error || olderObligations.error) throw new Error("Não foi possível identificar os lançamentos financeiros da agenda.");
-    const receivableById = new Map<string, any>([...(receivables.data ?? []), ...(olderReceivables.data ?? [])].map((row: any) => [row.id, row]));
-    const obligationById = new Map<string, any>([...(obligations.data ?? []), ...(olderObligations.data ?? [])].map((row: any) => [row.id, row]));
+    const receivableById = new Map<string, { id: string; title: string }>();
+    const obligationById = new Map<string, { id: string; title: string }>();
+    for (const row of receivables.data ?? []) receivableById.set(row.id, row);
+    for (const row of olderReceivables.data ?? []) receivableById.set(row.id, row);
+    for (const row of obligations.data ?? []) obligationById.set(row.id, row);
+    for (const row of olderObligations.data ?? []) obligationById.set(row.id, row);
     const localDate = (value: string) => new Date(new Date(value).getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const items: Array<{id:string;date:string;title:string;kind:"vencimento"|"pagamento"|"recebimento";detail?:string;done:boolean}> = [];
     for (const row of receivables.data ?? []) {
@@ -171,7 +175,7 @@ export const getAgendaFinanceItems = createServerFn({ method: "POST" })
       });
     }
     for (const event of receipts.data ?? []) {
-      const row: any = receivableById.get(event.receivable_id);
+      const row = receivableById.get(event.receivable_id);
       if (row) items.push({
         id: "receipt:" + event.id, date: localDate(event.received_at), title: row.title, kind: "recebimento",
         detail: "Recebido · " + (Number(event.amount_cents) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), done: true,
@@ -184,7 +188,7 @@ export const getAgendaFinanceItems = createServerFn({ method: "POST" })
       });
     }
     for (const event of payments.data ?? []) {
-      const row: any = obligationById.get(event.obligation_id);
+      const row = obligationById.get(event.obligation_id);
       if (row) items.push({
         id: "payment:" + event.id, date: localDate(event.paid_at), title: row.title, kind: "pagamento",
         detail: "Pago · " + (Number(event.amount_cents) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), done: true,
