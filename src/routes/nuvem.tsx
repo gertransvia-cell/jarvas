@@ -157,8 +157,12 @@ function NuvemPage() {
       });
 
       let existingVault: CloudVaultConfig | null = null;
-      try { existingVault = await loadRemoteVaultConfig(data.user.id); } catch { existingVault = await loadVaultConfig(); }
-      if (!existingVault) existingVault = await loadVaultConfig();
+      try { existingVault = await loadRemoteVaultConfig(data.user.id); } catch { existingVault = null; }
+      existingVault = existingVault ?? await loadVaultConfig(data.user.id) ?? await loadVaultConfig(data.user.email ?? undefined);
+      if (!existingVault) {
+        const legacyCurrent = await loadVaultConfig();
+        if (legacyCurrent?.userId === data.user.email) existingVault = legacyCurrent;
+      }
       setVault(existingVault);
 
       const [nextFolders, nextFiles] = await Promise.all([listVaultFolders(), listVaultFiles()]);
