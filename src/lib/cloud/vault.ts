@@ -465,12 +465,12 @@ export async function decryptVaultName(value: CloudFile | CloudFolder, key: Cryp
       return "Documento cifrado";
     }
 
+    const nameKey = "encryptedKeyWrapped" in value
+      ? await unwrapKeyWithMasterKey(value.encryptedKeyWrapped, key)
+      : key;
     const decrypted = await decryptBytes(
-      {
-        ivB64: item.nameIvB64,
-        ciphertextB64: item.nameEnc,
-      },
-      key
+      { ivB64: item.nameIvB64, ciphertextB64: item.nameEnc },
+      nameKey
     );
 
     return new TextDecoder().decode(decrypted) || "Documento cifrado";
