@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { CardFace, Info } from "@/components/finance/CardWallet";
-import { getStatement, type FinanceAccount } from "@/lib/pluggy.functions";
+import { getOpenFinanceCardStatement, type OpenFinanceWalletAccount } from "@/lib/finance/open-finance.functions";
+type FinanceAccount = OpenFinanceWalletAccount;
 
 const MONTHS = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
 const money=(n:number)=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -19,7 +20,7 @@ export function CardStatementDialog({acc,name,brand,onClose}:{acc:FinanceAccount
  const [month,setMonth]=useState(today.getMonth()+1);
  useEffect(()=>{setYear(new Date().getFullYear());setMonth(new Date().getMonth()+1);},[acc?.id]);
  const period=`${year}-${String(month).padStart(2,"0")}`;
- const fn=useServerFn(getStatement);
+ const fn=useServerFn(getOpenFinanceCardStatement);
  const q=useQuery({queryKey:["statement",acc?.id,period],queryFn:()=>fn({data:{accountId:acc!.id,month:period}}),enabled:!!acc});
  const statement=q.data;
  const transactions=statement?.transactions??[];
@@ -46,8 +47,8 @@ export function CardStatementDialog({acc,name,brand,onClose}:{acc:FinanceAccount
     const clean=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\x7e]/g," ");
     page.drawText(clean.slice(0,104),{x:45,y,size,font:strong?bold:font,color:rgb(.12,.2,.22)});y-=size+9;
    };
-   print("AXION - DEMONSTRATIVO FINANCEIRO",17,true);
-   print("Documento gerado pelo Axion; nao substitui a fatura oficial do banco.",9);
+   print("JARVAS - DEMONSTRATIVO FINANCEIRO",17,true);
+   print("Documento gerado pelo Jarvas; nao substitui a fatura oficial do banco.",9);
    y-=10;
    print("Cartao: "+name+" / "+acc.institution,12,true);
    print("Final: "+(acc.number||"nao informado")+"  |  Bandeira: "+(brand||"nao informada"));
@@ -61,11 +62,11 @@ export function CardStatementDialog({acc,name,brand,onClose}:{acc:FinanceAccount
    for(const t of transactions) {
     print(date(t.date)+"  |  "+t.description.slice(0,65)+"  |  "+money(t.amount),9);
    }
-   y-=10;print("Gerado no Axion - dados sujeitos a atualizacao da instituicao.",8);
+   y-=10;print("Gerado no Jarvas - dados sujeitos a atualizacao da instituicao.",8);
    const bytes=await doc.save();
    const blob=new Blob([new Uint8Array(bytes)],{type:"application/pdf"});
    const url=URL.createObjectURL(blob);
-   const anchor=document.createElement("a");anchor.href=url;anchor.download=`axion-fatura-${period}-${acc.number||"cartao"}.pdf`;
+   const anchor=document.createElement("a");anchor.href=url;anchor.download=`jarvas-fatura-${period}-${acc.number||"cartao"}.pdf`;
    document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
    toast.success("Demonstrativo PDF gerado.");
   } catch(e){toast.error("Não foi possível gerar o PDF: "+(e as Error).message);}
@@ -118,7 +119,7 @@ export function CardStatementDialog({acc,name,brand,onClose}:{acc:FinanceAccount
       </div>
      </div>}
     </section>
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t pt-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><FileText className="size-4"/> PDF demonstrativo Axion, não documento bancário oficial</div>
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t pt-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><FileText className="size-4"/> PDF demonstrativo Jarvas, não documento bancário oficial</div>
      <Button variant="brand" disabled={!canDownload} onClick={()=>void downloadPdf()}><Download className="size-4"/>Baixar fatura em PDF</Button></div>
    </>}
   </DialogContent>
