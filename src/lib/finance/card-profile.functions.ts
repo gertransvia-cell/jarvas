@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- finance_account_profiles schema awaits migration/type regeneration; handlers validate the authenticated workspace and account before writes. */
 import { projectCardInstallments, type InstallmentTx } from "./card-installment-forecast";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
