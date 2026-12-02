@@ -300,7 +300,8 @@ function MovementPanel({ data }: { data: FinanceData }) {
 
 function ReceivablesPanel({ data }: { data: FinanceData }) {
   const create = useServerFn(createReceivable);
-  const createContract = useServerFn(createSalesContract);\n  const createSource = useServerFn(createRevenueSource);
+  const createContract = useServerFn(createSalesContract);
+  const createSource = useServerFn(createRevenueSource);
   const receive = useServerFn(recordFinanceReceipt);
   const refresh = useRefreshFinance();
   const [title, setTitle] = useState("");
@@ -314,7 +315,13 @@ function ReceivablesPanel({ data }: { data: FinanceData }) {
   const [count, setCount] = useState("6");
   const [firstDue, setFirstDue] = useState(today());
   const [busy, setBusy] = useState(false);
-  const [sourceTitle, setSourceTitle] = useState("");\n  const [sourceKind, setSourceKind] = useState("extra_income");\n  const [sourceAmount, setSourceAmount] = useState("");\n  const [sourceDue, setSourceDue] = useState(today());\n  const [sourceRecurring, setSourceRecurring] = useState(false);\n  const [sourceRecurrence, setSourceRecurrence] = useState("monthly");\n  const [receiptFor, setReceiptFor] = useState("");
+  const [sourceTitle, setSourceTitle] = useState("");
+  const [sourceKind, setSourceKind] = useState("extra_income");
+  const [sourceAmount, setSourceAmount] = useState("");
+  const [sourceDue, setSourceDue] = useState(today());
+  const [sourceRecurring, setSourceRecurring] = useState(false);
+  const [sourceRecurrence, setSourceRecurrence] = useState("monthly");
+  const [receiptFor, setReceiptFor] = useState("");
   const [receiptAmount, setReceiptAmount] = useState("");
   const [receiptAccount, setReceiptAccount] = useState("");
   const accounts = data.accounts.filter(row => row.account_kind !== "credit_card");
@@ -424,7 +431,8 @@ function ReceivablesPanel({ data }: { data: FinanceData }) {
 }
 
 function ObligationsPanel({ data }: { data: FinanceData }) {
-  const create = useServerFn(createObligation);\n  const createSource = useServerFn(createExpenseSource);
+  const create = useServerFn(createObligation);
+  const createSource = useServerFn(createExpenseSource);
   const pay = useServerFn(recordFinancePayment);
   const refresh = useRefreshFinance();
   const expenseCategories = data.categories.filter(row => row.category_kind === "expense");
@@ -433,7 +441,12 @@ function ObligationsPanel({ data }: { data: FinanceData }) {
   const [amount, setAmount] = useState("");
   const [due, setDue] = useState(today());
   const [category, setCategory] = useState(expenseCategories[0]?.id ?? "");
-  const [sourceTitle, setSourceTitle] = useState("");\n  const [sourceAmount, setSourceAmount] = useState("");\n  const [sourceDue, setSourceDue] = useState(today());\n  const [sourceRecurring, setSourceRecurring] = useState(false);\n  const [sourceRecurrence, setSourceRecurrence] = useState("monthly");\n  const [payFor, setPayFor] = useState("");
+  const [sourceTitle, setSourceTitle] = useState("");
+  const [sourceAmount, setSourceAmount] = useState("");
+  const [sourceDue, setSourceDue] = useState(today());
+  const [sourceRecurring, setSourceRecurring] = useState(false);
+  const [sourceRecurrence, setSourceRecurrence] = useState("monthly");
+  const [payFor, setPayFor] = useState("");
   const [payAccount, setPayAccount] = useState("");
   const [payAmount, setPayAmount] = useState("");
   const [busy, setBusy] = useState(false);
@@ -793,6 +806,18 @@ function OpenFinancePanel({ data }: { data: FinanceData }) {
 }
 
 function OverviewPanel({ data }: { data: FinanceData }) {
+  const generate = useServerFn(generateFinanceRecurringSchedules);
+  const refresh = useRefreshFinance();
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshSchedules = async () => {
+    setRefreshing(true);
+    try {
+      const result = await generate();
+      await refresh();
+      toast.success(`${result.created} novas previsões recorrentes geradas.`);
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Falha ao atualizar previsões."); }
+    finally { setRefreshing(false); }
+  };
   const currentPeriod = monthNow();
   const currentCommitment = data.monthlyCommitments.find(row => row.period === currentPeriod);
   const currentReceivable = data.monthlyReceivables.find(row => row.period === currentPeriod);
@@ -809,7 +834,7 @@ function OverviewPanel({ data }: { data: FinanceData }) {
       <Metric title="Obrigações em aberto" value={currency(totalOpenObligations)} icon={<ArrowUpRight className="size-5" />} />
     </div>
     <div className="grid gap-5 xl:grid-cols-2">
-      <Card><CardHeader><CardTitle>Previsão do mês · {periodLabel(currentPeriod)}</CardTitle><CardDescription>Recebíveis e compromissos previstos, sem confundir projeção com caixa realizado.</CardDescription></CardHeader><CardContent className="grid grid-cols-2 gap-4">
+      <Card><CardHeader><div className="flex flex-wrap items-center justify-between gap-2"><div><CardTitle>Previsão do mês · {periodLabel(currentPeriod)}</CardTitle><CardDescription>Recebíveis e compromissos previstos, sem confundir projeção com caixa realizado.</CardDescription></div><Button size="sm" variant="outline" disabled={refreshing} onClick={() => void refreshSchedules()}><RefreshCw className={`mr-2 size-4 ${refreshing ? "animate-spin" : ""}`} />Atualizar previsões</Button></div></CardHeader><CardContent className="grid grid-cols-2 gap-4">
         <div><p className="text-xs text-muted-foreground">Recebíveis previstos</p><p className="text-2xl font-bold">{currency(currentReceivable?.expected_cents ?? 0)}</p><p className="text-xs text-muted-foreground">Em aberto {currency(currentReceivable?.open_cents ?? 0)}</p></div>
         <div><p className="text-xs text-muted-foreground">Compromissos previstos</p><p className="text-2xl font-bold">{currency(currentCommitment?.total_commitments_cents ?? 0)}</p><p className="text-xs text-muted-foreground">Obrigações {currency(currentCommitment?.obligations_cents ?? 0)} · Cartões {currency(currentCommitment?.cards_cents ?? 0)}</p></div>
       </CardContent></Card>
