@@ -108,8 +108,13 @@ export async function ensureVaultForUser(password: string, userId: string) {
   return { ok: true, created: true };
 }
 const STORE_ATTEMPTS = "attempts";
-const ATTEMPTS_KEY = "vault-attempts";
-const LAST_ATTEMPT_KEY = "vault-last-attempt";
+const ATTEMPTS_KEY_PREFIX = "vault-attempts:";
+const LAST_ATTEMPT_KEY_PREFIX = "vault-last-attempt:";
+async function getAttemptKeys() {
+  const { data } = await supabase.auth.getUser();
+  const suffix = data.user?.id ?? "anonymous";
+  return { attempts: ATTEMPTS_KEY_PREFIX + suffix, lockedUntil: LAST_ATTEMPT_KEY_PREFIX + suffix };
+}
 
 export type VaultAttemptState = {
   count: number;
@@ -117,9 +122,10 @@ export type VaultAttemptState = {
 };
 
 export async function getVaultAttemptState(): Promise<VaultAttemptState> {
+  const keys = await getAttemptKeys();
   const [rawCount, rawLockedUntil] = await Promise.all([
-    readIndexedValue(ATTEMPTS_KEY),
-    readIndexedValue(LAST_ATTEMPT_KEY),
+    readIndexedValue(keys.attempts),
+    readIndexedValue(keys.lockedUntil),
   ]);
 
   const count = typeof rawCount === "number" && Number.isFinite(rawCount) ? rawCount : 0;
@@ -140,11 +146,11 @@ export async function registerVaultFailure(policy: {
 
   if (nextCount >= policy.maxAttempts && !state.lockedUntil) {
     const lockedUntil = new Date(Date.now() + policy.lockMinutes * 60_000).toISOString();
-    await writeIndexedValue(LAST_ATTEMPT_KEY, lockedUntil);
+    await writeIndexedValue((await getAttemptKeys()).lockedUntil, lockedUntil);
     return { count: nextCount, lockedUntil };
   }
 
-  await writeIndexedValue(ATTEMPTS_KEY, nextCount);
+  await writeIndexedValue((await getAttemptKeys()).attempts, nextCount);
   return { count: nextCount, lockedUntil: state.lockedUntil };
 }
 
@@ -162,9 +168,10 @@ export function isVaultLocked(state: VaultAttemptState): boolean {
 }
 
 export async function clearVaultAttemptCounters() {
+  const keys = await getAttemptKeys();
   await Promise.all([
-    writeIndexedValue(ATTEMPTS_KEY, 0),
-    writeIndexedValue(LAST_ATTEMPT_KEY, null),
+    writeIndexedValue(keys.attempts, 0),
+    writeIndexedValue(keys.lockedUntil, null),
   ]);
 }
 
