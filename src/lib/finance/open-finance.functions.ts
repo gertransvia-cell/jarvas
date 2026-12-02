@@ -111,7 +111,12 @@ function toDate(value?: string | null) {
   return /^\d{4}-\d{2}-\d{2}$/.test(result) ? result : null;
 }
 
-function normalizedBrand(value?: string | null) {\n  const brand = (value ?? "").toUpperCase();\n  return ["VISA","MASTERCARD","ELO","AMEX","HIPERCARD"].includes(brand) ? brand : "OTHER";\n}\n\nfunction toPeriod(value?: string | null, fallback?: string) {
+function normalizedBrand(value?: string | null) {
+  const brand = (value ?? "").toUpperCase();
+  return ["VISA","MASTERCARD","ELO","AMEX","HIPERCARD"].includes(brand) ? brand : "OTHER";
+}
+
+function toPeriod(value?: string | null, fallback?: string) {
   if (value && /^\d{4}-(0[1-9]|1[0-2])/.test(value)) return value.slice(0, 7);
   return fallback?.slice(0, 7) ?? null;
 }
@@ -424,7 +429,8 @@ export const syncOpenFinanceWorkspace = createServerFn({ method: "POST" })
           try {
             const synced = await syncAccount(admin, workspaceId, context.userId, savedItem.id, account, apiKey, institution);
             accounts++;
-            transactions += synced.importedTransactions;\n            invoices += synced.invoiceCount;
+            transactions += synced.importedTransactions;
+            invoices += synced.invoiceCount;
           } catch (error) {
             errors.push(`${account.marketingName || account.name}: ${error instanceof Error ? error.message : "Falha na sincronização"}`);
           }
