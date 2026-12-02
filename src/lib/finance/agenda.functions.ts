@@ -42,7 +42,7 @@ export const getPersonalAgenda = createServerFn({ method: "POST" })
       context.supabase.from("agenda_records").select("*").eq("workspace_id", workspaceId)
         .eq("created_by", context.userId).is("archived_at", null).order("start_date").order("created_at"),
       context.supabase.from("agenda_checks").select("*").eq("workspace_id", workspaceId).eq("created_by", context.userId),
-      context.supabase.from("contacts").select("id,name,birthday").eq("workspace_id", workspaceId)
+      context.supabase.from("contacts").select("id,name,birthday,birthday_reminder,birthday_favorite").eq("workspace_id", workspaceId)
         .is("archived_at", null).not("birthday", "is", null).order("name"),
     ]);
     for (const result of [records, checks, contacts]) {
@@ -57,8 +57,8 @@ export const getPersonalAgenda = createServerFn({ method: "POST" })
       time: "",
       description: "",
       recurrence: "yearly",
-      favorite: false,
-      reminder: true,
+      favorite: c.birthday_favorite,
+      reminder: c.birthday_reminder,
       items: [],
     }));
     return {
