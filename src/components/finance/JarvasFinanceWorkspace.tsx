@@ -14,7 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   createFinanceAccount, createFinanceMovement, createExpenseSource, generateFinanceRecurringSchedules,
-  recordFinanceReceipt, createObligation, recordFinancePayment, createCardInvoice,
+  createObligation, recordFinancePayment, createCardInvoice,
   createCardPurchase, recordCardInvoicePayment, createLoan, recordLoanEvent,
   reconcileFinanceMovement, getFinanceDashboard,
 } from "@/lib/finance/finance-core.functions";
