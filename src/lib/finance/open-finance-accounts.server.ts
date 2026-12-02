@@ -16,7 +16,14 @@ async function workspaceForUser(userId: string): Promise<string> {
   const memberships = (data ?? []) as Array<{ workspace_id: string }>;
   if (!memberships.length) throw new Error("Usuário sem workspace ativo.");
   if (memberships.length > 1) throw new Error("Selecione um workspace antes de usar a conta Open Finance.");
-  return memberships[0].workspace_id;
+  const workspaceId = memberships[0].workspace_id;
+  const { data: membership, error: membershipError } = await (supabaseAdmin as any).from("workspace_members")
+    .select("role_id").eq("workspace_id", workspaceId).eq("user_id", userId).eq("status", "active").single();
+  if (membershipError || !membership?.role_id) throw new Error("Membership ativo não encontrado.");
+  const { data: permissions, error: permissionError } = await (supabaseAdmin as any).from("role_permissions")
+    .select("permission_key").eq("role_id", membership.role_id).in("permission_key", ["finance.read", "finance.write"]);
+  if (permissionError || !permissions?.length) throw new Error("Sem permissão para consultar contas financeiras.");
+  return workspaceId;
 }
 
 async function resolveFinanceAccount(userId: string, accountId: string): Promise<ResolvedFinanceAccount> {
