@@ -34,6 +34,10 @@ export async function generateAesKey(): Promise<CryptoKey> {
 }
 
 export async function derivePasswordKey(password: string, salt: Uint8Array, iterations = 250000): Promise<CryptoKey> {
+  if (!Number.isInteger(iterations) || iterations < 250000 || iterations > 1_000_000) {
+    throw new Error("Parâmetro de derivação do cofre inválido.");
+  }
+  if (salt.length !== 16) throw new Error("Salt do cofre inválido.");
   const baseKey = await crypto.subtle.importKey(
     "raw",
     TEXT_ENCODER.encode(password),
@@ -152,6 +156,7 @@ export async function unwrapKeyWithMasterKey(
 }
 
 export async function createVaultConfig(password: string, userId: string) {
+  if (password.length < 12) throw new Error("A senha do cofre deve ter pelo menos 12 caracteres.");
   const now = new Date().toISOString();
   const salt = randomBytes(16);
   const passwordKey = await derivePasswordKey(password, salt, 250000);
@@ -191,17 +196,25 @@ export async function createVaultConfig(password: string, userId: string) {
 }
 
 export async function unlockVaultConfig(config: any, password: string): Promise<CryptoKey> {
+  if (config?.kdf?.type !== "PBKDF2" || !Number.isInteger(config.kdf.iterations)) {
+    throw new Error("Configuração criptográfica do cofre inválida.");
+  }
   const salt = fromBase64(config.kdf.saltB64);
-  const passwordKey = await derivePasswordKey(password, salt, config.kdf.iterations ?? 250000);
+  const wrappedIv = fromBase64(config.masterKeyWrapped?.ivB64 ?? "");
+  const wrappedCiphertext = fromBase64(config.masterKeyWrapped?.ciphertextB64 ?? "");
+  if (salt.length !== 16 || wrappedIv.length !== 12 || wrappedCiphertext.length !== 48) {
+    throw new Error("Envelope da chave mestra inválido.");
+  }
+  const passwordKey = await derivePasswordKey(password, salt, config.kdf.iterations);
 
   const rawMaster = await crypto.subtle.decrypt(
     {
       name: "AES-GCM",
-      iv: fromBase64(config.masterKeyWrapped.ivB64),
+      iv: wrappedIv,
       tagLength: 128,
     },
     passwordKey,
-    fromBase64(config.masterKeyWrapped.ciphertextB64)
+    wrappedCiphertext
   );
 
   return crypto.subtle.importKey(
