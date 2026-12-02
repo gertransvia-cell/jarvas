@@ -43,8 +43,8 @@ function IntegrationsPage() {
                   <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{slot.configured ? "Credenciais configuradas" : "Não configurado"}</span>
                 </div>
                 <p className="mt-2 text-sm text-muted-foreground">{slot.connections.length} conexão(ões) bancária(s)</p>
-                {slot.connections.length > 0 && <ul className="mt-2 space-y-1 text-sm">{slot.connections.map((name:string,i:number)=><li key={name + i}>• {name}</li>)}</ul>}
-                {slot.updatedAt && <p className="mt-2 text-xs text-muted-foreground">Credenciais atualizadas em {new Date(slot.updatedAt).toLocaleDateString("pt-BR")}</p>}
+                {slot.connections.length > 0 && <ul className="mt-2 space-y-1 text-sm">{slot.connections.map((connection:{name:string;status:string;lastSyncAt:string|null;lastError:string|null},i:number)=><li key={connection.name + i}>• {connection.name} · {connection.status === "active" ? "Ativa" : connection.status}</li>)}</ul>}
+                {slot.updatedAt && <p className="mt-2 text-xs text-muted-foreground">Credenciais atualizadas em {new Date(slot.updatedAt).toLocaleDateString("pt-BR")}</p>}{slot.connections.some((connection:{lastSyncAt:string|null})=>connection.lastSyncAt) && <p className="mt-1 text-xs text-muted-foreground">Última sincronização: {new Date(slot.connections.find((connection:{lastSyncAt:string|null})=>connection.lastSyncAt)!.lastSyncAt!).toLocaleString("pt-BR")}</p>}{slot.connections.some((connection:{lastError:string|null})=>connection.lastError) && <p className="mt-1 text-xs text-destructive">{slot.connections.find((connection:{lastError:string|null})=>connection.lastError)!.lastError}</p>}
               </div>
             ))}
           </div>}
