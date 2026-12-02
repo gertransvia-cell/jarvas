@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- cloud schema types are regenerated after this migration. */
 import { supabase } from "@/integrations/supabase/client";
 import {
   createVaultConfig,
@@ -185,11 +186,36 @@ export async function lockVault() {
 }
 
 export async function listVaultFolders(): Promise<CloudFolder[]> {
-  return listFolders();
+  const db = supabase as any;
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return listFolders();
+  const { data, error } = await db.from("cloud_folders").select("*").eq("owner_id", auth.user.id).order("created_at");
+  if (error) throw new Error("Não foi possível sincronizar as pastas da Nuvem.");
+  const folders: CloudFolder[] = (data ?? []).map((row: any) => ({
+    id: row.id, parentId: row.parent_id, nameEnc: row.name_enc, nameIvB64: row.name_iv_b64,
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  }));
+  for (const folder of folders) await saveFolder(folder);
+  return folders;
 }
 
 export async function listVaultFiles(): Promise<CloudFile[]> {
-  return listFiles();
+  const db = supabase as any;
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return listFiles();
+  const { data, error } = await db.from("cloud_files").select("*").eq("owner_id", auth.user.id).order("created_at", { ascending: false });
+  if (error) throw new Error("Não foi possível sincronizar os arquivos da Nuvem.");
+  const files: CloudFile[] = await Promise.all((data ?? []).map(async (row: any) => {
+    const cached = await getEncryptedBlob(row.blob_id);
+    return {
+      id: row.id, folderId: row.folder_id, nameEnc: row.name_enc, nameIvB64: row.name_iv_b64,
+      mimeTypeEnc: row.mime_type_enc, mimeTypeIvB64: row.mime_type_iv_b64, size: Number(row.size_bytes),
+      blobId: row.blob_id, encryptedKeyWrapped: row.encrypted_key_wrapped, createdAt: row.created_at,
+      updatedAt: row.updated_at, remotePath: row.remote_path, isOfflineAvailable: !!cached,
+    };
+  }));
+  for (const file of files) await saveFile(file);
+  return files;
 }
 
 export async function createFolderRecord(name: string, parentId: string | null): Promise<CloudFolder> {
@@ -211,6 +237,13 @@ export async function createFolderRecord(name: string, parentId: string | null):
   };
 
   await saveFolder(folder);
+  const db = supabase as any;
+  const ownerId = runtime.vaultConfig?.userId;
+  if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
+  const { error } = await db.from("cloud_folders").upsert({
+    id: folder.id, owner_id: ownerId, parent_id: folder.parentId, name_enc: folder.nameEnc, name_iv_b64: folder.nameIvB64,
+  }, { onConflict: "id" });
+  if (error) throw new Error("Não foi possível sincronizar a pasta.");
   return folder;
 }
 
