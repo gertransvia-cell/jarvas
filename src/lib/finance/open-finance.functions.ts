@@ -116,7 +116,7 @@ function normalizedBrand(value?: string | null) {\n  const brand = (value ?? "")
   return fallback?.slice(0, 7) ?? null;
 }
 
-async function syncAccount(admin: Db, workspaceId: string, userId: string, itemId: string, account: PluggyAccount, apiKey: string, institution: string) {
+async function syncAccount(admin: Db, workspaceId: string, userId: string, itemId: string, account: PluggyAccount, apiKey: string, institution: string) {\n  let invoiceCount = 0;
   const { data: existingMap, error: mapError } = await admin.from("finance_provider_accounts")
     .select("id,account_id").eq("workspace_id", workspaceId).eq("provider_item_id", itemId).eq("external_account_id", account.id).maybeSingle();
   if (mapError) throw new Error("Falha ao consultar o vínculo da conta bancária.");
@@ -280,7 +280,7 @@ async function syncAccount(admin: Db, workspaceId: string, userId: string, itemI
 
   await admin.from("finance_provider_accounts").update({ last_sync_at: capturedAt })
     .eq("workspace_id", workspaceId).eq("id", providerAccount.id);
-  let invoiceCount = 0;\n  return { accountId, importedTransactions: rows.length, accountType: account.type, invoiceCount };
+  return { accountId, importedTransactions: rows.length, accountType: account.type, invoiceCount };
 }
 
 async function fetchBills(apiKey: string, accountId: string): Promise<PluggyBill[]> {
