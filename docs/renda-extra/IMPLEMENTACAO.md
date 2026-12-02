@@ -11,6 +11,7 @@
 - Lançamento de componentes de remuneração e descontos da plataforma.
 - Registro de pagamentos efetivamente recebidos em eventos append-only, aceitando recebimentos parciais e respeitando as travas do banco.
 - RPC transacional com chave idempotente por workspace; repetição da mesma requisição devolve o evento existente, e reutilização da chave com dados diferentes é rejeitada.
+- O cliente reutiliza a mesma chave durante tentativas de rede e gera uma nova após confirmação bem-sucedida.
 - Registro de despesas operacionais vinculadas a uma jornada ou avulsas.
 - Painel com faturamento, custos, resultado líquido, lucro/hora, lucro/km, recebido confirmado e lista de jornadas.
 - Filtros de período e atualização das consultas após gravações.
