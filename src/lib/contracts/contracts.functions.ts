@@ -40,7 +40,7 @@ export const getContracts=createServerFn({method:"POST"}).middleware([requireSup
     if(error) throw new Error(error.message);
     return rows??[];
   });
-const contractSchema=z.object({workspace_id:uuid,
+const contractSchema=z.object({workspace_id:uuid,workspace_id:uuid,
   code:z.string().trim().min(1).max(40),title:z.string().trim().min(1).max(200),
   contract_type:z.enum(["service","supply","lease","employment","partnership","sale","loan","confidentiality","other"]),
   status:z.enum(["draft","review","pending_signature","active"]),
@@ -65,7 +65,7 @@ export const saveContract=createServerFn({method:"POST"}).middleware([requireSup
   });
 
 
-const partySchema=z.object({
+const partySchema=z.object({workspace_id:uuid,
   workspace_id:uuid,contract_id:uuid,
   contact_id:uuid.nullable().optional(),
   party_role:z.enum(["contracting_party","contracted_party","witness","guarantor","intervenor","other"]),
@@ -99,7 +99,7 @@ export const addContractParty=createServerFn({method:"POST"}).middleware([requir
     return party;
   });
 
-const obligationSchema=z.object({
+const obligationSchema=z.object({workspace_id:uuid,
   workspace_id:uuid,contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().max(5000).default(""),
   due_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v+"T00:00:00.000Z").toISOString().slice(0,10)===v),status:z.enum(["pending","in_progress","completed","waived"]).default("pending"),
   responsible_user_id:uuid.nullable().optional(),reminder_days:z.array(z.number().int().min(0).max(3650)).max(20).default([30,15,7,3,1]),
@@ -127,7 +127,7 @@ export const saveContractObligation=createServerFn({method:"POST"}).middleware([
   });
 
 
-const amendmentSchema=z.object({
+const amendmentSchema=z.object({workspace_id:uuid,
   workspace_id:uuid,contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().trim().min(1).max(10000),
   effective_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v+"T00:00:00.000Z").toISOString().slice(0,10)===v),value_delta_cents:z.number().int().nullable().optional(),
   terms_snapshot:z.record(z.string(),z.unknown()).default({}),
@@ -147,7 +147,7 @@ export const addContractAmendment=createServerFn({method:"POST"}).middleware([re
 const documentMime=z.enum(["application/pdf","image/jpeg","image/png","image/webp"]);
 export const createContractDocumentUpload=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
   .inputValidator((v:unknown)=>z.object({
-    contract_id:uuid,amendment_id:uuid.nullable().optional(),original_name:z.string().trim().min(1).max(180),mime_type:documentMime,
+    workspace_id:uuid,contract_id:uuid,amendment_id:uuid.nullable().optional(),original_name:z.string().trim().min(1).max(180),mime_type:documentMime,
     size_bytes:z.number().int().min(1).max(20*1024*1024),document_type:z.enum(["draft","signed_contract","amendment","identity","evidence","termination","other"]),
   }).parse(v))
   .handler(async({data,context})=>{
@@ -164,7 +164,7 @@ export const createContractDocumentUpload=createServerFn({method:"POST"}).middle
 
 export const registerContractDocument=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
   .inputValidator((v:unknown)=>z.object({
-    contract_id:uuid,amendment_id:uuid.nullable().optional(),storage_path:z.string().min(1).max(500),original_name:z.string().min(1).max(180),
+    workspace_id:uuid,contract_id:uuid,amendment_id:uuid.nullable().optional(),storage_path:z.string().min(1).max(500),original_name:z.string().min(1).max(180),
     mime_type:documentMime,size_bytes:z.number().int().min(1).max(20*1024*1024),
     document_type:z.enum(["draft","signed_contract","amendment","identity","evidence","termination","other"]),
   }).parse(v))
