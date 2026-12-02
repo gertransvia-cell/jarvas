@@ -11,6 +11,7 @@ create or replace function public.add_contract_amendment(
 )
 returns table(id uuid, amendment_number integer)
 language plpgsql
+security definer
 set search_path = ''
 as $$
 declare
@@ -50,6 +51,7 @@ begin
   return query select v_id,v_number;
 end;
 $$;
+revoke all on function public.add_contract_amendment(uuid,uuid,text,text,date,bigint,jsonb) from public, anon;
 grant execute on function public.add_contract_amendment(uuid,uuid,text,text,date,bigint,jsonb) to authenticated;
 
 commit;
