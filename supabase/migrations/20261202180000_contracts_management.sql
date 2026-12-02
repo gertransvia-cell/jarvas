@@ -30,6 +30,7 @@ create table public.contracts (
   unique (workspace_id, code),
   foreign key (workspace_id, finance_sales_contract_id) references public.finance_sales_contracts(workspace_id, id) on delete restrict,
   check (ends_on is null or starts_on is null or ends_on >= starts_on),
+  check (status <> 'active' or signed_on is not null),
   check (status <> 'terminated' or (terminated_on is not null and length(btrim(termination_reason)) > 0)),
   check (not auto_renew or renewal_period_months is not null)
 );
