@@ -389,7 +389,7 @@ export async function loadEncryptedFileForDownload(fileRecord: CloudFile): Promi
     return null;
   }
 
-  const encryptedBlob = await getEncryptedBlob(fileRecord.blobId);
+  const encryptedBlob = await loadEncryptedBlob(fileRecord);
   if (!encryptedBlob) {
     return null;
   }
