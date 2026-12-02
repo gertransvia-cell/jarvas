@@ -476,3 +476,21 @@ export const getUnreconciledProviderTransactions = createServerFn({ method: "POS
       openCents: Math.max(0, Number(row.amount_cents) - (used.get(row.id) ?? 0)),
     })).filter(row => row.openCents > 0);
   });
+
+export const getOpenFinanceOverview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = await adminClient();
+    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId);
+    const items = await itemsForWorkspace(admin, workspaceId);
+    const slots = await Promise.all((["primary", "secondary"] as const).map(async slot => {
+      try {
+        const credentials = await credentialsForWorkspace(admin, workspaceId, slot);
+        return { slot, configured: !!credentials.clientId && !!credentials.clientSecret, custom: credentials.custom,
+          updatedAt: credentials.updatedAt, connections: items.filter(item => item.connection_slot === slot).map(item => item.connection_name) };
+      } catch {
+        return { slot, configured: false, custom: slot === "secondary", updatedAt: null, connections: [] as string[] };
+      }
+    }));
+    return { provider: "pluggy", workspaceId, slots };
+  });
