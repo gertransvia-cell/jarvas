@@ -498,3 +498,78 @@ export const getOpenFinanceOverview = createServerFn({ method: "GET" })
     }));
     return { provider: "pluggy", workspaceId, slots };
   });
+
+export type OpenFinanceWalletAccount = {
+  id: string; itemId: string; connectionSlot: Slot; institution: string; logo: string | null; color: string | null;
+  type: "BANK" | "CREDIT"; name: string; number: string; balance: number; creditLimit: number; available: number;
+  brand: string; dueDate: string | null; closingDate: string | null;
+};
+export type OpenFinanceWalletTransaction = {
+  id: string; connectionSlot: Slot; accountId: string; description: string; amount: number; date: string;
+  category: string; account: string; accountType: "BANK" | "CREDIT"; institution: string; logo: string | null; color: string | null;
+};
+
+export const getOpenFinanceWallet = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = context.supabase as unknown as Db;
+    const workspaceId = await workspaceFor(db, context.userId, "finance.read");
+    const [accountsResult, snapshotsResult, cardsResult, providerAccountsResult, itemsResult, transactionsResult, invoicesResult] = await Promise.all([
+      db.from("finance_accounts").select("id,account_kind,name,institution,number_masked").eq("workspace_id", workspaceId).eq("origin", "open_finance").eq("is_active", true),
+      db.from("finance_account_snapshots").select("account_id,balance_cents,available_cents,credit_limit_cents,captured_at").eq("workspace_id", workspaceId).order("captured_at", { ascending: false }),
+      db.from("finance_cards").select("account_id,brand,credit_limit_cents,due_day,closing_day").eq("workspace_id", workspaceId).eq("is_active", true),
+      db.from("finance_provider_accounts").select("id,account_id,provider_item_id,external_account_id").eq("workspace_id", workspaceId),
+      db.from("finance_provider_items").select("id,external_item_id,connection_name,connection_slot,status,last_error").eq("workspace_id", workspaceId).eq("provider", "pluggy").neq("status", "disabled"),
+      db.from("finance_provider_transactions").select("id,provider_account_id,external_transaction_id,amount_cents,direction,description,transaction_date,category_name").eq("workspace_id", workspaceId).gte("transaction_date", new Date(Date.now() - 365 * 86400000).toISOString()).order("transaction_date", { ascending: false }).limit(5000),
+      db.from("finance_card_invoices").select("card_id,due_on,closing_on").eq("workspace_id", workspaceId).neq("status", "cancelled").order("due_on"),
+    ]);
+    for (const result of [accountsResult,snapshotsResult,cardsResult,providerAccountsResult,itemsResult,transactionsResult,invoicesResult]) {
+      if (result.error) throw new Error("Falha ao carregar dados Open Finance: " + result.error.message);
+    }
+    const accounts = accountsResult.data ?? [];
+    const providerAccounts = providerAccountsResult.data ?? [];
+    const providerItems = itemsResult.data ?? [];
+    const snapshots = snapshotsResult.data ?? [];
+    const cards = cardsResult.data ?? [];
+    const invoices = invoicesResult.data ?? [];
+    const latestSnapshot = new Map<string, typeof snapshots[number]>();
+    for (const snapshot of snapshots) if (!latestSnapshot.has(snapshot.account_id)) latestSnapshot.set(snapshot.account_id, snapshot);
+    const itemById = new Map(providerItems.map(item => [item.id, item]));
+    const providerById = new Map(providerAccounts.map(item => [item.id, item]));
+    const cardByAccount = new Map(cards.map(card => [card.account_id, card]));
+    const walletAccounts: OpenFinanceWalletAccount[] = accounts.flatMap(account => {
+      const provider = providerAccounts.find(item => item.account_id === account.id);
+      const item = provider ? itemById.get(provider.provider_item_id) : null;
+      if (!provider || !item) return [];
+      const snapshot = latestSnapshot.get(account.id);
+      const card = cardByAccount.get(account.id);
+      const nextInvoice = invoices.find(invoice => card && invoice.card_id === card.account_id);
+      const type = account.account_kind === "credit_card" ? "CREDIT" : "BANK";
+      return [{
+        id: account.id, itemId: item.external_item_id, connectionSlot: item.connection_slot as Slot,
+        institution: account.institution || item.connection_name || "Instituição financeira", logo: null, color: null,
+        type, name: account.name, number: (account.number_masked ?? "").slice(-4),
+        balance: Number(snapshot?.balance_cents ?? 0) / 100,
+        creditLimit: Number(snapshot?.credit_limit_cents ?? card?.credit_limit_cents ?? 0) / 100,
+        available: Number(snapshot?.available_cents ?? 0) / 100, brand: card?.brand ?? "",
+        dueDate: nextInvoice?.due_on ?? null, closingDate: nextInvoice?.closing_on ?? null,
+      }];
+    });
+    const transactionRows = transactionsResult.data ?? [];
+    const walletTransactions: OpenFinanceWalletTransaction[] = transactionRows.flatMap(transaction => {
+      const provider = providerById.get(transaction.provider_account_id);
+      const account = provider ? accounts.find(item => item.id === provider.account_id) : null;
+      const item = provider ? itemById.get(provider.provider_item_id) : null;
+      if (!provider || !account || !item) return [];
+      const type = account.account_kind === "credit_card" ? "CREDIT" : "BANK";
+      return [{
+        id: transaction.external_transaction_id || transaction.id, connectionSlot: item.connection_slot as Slot,
+        accountId: account.id, description: transaction.description,
+        amount: (transaction.direction === "credit" ? -1 : 1) * Number(transaction.amount_cents) / 100,
+        date: transaction.transaction_date.slice(0, 10), category: transaction.category_name || "Outros",
+        account: account.name, accountType: type, institution: account.institution || item.connection_name || "Instituição financeira", logo: null, color: null,
+      }];
+    });
+    const itemErrors = providerItems.filter(item => item.status === "error" || item.last_error).map(item => `${item.connection_name}: ${item.last_error || "Conexão com erro"}`);
+    return { accounts: walletAccounts, transactions: walletTransactions, error: itemErrors.length ? itemErrors.join("; ") : null };
+  });
