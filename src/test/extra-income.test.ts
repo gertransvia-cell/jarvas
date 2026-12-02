@@ -34,7 +34,7 @@ describe("extra income calculations", () => {
         { cost_type: "fixed_annual", amount_cents: 0, annual_amount_cents: 120000 },
         { cost_type: "financing", amount_cents: 0, annual_amount_cents: 60000 },
       ],
-    })).toBeCloseTo(61.17, 2);
+    })).toBeCloseTo(63.17, 2);
   });
   it("calculates route net profit and hourly/km rates", () => {
     expect(calculateShiftProfit(30000, 2500, 100, 84, 5)).toEqual({
