@@ -194,13 +194,27 @@ function NuvemPage() {
     if (status !== "unlocked") return;
     const handleActivity = () => refreshIdleLock();
     const handleKey = () => refreshIdleLock();
+    const handleOnline = () => {
+      void (async () => {
+        try {
+          await syncPendingVaultFolders();
+          await syncPendingVaultFiles();
+          const [nextFolders, nextFiles] = await Promise.all([listVaultFolders(), listVaultFiles()]);
+          setFolders(nextFolders);
+          setFiles(nextFiles);
+          await syncDisplayNames(nextFiles);
+        } catch { toast.info("A sincronização será retomada quando a conexão estiver estável."); }
+      })();
+    };
     window.addEventListener("mousemove", handleActivity);
     window.addEventListener("keydown", handleKey);
     window.addEventListener("click", handleActivity);
+    window.addEventListener("online", handleOnline);
     return () => {
       window.removeEventListener("mousemove", handleActivity);
       window.removeEventListener("keydown", handleKey);
       window.removeEventListener("click", handleActivity);
+      window.removeEventListener("online", handleOnline);
     };
   }, [status]);
 
