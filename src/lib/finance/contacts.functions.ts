@@ -16,6 +16,8 @@ type ContactRow = {
   category: string;
   subcategory: string;
   birthday: string | null;
+  birthday_reminder: boolean;
+  birthday_favorite: boolean;
   notes: string;
   created_by: string;
   updated_by: string | null;
@@ -35,6 +37,8 @@ const contactInput = z.object({
   category: z.string().trim().max(80).default('Pessoal'),
   subcategory: z.string().trim().max(80).default(''),
   birthday: z.string().regex(/^$|^\d{4}-\d{2}-\d{2}$/).refine(value => !value || (Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value)).default(''),
+  birthday_reminder: z.boolean().default(true),
+  birthday_favorite: z.boolean().default(false),
   notes: z.string().max(4000).default(''),
 }).superRefine((value, ctx) => {
   if (value.contact_type === 'company' && value.birthday) {
@@ -79,6 +83,8 @@ export const savePersonalContact = createServerFn({ method: 'POST' })
       legal_name: input.legal_name || null,
       tax_id: input.tax_id || null,
       birthday: input.birthday || null,
+      birthday_reminder: input.contact_type === "person" && Boolean(input.birthday) && input.birthday_reminder,
+      birthday_favorite: input.contact_type === "person" && Boolean(input.birthday) && input.birthday_favorite,
     };
     const saved = id
       ? await db.from('contacts').update(fields).eq('id', id).eq('workspace_id', workspaceId).select('*').single()
