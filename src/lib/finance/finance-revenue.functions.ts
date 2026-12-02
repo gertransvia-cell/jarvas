@@ -311,7 +311,9 @@ export const adjustRevenue = createServerFn({ method: "POST" })
       .eq("workspace_id", workspace).eq("receivable_id", entry.id);
     if (eventsError) throw new Error(eventsError.message);
     const original = Math.max(0, entry.expected_cents - (events.data ?? []).reduce((sum,row)=>sum+row.principal_cents,0));
-    const rate = contract.correction_index === "Sem correção" || contract.correction_index === "none" ? 0 : data.adjustment.rate ?? 0;
+    const correction = await indexRate(contract.correction_index, entry.due_on, data.adjustment.date, data.adjustment.rate);
+    const rate = correction.rate;
+    if (data.adjustment.rate !== undefined && Math.abs(data.adjustment.rate - rate) > 0.0000001) throw new Error("A taxa de correção mudou. Recalcule a parcela.");
     const expected = lateCharges(original, entry.due_on, data.adjustment.date, Number(contract.interest_percent), Number(contract.fine_percent), rate);
     if (data.adjustment.original !== original || data.adjustment.days !== expected.days ||
       data.adjustment.interestCents !== expected.interestCents || data.adjustment.fineCents !== expected.fineCents ||
@@ -327,41 +329,55 @@ export const adjustRevenue = createServerFn({ method: "POST" })
 
 export const quoteRevenueInstallments = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((v: unknown) => z.object({ ids: z.array(z.string().uuid()).min(1).max(600), date, manualRate: z.number().min(-99).max(1000).optional() }).parse(v))
+  .inputValidator((v: unknown) => z.object({ contractId: z.string().uuid(), ids: z.array(z.string().uuid()).min(1).max(600), date, manualRate: z.number().min(-99).max(1000).nullable().optional() }).parse(v))
   .handler(async ({ data, context }) => {
     const db = context.supabase as unknown as Db;
     const workspace = await workspaceId(db, context.userId);
+    const { data: contract, error: contractError } = await db.from("finance_sales_contracts").select("*")
+      .eq("workspace_id", workspace).eq("id", data.contractId).single();
+    if (contractError || !contract) throw new Error("Contrato não encontrado.");
     const { data: entries, error } = await db.from("finance_receivables").select("*")
-      .eq("workspace_id", workspace).in("id", data.ids);
+      .eq("workspace_id", workspace).eq("contract_id", data.contractId).in("id", data.ids);
     if (error) throw new Error(error.message);
-    const contractIds = [...new Set((entries ?? []).map(row => row.contract_id).filter((id): id is string => Boolean(id)))];
-    const { data: contracts, error: contractError } = await db.from("finance_sales_contracts").select("*")
-      .eq("workspace_id", workspace).in("id", contractIds);
-    if (contractError) throw new Error(contractError.message);
-    const contractById = new Map((contracts ?? []).map(row => [row.id, row]));
+    if (!entries?.length) throw new Error("Nenhuma parcela válida foi selecionada.");
     const events = await db.from("finance_receipt_events").select("receivable_id,principal_cents")
       .eq("workspace_id", workspace).in("receivable_id", data.ids);
     if (events.error) throw new Error(events.error.message);
     const principalPaid = new Map<string,number>();
     for (const event of events.data ?? []) principalPaid.set(event.receivable_id,(principalPaid.get(event.receivable_id)??0)+event.principal_cents);
     const indexes = new Map<string,{rate:number;months:MonthlyCorrectionIndex[]}>();
-    const quotes = [];
-    for (const row of entries ?? []) {
-      if (!row.contract_id) continue;
-      const contract = contractById.get(row.contract_id);
-      if (!contract) continue;
+    const rows = [];
+    for (const row of entries) {
       const original = Math.max(0,row.expected_cents-(principalPaid.get(row.id)??0));
       const key = contract.correction_index.toUpperCase();
       let correction = indexes.get(key);
       if (!correction) {
-        correction = await indexRate(contract.correction_index,row.due_on,data.date,data.manualRate);
+        correction = await indexRate(contract.correction_index,row.due_on,data.date,data.manualRate ?? undefined);
         indexes.set(key,correction);
       }
       const charges = lateCharges(original,row.due_on,data.date,Number(contract.interest_percent),Number(contract.fine_percent),correction.rate);
       const entry = { id: row.id, title: row.title, expected_cents: original, due_date: row.due_on, number: row.installment_number, adjustment: row.adjustment };
-      quotes.push({ entry, rate: correction.rate, months: correction.months, charges });
+      rows.push({ entry, rate: correction.rate, months: correction.months, charges });
     }
-    return { quotes };
+    const mappedContract = {
+      id: contract.id, user_id: contract.created_by, buyer: contract.buyer_name,
+      cpf: contract.buyer_cpf || contract.buyer_document, rg: contract.buyer_rg,
+      address: contract.address, postal_code: contract.postal_code, city: contract.city, state: contract.state,
+      phone: contract.phone, email: contract.email, title: contract.title, total_cents: contract.total_cents,
+      down_payment_cents: contract.down_payment_cents, installment_count: contract.installment_count,
+      mode: contract.installment_plan_mode, amount: contract.installment_plan_mode === "count" ? contract.installment_count : contract.installment_amount_cents,
+      remainder_at: contract.remainder_at, first_due: contract.first_due_on, interest_percent: Number(contract.interest_percent),
+      fine_percent: Number(contract.fine_percent), correction_index: contract.correction_index,
+      status: contractStatusFromDb(contract.status), note: contract.notes, created_at: contract.created_at,
+    };
+    const latest = rows.flatMap(row => row.months).map(row => row.month).sort().at(-1) ?? null;
+    const source = contract.correction_index === "none" || contract.correction_index === "Sem correção"
+      ? "Sem correção monetária"
+      : ["IPCA","IGPM","IGP-M"].includes(contract.correction_index.toUpperCase())
+        ? "Índice oficial " + contract.correction_index.toUpperCase()
+        : "Taxa manual informada";
+    const convention = "Juros e multa conforme os percentuais cadastrados no contrato; correção monetária conforme o índice selecionado.";
+    return { contract: mappedContract as unknown as RevenueContract, date: data.date, source, latest, convention, rows, total: rows.reduce((sum,row)=>sum+row.charges.total,0) };
   });
 
 export const setRevenueContractStatus = createServerFn({ method: "POST" })
