@@ -28,6 +28,9 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" }).middlewar
     const [income, commitments, paidObligations, paidLoans, manualMovements, categories, subcategories, forecasts, benefits, benefitCategories, movements, creditUses, contracts, cardProjection, cards] = await Promise.all([
       db.from("finance_monthly_receivables").select("*").eq("workspace_id", workspaceId).gte("period", data.fromPeriod).lte("period", data.toPeriod).order("period"),
       db.from("finance_monthly_commitments").select("*").eq("workspace_id", workspaceId).gte("period", data.fromPeriod).lte("period", data.toPeriod).order("period"),
+      db.from("finance_obligation_balances").select("id,due_on,paid_cents,balance_status").eq("workspace_id", workspaceId).gte("due_on", data.fromPeriod + "-01").lt("due_on", nextMonth(data.toPeriod) + "-01").gt("paid_cents", 0),
+      db.from("finance_loan_installment_balances").select("id,due_on,direction,paid_principal_cents,paid_interest_cents,paid_fees_cents").eq("workspace_id", workspaceId).eq("direction", "borrowed").gte("due_on", data.fromPeriod + "-01").lt("due_on", nextMonth(data.toPeriod) + "-01"),
+      db.from("finance_movements").select("id,movement_type,amount_cents,occurred_at,status,settled_at").eq("workspace_id", workspaceId).eq("source_module", "manual").in("movement_type", ["income","expense"]).gte("occurred_at", data.fromPeriod + "-01T03:00:00Z").lt("occurred_at", nextMonth(data.toPeriod) + "-01T03:00:00Z"),
       db.from("planning_categories").select("*").eq("workspace_id", workspaceId).is("archived_at", null).order("position").order("name"),
       db.from("planning_subcategories").select("*").eq("workspace_id", workspaceId).is("archived_at", null).order("position").order("name"),
       db.from("planning_forecasts").select("*").eq("workspace_id", workspaceId).gte("period", data.fromPeriod).lte("period", data.toPeriod).order("period").order("created_at"),
@@ -40,20 +43,22 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" }).middlewar
       db.from("finance_cards").select("id,account_id,brand,credit_limit_cents,is_active").eq("workspace_id", workspaceId).eq("is_active", true),
     ]);
     for (const [r, label] of [[income,"receitas"],[commitments,"compromissos"],[paidObligations,"baixas de obrigações"],[paidLoans,"baixas de empréstimos"],[manualMovements,"lançamentos diretos"],[categories,"categorias"],[subcategories,"subcategorias"],[forecasts,"previsões"],[benefits,"benefícios"],[benefitCategories,"vínculos de benefícios"],[movements,"movimentos de benefícios"],[creditUses,"uso de crédito"],[contracts,"contratos"],[cardProjection,"projeção de cartões"],[cards,"cartões"]] as any[]) check(r,label);
+    const localPeriod = (value: string) => new Date(new Date(value).getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0,7);
     const incomeRows = [
       ...(income.data ?? []).map((r:any) => ({ sourceKey:"finance-receivable:"+r.period, period:r.period, expectedCents:Number(r.expected_cents??0), receivedCents:Number(r.received_cents??0), confidence:"confirmed" as const, incomeType:"variable" as const })),
-      ...(manualMovements.data ?? []).filter((r:any)=>r.movement_type==="income").map((r:any)=>({sourceKey:"finance-manual-income:"+r.id,period:String(r.occurred_at).slice(0,7),expectedCents:r.status==="planned"||r.status==="pending"?Number(r.amount_cents):0,receivedCents:r.status==="posted"||r.status==="settled"?Number(r.amount_cents):0,receivedPeriod:String(r.settled_at??r.occurred_at).slice(0,7),confidence:"confirmed" as const,incomeType:"variable" as const})),
+      ...(manualMovements.data ?? []).filter((r:any)=>r.movement_type==="income").map((r:any)=>({sourceKey:"finance-manual-income:"+r.id,period:localPeriod(r.occurred_at),expectedCents:r.status==="planned"||r.status==="pending"?Number(r.amount_cents):0,receivedCents:r.status==="posted"||r.status==="settled"?Number(r.amount_cents):0,receivedPeriod:localPeriod(r.settled_at??r.occurred_at),confidence:"confirmed" as const,incomeType:"variable" as const})),
     ];
     const obligationRows = [
       ...(commitments.data ?? []).map((r:any) => ({ sourceKey:"finance-commitments:"+r.period, period:r.period, expectedCents:Number(r.total_commitments_cents??0), paidCents:null })),
       ...(paidObligations.data ?? []).map((r:any) => ({ sourceKey:"finance-obligation-paid:"+r.id, period:String(r.due_on).slice(0,7), expectedCents:0, paidCents:Number(r.paid_cents??0), paidPeriod:String(r.due_on).slice(0,7) })),
       ...(paidLoans.data ?? []).map((r:any) => ({ sourceKey:"finance-loan-paid:"+r.id, period:String(r.due_on).slice(0,7), expectedCents:0, paidCents:Number(r.paid_principal_cents??0)+Number(r.paid_interest_cents??0)+Number(r.paid_fees_cents??0), paidPeriod:String(r.due_on).slice(0,7) })),
-      ...(manualMovements.data ?? []).filter((r:any)=>r.movement_type==="expense"&&(r.status==="posted"||r.status==="settled")).map((r:any)=>({sourceKey:"finance-manual-expense:"+r.id,period:String(r.occurred_at).slice(0,7),expectedCents:0,paidCents:Number(r.amount_cents),paidPeriod:String(r.settled_at??r.occurred_at).slice(0,7)})),
+      ...(manualMovements.data ?? []).filter((r:any)=>r.movement_type==="expense"&&(r.status==="posted"||r.status==="settled")).map((r:any)=>({sourceKey:"finance-manual-expense:"+r.id,period:localPeriod(r.occurred_at),expectedCents:0,paidCents:Number(r.amount_cents),paidPeriod:localPeriod(r.settled_at??r.occurred_at)})),
     ];
     const eligible = new Map<string,string[]>();
     for (const r of benefitCategories.data ?? []) eligible.set(r.benefit_id,[...(eligible.get(r.benefit_id)??[]),r.category_id]);
     const cardProfiles=(cards.data??[]).map((c:any)=>({account_id:c.account_id,display_name:c.brand??"Cartão",card_brand:c.brand}));
-    const cardSnapshots=(cardProjection.data??[]).map((c:any)=>({account_id:c.card_id,period:c.period,total_limit_cents:null,used_limit_cents:null,available_limit_cents:null,captured_at:c.period}));
+    const cardSnapshots=(cardProjection.data??[]).map((c:any)=>({account_id:(cards.data??[]).find((card:any)=>card.id===c.card_id)?.account_id,period:c.period,invoice_cents:Number(c.projected_cents??0),total_limit_cents:null,used_limit_cents:null,available_limit_cents:null,captured_at:c.period}));
+    const cardLimits=(cards.data??[]).map((c:any)=>({account_id:c.account_id,limit_cents:Number(c.credit_limit_cents??0),used_cents:null}));
     return {
       range:{fromPeriod:data.fromPeriod,toPeriod:data.toPeriod}, incomes:incomeRows, obligations:obligationRows,
       categories:categories.data??[], subcategories:subcategories.data??[],
