@@ -337,7 +337,9 @@ export async function syncPendingVaultFolders(): Promise<number> {
   const ownerId = runtime.vaultConfig?.userId;
   if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
   const db = supabase as any;
-  const remoteIds = new Set((await listVaultFolders()).map(folder => folder.id));
+  const { data: remote, error: readError } = await db.from("cloud_folders").select("id").eq("owner_id", ownerId);
+  if (readError) throw new Error("Não foi possível consultar pastas remotas.");
+  const remoteIds = new Set((remote ?? []).map((row: {id:string}) => row.id));
   const pending = (await listFolders()).filter(folder => !remoteIds.has(folder.id));
   for (const folder of pending) {
     const { error } = await db.from("cloud_folders").upsert({
