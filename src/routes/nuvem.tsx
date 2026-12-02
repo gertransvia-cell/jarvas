@@ -29,7 +29,6 @@ import {
 } from "@/lib/cloud/offline-db";
 import {
   createFolderRecord,
-  createFreshVault,
   decryptVaultName,
   encryptAndStoreFile,
   ensureVaultForUser,
@@ -40,6 +39,7 @@ import {
   listVaultFiles,
   listVaultFolders,
   lockVault,
+  loadRemoteVaultConfig,
   previewSecureFile,
   registerVaultFailure,
   uploadBatchToSupabase,
@@ -64,7 +64,7 @@ function NuvemPage() {
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [user, setUser] = useState<{ email: string; name: string } | null>(null);
+  const [user, setUser] = useState<{ id: string; email: string; name: string } | null>(null);
   const [status, setStatus] = useState<"locked" | "unlocked">("locked");
   const [password, setPassword] = useState("");
   const [vault, setVault] = useState<CloudVaultConfig | null>(null);
@@ -150,11 +150,12 @@ function NuvemPage() {
       }
 
       setUser({
+        id: data.user.id,
         email: data.user.email ?? "",
         name: (data.user.user_metadata?.["full_name"] as string) || data.user.email || "",
       });
 
-      const existingVault = await loadVaultConfig();
+      const existingVault = await loadRemoteVaultConfig(data.user.id) ?? await loadVaultConfig();
       setVault(existingVault);
 
       const [nextFolders, nextFiles] = await Promise.all([listVaultFolders(), listVaultFiles()]);
@@ -219,8 +220,9 @@ function NuvemPage() {
     setError("");
 
     try {
-      const config = await createFreshVault(password, user.email);
-      await ensureVaultForUser(password, user.email);
+      await ensureVaultForUser(password, user.id);
+      const config = await loadVaultConfig();
+      if (!config) throw new Error("Não foi possível recuperar a configuração do cofre.");
       setVault(config);
       setStatus("unlocked");
       setLockedUntil(null);
@@ -270,7 +272,8 @@ function NuvemPage() {
     setError("");
 
     try {
-      await ensureVaultForUser(password, user.email);
+      await ensureVaultForUser(password, user.id);
+      setVault(await loadVaultConfig());
       setStatus("unlocked");
       setLockedUntil(null);
       setCooldownMs(0);
