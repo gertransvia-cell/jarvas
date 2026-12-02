@@ -24,7 +24,7 @@
 ## Regras de integridade
 - FKs compostas por `(workspace_id, id)` impedem vínculos entre workspaces.
 - Remunerações e despesas são itens separados e múltiplos por jornada.
-- Pagamentos são eventos próprios para suportar recebimentos parciais; o valor recebido não é presumido pelo lançamento de remuneração.
+- Pagamentos são eventos próprios, somente de inserção, para suportar recebimentos parciais; o valor recebido não é presumido pelo lançamento de remuneração. O banco impede pagamentos acima do valor devido e alterações/exclusões que invalidem pagamentos confirmados.
 - A view calcula o resultado líquido subtraindo descontos de plataforma, despesas diretas e custo veicular estimado.
 - O custo/km aplicado à jornada é um snapshot, preservando o histórico quando as premissas do veículo mudarem.
 - `net_per_hour_cents` e `net_per_km_cents` retornam nulo quando o divisor é zero.
