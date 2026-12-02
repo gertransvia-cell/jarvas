@@ -73,6 +73,16 @@ function ExtraIncomePage() {
     km: a.km + Number(r.total_km ?? 0),
     paid: a.paid + Number(r.paid_cents ?? 0),
   }), { gross: 0, expenses: 0, net: 0, hours: 0, km: 0, paid: 0 }), [totals]);
+  function changeWorkspace(nextId: string) {
+    setWorkspaceId(nextId);
+    setTab("overview");
+    setShift({ title: "Jornada de entregas", service_date: today(), platform_id: "", vehicle_id: "", status: "completed", total_km: "0", paid_km: "0", hours_worked: "0", packages_count: "0", stops_count: "0", gross: "0,00", started_at: "", ended_at: "", notes: "" });
+    setVehicle({ name: "", vehicle_type: "car", brand: "", model: "", model_year: "", plate: "", acquisition: "0,00", residual: "0,00", lifetime: "150000", annual_km: "15000", fuel_consumption: "", fuel_price: "", notes: "" });
+    setCostItem({ vehicle_id: "", name: "", cost_type: "fixed_annual", amount: "0,00", interval_km: "10000", annual_amount: "0,00", notes: "" });
+    setEarning({ shift_id: "", earning_type: "bonus", description: "", amount: "0,00", occurred_on: today() });
+    setPayment({ earning_id: "", amount: "0,00", paid_at: new Date().toISOString().slice(0,16), payment_reference: "" });
+    setExpense({ expense_date: today(), category: "fuel", description: "", amount: "0,00", payment_method: "pix", shift_id: "", notes: "" });
+  }
   const shiftMap = new Map((data?.shifts ?? []).map((s: any) => [s.id, s]));
   const earningsWithShift = (data?.earnings ?? []).map((e: any) => ({ ...e, shift: shiftMap.get(e.shift_id) }));
   if (!user) return null;
@@ -81,7 +91,7 @@ function ExtraIncomePage() {
     <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><p className="text-sm text-muted-foreground">Operação · rentabilidade</p><h1 className="text-3xl font-semibold tracking-tight">Renda Extra</h1><p className="mt-1 text-sm text-muted-foreground">Jornadas, remunerações, despesas e custo real por quilômetro.</p></div>
-        <div className="flex flex-wrap gap-2">{(workspacesQuery.data?.length ?? 0) > 1 && <select aria-label="Workspace" value={activeWorkspaceId} onChange={e => setWorkspaceId(e.target.value)} className="h-10 rounded-md border bg-background px-3 text-sm"><option value="">Selecione o workspace</option>{workspacesQuery.data?.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select>}<Input aria-label="Data inicial" type="date" value={from} onChange={e => setFrom(e.target.value)} className="w-36"/><Input aria-label="Data final" type="date" value={to} onChange={e => setTo(e.target.value)} className="w-36"/></div>
+        <div className="flex flex-wrap gap-2">{(workspacesQuery.data?.length ?? 0) > 1 && <select aria-label="Workspace" value={activeWorkspaceId} onChange={e => changeWorkspace(e.target.value)} className="h-10 rounded-md border bg-background px-3 text-sm"><option value="">Selecione o workspace</option>{workspacesQuery.data?.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select>}<Input aria-label="Data inicial" type="date" value={from} onChange={e => setFrom(e.target.value)} className="w-36"/><Input aria-label="Data final" type="date" value={to} onChange={e => setTo(e.target.value)} className="w-36"/></div>
       </div>
       {!activeWorkspaceId ? <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">{workspacesQuery.isLoading ? "Carregando workspaces…" : workspacesQuery.isError ? (workspacesQuery.error as Error).message : "Selecione um workspace para abrir o módulo Renda Extra."}</CardContent></Card> : query.isLoading ? <p className="py-10 text-center text-muted-foreground">Carregando dados do workspace…</p> : query.isError ? <Card><CardContent className="py-8 text-sm text-destructive">{(query.error as Error).message}</CardContent></Card> : <>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
