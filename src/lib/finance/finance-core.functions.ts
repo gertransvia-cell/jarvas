@@ -154,14 +154,18 @@ export const createRevenueSource = createServerFn({ method: "POST" })
     recurring: z.boolean().default(false),
     recurrence: z.enum(["none", "weekly", "monthly", "quarterly", "yearly"]).default("none"),
     details: z.record(z.string(), z.unknown()).default({}),
+  }).superRefine((v, ctx) => {
+    if (v.recurring === (v.recurrence === "none")) ctx.addIssue({ code: "custom", path: ["recurrence"], message: "Defina uma periodicidade para fontes recorrentes." });
+    if (v.expected_cents > 0 && !v.first_due_on) ctx.addIssue({ code: "custom", path: ["first_due_on"], message: "Informe o primeiro vencimento." });
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
-    const { data: row, error } = await db.from("finance_revenue_sources")
-      .insert({ ...data, workspace_id: workspaceId, created_by: context.userId }).select("id").single();
+    const { data: id, error } = await db.rpc("finance_create_revenue_source", {
+      p_workspace_id: workspaceId, p_source: data, p_request_id: crypto.randomUUID(),
+    });
     if (error) throw new Error("Não foi possível cadastrar a origem da receita: " + error.message);
-    return row;
+    return { id: id as string };
   });
 
 export const createReceivable = createServerFn({ method: "POST" })
@@ -251,14 +255,18 @@ export const createExpenseSource = createServerFn({ method: "POST" })
     recurring: z.boolean().default(false),
     recurrence: z.enum(["none", "weekly", "monthly", "quarterly", "yearly"]).default("none"),
     details: z.record(z.string(), z.unknown()).default({}),
+  }).superRefine((v, ctx) => {
+    if (v.recurring === (v.recurrence === "none")) ctx.addIssue({ code: "custom", path: ["recurrence"], message: "Defina uma periodicidade para fontes recorrentes." });
+    if (v.expected_cents > 0 && !v.first_due_on) ctx.addIssue({ code: "custom", path: ["first_due_on"], message: "Informe o primeiro vencimento." });
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as Db;
+    const db = context.supabase as unknown as Db;
     const workspaceId = await resolveWorkspace(db, context.userId);
-    const { data: row, error } = await db.from("finance_expense_sources")
-      .insert({ ...data, workspace_id: workspaceId, created_by: context.userId }).select("id").single();
+    const { data: id, error } = await db.rpc("finance_create_expense_source", {
+      p_workspace_id: workspaceId, p_source: data, p_request_id: crypto.randomUUID(),
+    });
     if (error) throw new Error("Não foi possível cadastrar a origem da despesa: " + error.message);
-    return row;
+    return { id: id as string };
   });
 
 export const createObligation = createServerFn({ method: "POST" })
@@ -425,6 +433,21 @@ export const reconcileFinanceMovement = createServerFn({ method: "POST" })
     if (error) throw new Error("Não foi possível conciliar os lançamentos: " + error.message);
     return { id: id as string };
   });
+
+export const generateFinanceRecurringSchedules = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = context.supabase as unknown as Db;
+    const workspaceId = await resolveWorkspace(db, context.userId);
+    const from = new Date().toISOString().slice(0, 10);
+    const to = new Date(Date.now() + 730 * 86400000).toISOString().slice(0, 10);
+    const { data, error } = await db.rpc("finance_generate_recurring_schedules", {
+      p_workspace_id: workspaceId, p_from: from, p_to: to,
+    });
+    if (error) throw new Error("Não foi possível atualizar as previsões recorrentes: " + error.message);
+    return { created: Number(data ?? 0) };
+  });
+
 
 export const getFinanceMovements = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
