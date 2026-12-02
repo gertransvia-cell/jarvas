@@ -748,7 +748,7 @@ export function JarvasFinanceWorkspace() {
       <TabsContent value="overview"><OverviewPanel data={data} /></TabsContent>
       <TabsContent value="accounts"><AccountPanel data={data} /></TabsContent>
       <TabsContent value="movements"><MovementPanel data={data} /></TabsContent>
-      <TabsContent value="receivables"><ReceivablesPanel data={data} /></TabsContent>
+      <TabsContent value="receivables"><RevenueWorkspace embedded mode="registration" asReceitas /></TabsContent>
       <TabsContent value="obligations"><ObligationsPanel data={data} /></TabsContent>
       <TabsContent value="cards"><CardsPanel data={data} /></TabsContent>
       <TabsContent value="loans"><LoansPanel data={data} /></TabsContent>
