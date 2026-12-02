@@ -16,9 +16,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AppShell } from "@/components/AppShell";
-import {
-  getFinances, type FinanceAccount,
-} from "@/lib/pluggy.functions";
+import { getOpenFinanceWallet, type OpenFinanceWalletAccount as FinanceAccount } from "@/lib/finance/open-finance.functions";
 import { getFinanceAccountProfiles, saveFinanceAccountProfile, recordClosedCardInvoice, syncProviderClosedCardInvoices } from "@/lib/finance/card-profile.functions";
 import { getAnnualYear } from "@/lib/finance/finance.functions";
 import { CardWallet } from "@/components/finance/CardWallet";
@@ -95,7 +93,7 @@ function Painel() {
     return () => sub.subscription.unsubscribe();
   }, [navigate]);
 
-  const fetchFin = useServerFn(getFinances);
+  const fetchFin = useServerFn(getOpenFinanceWallet);
 
   const q = useQuery({ queryKey: ["finances"], queryFn: () => fetchFin(), enabled: !!user });
   useEffect(() => {
