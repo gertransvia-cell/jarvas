@@ -171,9 +171,11 @@ export const registerContractDocument=createServerFn({method:"POST"}).middleware
     const {data:objects,error:storageError}=await db.storage.from("contract-documents").list(folder,{search:filename,limit:10});
     const stored=objects?.find((item:{name:string})=>item.name===filename) as {name:string;metadata?:Record<string,unknown>}|undefined;
     if(storageError||!stored) throw new Error("O arquivo não foi localizado no Storage.");
-    const actualSize=Number(stored.metadata?.size??data.size_bytes);
-    const actualMime=String(stored.metadata?.mimetype??data.mime_type);
-    if(actualSize!==data.size_bytes||actualMime!==data.mime_type) throw new Error("Os metadados do arquivo não correspondem ao envio informado.");
+    const actualSize=Number(stored.metadata?.size);
+    const actualMime=String(stored.metadata?.mimetype??"");
+    if(!Number.isFinite(actualSize)||actualSize!==data.size_bytes||actualMime!==data.mime_type) {
+      throw new Error("Os metadados verificados no Storage não correspondem ao envio informado.");
+    }
     const {data:document,error}=await db.from("contract_documents").insert({
       workspace_id:workspaceId,contract_id:data.contract_id,amendment_id:data.amendment_id??null,storage_path:data.storage_path,
       original_name:data.original_name,mime_type:data.mime_type,size_bytes:data.size_bytes,
