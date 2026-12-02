@@ -77,3 +77,20 @@
 - Movimentos postados/liquidados são imutáveis. Correções devem usar movimento compensatório, preservando a trilha histórica.
 - Projeções mensais devem consolidar obrigações e faturas, abatendo sobreposições somente quando houver vínculo explícito.
 - Conexões Open Finance são armazenadas no escopo do workspace. Credenciais Pluggy ficam acessíveis apenas ao `service_role`; desconectar uma instituição preserva o histórico importado.
+
+
+## Regras do módulo financeiro nativo
+
+- O schema financeiro oficial é composto por tabelas `finance_*` com `workspace_id`; nunca reintroduzir as tabelas pessoais legadas como fonte de verdade.
+- O Financeiro Geral reúne carteiras/contas, cartões, receitas, contratos de venda, parcelas, despesas/obrigações, empréstimos, movimentos e Open Finance.
+- Todo movimento deve preservar origem e destino: contas, cartão, pessoa/empresa, rótulo, módulo e entidade de origem sempre que aplicável.
+- Receitas de contrato usam `finance_sales_contracts`, `finance_receivables` e `finance_receipt_events`. Preservar planos por quantidade ou valor, remanescente na primeira/última parcela, juros, multa, índice de correção, renegociação, descontos, pagamentos parciais e histórico.
+- Cálculos de IPCA/IGP-M devem usar séries oficiais do Banco Central; taxa manual só quando explicitamente escolhida. O servidor recalcula e valida a taxa antes de gravar.
+- Recebimentos, pagamentos, liquidações de empréstimos e conciliações são operações atômicas via RPC validada. Não conceder INSERT direto nas tabelas de eventos financeiros.
+- Ajustes de recebíveis registram histórico imutável; descontos negociados reduzem o principal em aberto sem apagar o valor original do contrato.
+- Documentos financeiros ficam no bucket privado `finance-documents`, com caminhos e metadados vinculados ao workspace e ao contrato/parcela.
+- Contas e cartões podem ser cadastrados manualmente ou sincronizados via Pluggy/Open Finance. A sincronização deve ser idempotente e nunca duplicar lançamentos.
+- Conciliação Open Finance deve relacionar cada transação externa a um ou mais movimentos internos, com alocação auditada e opção de desvinculação por RPC.
+- Projeção de faturas: faturas confirmadas substituem a projeção de parcelas do mesmo cartão/período; não somar as duas fontes. Obrigações vinculadas à fatura também são abatidas para evitar dupla contagem.
+- As views `finance_monthly_receivables` e `finance_monthly_commitments` são a base de leitura da previsão financeira e do futuro módulo orçamentário. O módulo orçamentário consome esses dados; não deve alterar os registros financeiros.
+- Não aplicar migrações legadas do Lovable. Toda evolução financeira deve ser uma migração nova, revisada e versionada no GitHub antes da aplicação ao Supabase.
