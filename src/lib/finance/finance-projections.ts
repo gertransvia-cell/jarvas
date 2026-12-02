@@ -171,3 +171,85 @@ export function combineMonthlyCommitments(
     totalCents: value.obligationsCents + value.cardsCents,
   })).sort((a, b) => a.period.localeCompare(b.period));
 }
+
+export type ProviderInstallmentInput = {
+  id: string;
+  description: string;
+  amountCents: number;
+  period: string;
+  installmentNumber: number | null;
+  totalInstallments: number | null;
+};
+
+export type ProviderInstallmentProjection = {
+  providerTransactionId: string;
+  installmentNumber: number;
+  totalInstallments: number;
+  period: string;
+  dueOn: string;
+  amountCents: number;
+};
+
+/** Builds current/future installment rows from provider evidence without duplicating consecutive snapshots of the same purchase. */
+export function projectProviderInstallmentRows(
+  transactions: ProviderInstallmentInput[],
+  dueDay: number,
+): ProviderInstallmentProjection[] {
+  if (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) throw new Error("Dia de vencimento inválido.");
+  const groups = new Map<string, ProviderInstallmentInput[]>();
+  for (const tx of transactions) {
+    if (!tx.installmentNumber || !tx.totalInstallments || tx.totalInstallments <= 1
+      || tx.installmentNumber > tx.totalInstallments || tx.totalInstallments > 120) continue;
+    assertPeriod(tx.period);
+    assertCents(tx.amountCents);
+    if (tx.amountCents <= 0 || !tx.id) continue;
+    const description = tx.description.trim().toLowerCase()
+      .replace(/\b\d{1,3}\s*\/\s*\d{1,3}\b/g, "")
+      .replace(/\s+/g, " ");
+    const key = `${description}:${tx.amountCents}:${tx.totalInstallments}`;
+    groups.set(key, [...(groups.get(key) ?? []), tx]);
+  }
+
+  const output: ProviderInstallmentProjection[] = [];
+  for (const group of groups.values()) {
+    const byNumber = new Map<number, ProviderInstallmentInput[]>();
+    for (const tx of group) {
+      const n = tx.installmentNumber!;
+      const rows = byNumber.get(n) ?? [];
+      if (!rows.some(row => row.id === tx.id)) rows.push(tx);
+      byNumber.set(n, rows);
+    }
+    const duplicateCount = Math.max(...[...byNumber.values()].map(rows => rows.length));
+    const slots: ProviderInstallmentInput[][] = Array.from({ length: duplicateCount }, () => []);
+    for (const rows of byNumber.values()) {
+      rows.sort((a, b) => b.period.localeCompare(a.period) || b.id.localeCompare(a.id));
+      rows.forEach((tx, index) => slots[index]?.push(tx));
+    }
+    for (const slot of slots) {
+      slot.sort((a, b) => (b.installmentNumber ?? 0) - (a.installmentNumber ?? 0)
+        || b.period.localeCompare(a.period) || b.id.localeCompare(a.id));
+      const latest = slot[0];
+      if (!latest) continue;
+      const start = latest.installmentNumber!;
+      for (let n = start; n <= latest.totalInstallments!; n++) {
+        const [year, month] = latest.period.split("-").map(Number);
+        const monthIndex = month! - 1 + n - start;
+        const dueYear = year! + Math.floor(monthIndex / 12);
+        const dueMonth = monthIndex % 12 + 1;
+        const lastDay = new Date(Date.UTC(dueYear, dueMonth, 0, 12)).getUTCDate();
+        const dueOn = `${dueYear}-${String(dueMonth).padStart(2, "0")}-${String(Math.min(dueDay, lastDay)).padStart(2, "0")}`;
+        output.push({
+          providerTransactionId: latest.id,
+          installmentNumber: n,
+          totalInstallments: latest.totalInstallments!,
+          period: dueOn.slice(0, 7),
+          dueOn,
+          amountCents: latest.amountCents,
+        });
+      }
+    }
+  }
+  return output.sort((a, b) => a.period.localeCompare(b.period)
+    || a.providerTransactionId.localeCompare(b.providerTransactionId)
+    || a.installmentNumber - b.installmentNumber);
+}
