@@ -165,9 +165,9 @@ create table public.extra_income_expenses (
   updated_at timestamptz not null default now(),
   unique (workspace_id, id),
   foreign key (workspace_id, shift_id)
-    references public.extra_income_shifts(workspace_id, id) on delete set null,
+    references public.extra_income_shifts(workspace_id, id) on delete set null (shift_id),
   foreign key (workspace_id, vehicle_id)
-    references public.extra_income_vehicles(workspace_id, id) on delete set null
+    references public.extra_income_vehicles(workspace_id, id) on delete set null (vehicle_id)
 );
 
 create table public.extra_income_files (
@@ -236,18 +236,56 @@ begin
       'create policy %I on public.%I for insert to authenticated with check (private.has_workspace_permission(workspace_id, ''extra_income.write'') and created_by = (select auth.uid()))',
       t || '_insert', t
     );
-    execute format(
-      'create policy %I on public.%I for update to authenticated using (private.has_workspace_permission(workspace_id, ''extra_income.write'')) with check (private.has_workspace_permission(workspace_id, ''extra_income.write''))',
-      t || '_update', t
-    );
-    execute format(
-      'create policy %I on public.%I for delete to authenticated using (private.has_workspace_permission(workspace_id, ''extra_income.write''))',
-      t || '_delete', t
-    );
-    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    if t <> 'extra_income_earning_payments' then
+      execute format(
+        'create policy %I on public.%I for update to authenticated using (private.has_workspace_permission(workspace_id, ''extra_income.write'')) with check (private.has_workspace_permission(workspace_id, ''extra_income.write''))',
+        t || '_update', t
+      );
+      execute format(
+        'create policy %I on public.%I for delete to authenticated using (private.has_workspace_permission(workspace_id, ''extra_income.write''))',
+        t || '_delete', t
+      );
+      execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    else
+      execute format('grant select, insert on public.%I to authenticated', t);
+    end if;
   end loop;
 end
 $policies$;
+
+create or replace function private.validate_extra_income_payment()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+declare
+  v_amount bigint;
+  v_paid bigint;
+begin
+  select e.amount_cents into v_amount
+  from public.extra_income_earnings e
+  where e.workspace_id = new.workspace_id and e.id = new.earning_id
+  for update;
+
+  if not found then
+    raise exception 'Earning does not exist in this workspace';
+  end if;
+
+  select coalesce(sum(p.amount_cents), 0) into v_paid
+  from public.extra_income_earning_payments p
+  where p.workspace_id = new.workspace_id and p.earning_id = new.earning_id;
+
+  if v_paid + new.amount_cents > v_amount then
+    raise exception 'Recorded payments exceed the earning amount';
+  end if;
+
+  return new;
+end;
+$function$;
+
+create trigger extra_income_earning_payments_validate
+before insert on public.extra_income_earning_payments
+for each row execute function private.validate_extra_income_payment();
 
 create trigger extra_income_vehicles_touch_updated_at
 before update on public.extra_income_vehicles
@@ -327,7 +365,7 @@ values (
   10485760,
   array['application/pdf','image/jpeg','image/png','image/webp']
 )
-on conflict (id) do nothing;
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
 create policy extra_income_files_storage_read
 on storage.objects for select to authenticated
