@@ -50,7 +50,7 @@ export const getFinanceDashboard = createServerFn({ method: "GET" })
       db.from("finance_card_invoice_projection").select("*").eq("workspace_id", workspaceId).order("period"),
       db.from("finance_monthly_commitments").select("*").eq("workspace_id", workspaceId).order("period"),
       db.from("finance_monthly_receivables").select("*").eq("workspace_id", workspaceId).order("period"),
-      db.from("finance_provider_items").select("id,provider,connection_name,connection_slot,status,last_sync_at,last_error").eq("workspace_id", workspaceId),
+      db.from("finance_provider_items").select("id,provider,external_item_id,connection_name,connection_slot,status,last_sync_at,last_error").eq("workspace_id", workspaceId),
       db.from("finance_receivable_balances").select("*").eq("workspace_id", workspaceId).order("due_on").limit(300),
       db.from("finance_obligation_balances").select("*").eq("workspace_id", workspaceId).order("due_on").limit(300),
       db.from("finance_sales_contracts").select("id,title,buyer_name,total_cents,down_payment_cents,installment_count,status,signed_on").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(100),
