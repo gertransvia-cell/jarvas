@@ -18,6 +18,15 @@ import { createExtraIncomeEarning, createExtraIncomeExpense, getExtraIncomeData,
 export const Route = createFileRoute("/renda-extra")({ ssr: false, component: ExtraIncomePage });
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 const monthStart = () => today().slice(0, 8) + "01";
+const localDateTimeNow = () => {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+const toLocalDateTime = (value: string | null) => {
+  if (!value) return "";
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
 const money = (value: string) => brlToCents(value || "0");
 
 function ExtraIncomePage() {
@@ -44,7 +53,7 @@ function ExtraIncomePage() {
   const [vehicle, setVehicle] = useState({ name: "", vehicle_type: "car", brand: "", model: "", model_year: "", plate: "", acquisition: "0,00", residual: "0,00", lifetime: "150000", annual_km: "15000", fuel_consumption: "", fuel_price: "", notes: "" });
   const [costItem, setCostItem] = useState({ vehicle_id: "", name: "", cost_type: "fixed_annual", amount: "0,00", interval_km: "10000", annual_amount: "0,00", notes: "" });
   const [earning, setEarning] = useState({ shift_id: "", earning_type: "bonus", description: "", amount: "0,00", occurred_on: today() });
-  const [payment, setPayment] = useState({ earning_id: "", amount: "0,00", paid_at: new Date().toISOString().slice(0,16), payment_reference: "", idempotency_key: crypto.randomUUID() });
+  const [payment, setPayment] = useState({ earning_id: "", amount: "0,00", paid_at: localDateTimeNow(), payment_reference: "", idempotency_key: crypto.randomUUID() });
   const [expense, setExpense] = useState({ expense_date: today(), category: "fuel", description: "", amount: "0,00", payment_method: "pix", shift_id: "", notes: "" });
   const workspacesQuery = useQuery({ queryKey: ["extra-income-workspaces"], queryFn: () => listWorkspaces(), enabled: !!user });
   const activeWorkspaceId = workspaceId || (workspacesQuery.data?.length === 1 ? workspacesQuery.data[0].id : "");
@@ -89,7 +98,7 @@ function ExtraIncomePage() {
     setCostItemId(null); setPlatformForm({ id: "", name: "" });
     setCostItem({ vehicle_id: "", name: "", cost_type: "fixed_annual", amount: "0,00", interval_km: "10000", annual_amount: "0,00", notes: "" });
     setEarning({ shift_id: "", earning_type: "bonus", description: "", amount: "0,00", occurred_on: today() });
-    setPayment({ earning_id: "", amount: "0,00", paid_at: new Date().toISOString().slice(0,16), payment_reference: "", idempotency_key: crypto.randomUUID() });
+    setPayment({ earning_id: "", amount: "0,00", paid_at: localDateTimeNow(), payment_reference: "", idempotency_key: crypto.randomUUID() });
     setExpense({ expense_date: today(), category: "fuel", description: "", amount: "0,00", payment_method: "pix", shift_id: "", notes: "" });
   }
   const shiftMap = new Map((data?.shifts ?? []).map((s: any) => [s.id, s]));
@@ -134,7 +143,7 @@ function ExtraIncomePage() {
               <div className="sm:col-span-2 lg:col-span-4"><Label>Observações</Label><Input value={shift.notes} onChange={e=>setShift(v=>({...v,notes:e.target.value}))}/></div>
               <div className="sm:col-span-2 lg:col-span-4"><Button type="submit" disabled={shiftMutation.isPending}><Plus className="mr-2 size-4"/>{shiftId?"Salvar alterações":"Salvar jornada"}</Button>{shiftId&&<Button type="button" variant="outline" onClick={()=>setShiftId(null)}>Cancelar edição</Button>}</div>
             </form></CardContent></Card>
-            <Card><CardHeader><CardTitle>Jornadas recentes</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Descrição</TableHead><TableHead>Situação</TableHead><TableHead>KM</TableHead><TableHead>Horas</TableHead></TableRow></TableHeader><TableBody>{(data?.shifts??[]).map((s:any)=><TableRow key={s.id}><TableCell>{s.service_date}</TableCell><TableCell>{s.title}</TableCell><TableCell>{s.status}</TableCell><TableCell>{s.total_km}</TableCell><TableCell>{s.hours_worked}</TableCell><TableCell><Button size="sm" variant="outline" onClick={()=>{setShiftId(s.id);setShift({title:s.title,service_date:s.service_date,platform_id:s.platform_id??"",vehicle_id:s.vehicle_id??"",status:s.status as "planned"|"in_progress"|"completed"|"cancelled",total_km:String(s.total_km),paid_km:String(s.paid_km),hours_worked:String(s.hours_worked),packages_count:String(s.packages_count),stops_count:String(s.stops_count),gross:"0,00",started_at:s.started_at?new Date(s.started_at).toISOString().slice(0,16):"",ended_at:s.ended_at?new Date(s.ended_at).toISOString().slice(0,16):"",notes:s.notes??""});setTab("shifts");}}><Pencil className="size-3"/></Button></TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
+            <Card><CardHeader><CardTitle>Jornadas recentes</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Descrição</TableHead><TableHead>Situação</TableHead><TableHead>KM</TableHead><TableHead>Horas</TableHead></TableRow></TableHeader><TableBody>{(data?.shifts??[]).map((s:any)=><TableRow key={s.id}><TableCell>{s.service_date}</TableCell><TableCell>{s.title}</TableCell><TableCell>{s.status}</TableCell><TableCell>{s.total_km}</TableCell><TableCell>{s.hours_worked}</TableCell><TableCell><Button size="sm" variant="outline" onClick={()=>{setShiftId(s.id);setShift({title:s.title,service_date:s.service_date,platform_id:s.platform_id??"",vehicle_id:s.vehicle_id??"",status:s.status as "planned"|"in_progress"|"completed"|"cancelled",total_km:String(s.total_km),paid_km:String(s.paid_km),hours_worked:String(s.hours_worked),packages_count:String(s.packages_count),stops_count:String(s.stops_count),gross:"0,00",started_at:s.started_at?toLocalDateTime(s.started_at):"",ended_at:s.ended_at?toLocalDateTime(s.ended_at):"",notes:s.notes??""});setTab("shifts");}}><Pencil className="size-3"/></Button></TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
           </TabsContent>
           <TabsContent value="earnings" className="space-y-4">
             <Card><CardHeader><CardTitle>Adicionar remuneração à jornada</CardTitle></CardHeader><CardContent><form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={e=>{e.preventDefault();earningMutation.mutate({shift_id:earning.shift_id,earning_type:earning.earning_type,description:earning.description,amount_cents:money(earning.amount),occurred_on:earning.occurred_on});}}>
