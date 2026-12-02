@@ -23,7 +23,7 @@
 
 ## Regras funcionais existentes a preservar
 
-- Pluggy (Open Finance) calls run only in server functions; per-user credential overrides live in server-only tables, falling back to environment variables. Secrets must never reach the browser.
+- Pluggy (Open Finance) calls run only in server functions; credentials are scoped to workspace in `finance_provider_credentials` and read only with server privileges, with environment-variable fallback where configured. Secrets must never reach the browser.
 - AppShell shares navigation between the desktop sidebar and a mobile Sheet drawer; close the drawer on navigation so every destination remains reachable.
 - The /despesas parent renders its monthly page only on an exact match and otherwise renders Outlet, so annual and installment child pages can display independently.
 - Revenue uses user-scoped records and transaction functions for receipts and contract creation; append-only receipt events preserve originals and audited corrections separately from expense history.
