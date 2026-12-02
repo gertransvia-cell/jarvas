@@ -144,20 +144,33 @@ export const syncProviderClosedCardInvoices = createServerFn({ method: "POST" })
 export const getConfirmedCardInvoiceLinks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    const workspaceId = await getActiveWorkspaceId(context.supabase, context.userId);
+    const db = context.supabase as any;
+    const { data: profiles, error: profileError } = await db.from("finance_account_profiles")
+      .select("account_id,annual_expense_id").eq("user_id", context.userId).not("annual_expense_id", "is", null);
+    if (profileError) { if (isMissingCardProfileTable(profileError)) return []; throw new Error(profileError.message); }
+    const linked = profiles ?? [];
+    if (!linked.length) return [];
+    const { data: cards, error: cardError } = await db.from("finance_cards").select("id,account_id")
+      .eq("workspace_id", workspaceId).in("account_id", linked.map((item:any)=>item.account_id));
+    if (cardError) throw new Error(cardError.message);
+    const accountByCard = new Map((cards ?? []).map((card:any)=>[card.id,card.account_id]));
+    const cardIds = (cards ?? []).map((card:any)=>card.id);
+    if (!cardIds.length) return [];
     const today = new Date();
     const earliest = new Date(today.getTime() - 62*86400000).toISOString().slice(0,10);
     const latest = new Date(today.getTime() + 31*86400000).toISOString().slice(0,10);
-    const { data, error } = await (context.supabase as any).from("finance_card_closed_invoices")
-      .select("account_id,annual_expense_id,period,amount_cents")
-      .eq("user_id", context.userId).gte("due_date",earliest).lte("due_date",latest);
+    const { data, error } = await db.from("finance_card_invoices").select("card_id,period,total_cents,due_on")
+      .eq("workspace_id", workspaceId).in("card_id", cardIds).neq("status","cancelled").gte("due_on",earliest).lte("due_on",latest);
     if (error) throw new Error(error.message);
-    return (data ?? []).filter((x:{annual_expense_id:string|null;period:string})=>x.annual_expense_id && /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(x.period))
-      .map((x:{account_id:string;annual_expense_id:string;period:string;amount_cents:number})=>({
-        card_id:x.account_id, liability_key:`annual:${x.annual_expense_id}:${Number(x.period.slice(5,7))}`,
-        amount_cents:Number(x.amount_cents),
-      })) as Array<{card_id:string;liability_key:string;amount_cents:number}>;
+    const annualByAccount = new Map(linked.map((item:any)=>[item.account_id,item.annual_expense_id]));
+    return (data ?? []).flatMap((invoice:any)=>{
+      const accountId = accountByCard.get(invoice.card_id) as string | undefined;
+      const annualExpenseId = accountId ? annualByAccount.get(accountId) as string | undefined : undefined;
+      if (!accountId || !annualExpenseId || !/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(invoice.period)) return [];
+      return [{ card_id: accountId, liability_key: `annual:${annualExpenseId}:${Number(invoice.period.slice(5,7))}`, amount_cents: Number(invoice.total_cents) }];
+    }) as Array<{card_id:string;liability_key:string;amount_cents:number}>;
   });
-
 /**
  * Prévia não destrutiva: somente parcelas futuras informadas pelo Open Finance.
  * Não altera annual_expense_months, faturas fechadas ou pagamentos.
