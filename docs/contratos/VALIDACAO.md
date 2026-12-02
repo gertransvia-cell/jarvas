@@ -22,4 +22,4 @@
 ## Ainda não atestado
 - Upload binário e download por URL assinada executados pela Storage API real.
 - Isolamento ponta a ponta entre duas contas/workspaces reais (o projeto tem apenas um usuário e um workspace ativo no momento).
-- CI completo no último commit após a regeneração final dos tipos (execução em andamento na última consulta).
+- CI completo aprovado no commit `e7e58bd` após regeneração dos tipos e correção da seleção explícita de workspace na Agenda.
