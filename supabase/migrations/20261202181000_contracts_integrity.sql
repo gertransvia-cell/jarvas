@@ -54,7 +54,6 @@ $$;
 create trigger contracts_event_after_insert
   after insert on public.contracts
   for each row execute function private.write_contract_event();
-drop trigger contracts_event_after_status_update on public.contracts;
 create trigger contracts_event_after_update
   after update on public.contracts
   for each row when (old.* is distinct from new.*)
