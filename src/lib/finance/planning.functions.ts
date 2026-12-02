@@ -15,7 +15,8 @@ async function workspace(ctx: Ctx) {
   if (error || !data?.[0]?.workspace_id) throw new Error("Workspace ativo não encontrado.");
   return data[0].workspace_id as string;
 }
-function nextMonth(value: string) { const [year, month] = value.split("-").map(Number); return month === 12 ? String(year + 1) + "-01" : String(year) + "-" + String(month + 1).padStart(2, "0"); }\nfunction check<T>(result: { data: T; error: { message: string } | null }, label: string): T {
+function nextMonth(value: string) { const [year, month] = value.split("-").map(Number); return month === 12 ? String(year + 1) + "-01" : String(year) + "-" + String(month + 1).padStart(2, "0"); }
+function check<T>(result: { data: T; error: { message: string } | null }, label: string): T {
   if (result.error) throw new Error(label + ": " + result.error.message);
   return result.data;
 }
@@ -39,12 +40,18 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" }).middlewar
       db.from("finance_cards").select("id,account_id,brand,credit_limit_cents,is_active").eq("workspace_id", workspaceId).eq("is_active", true),
     ]);
     for (const [r, label] of [[income,"receitas"],[commitments,"compromissos"],[paidObligations,"baixas de obrigações"],[paidLoans,"baixas de empréstimos"],[manualMovements,"lançamentos diretos"],[categories,"categorias"],[subcategories,"subcategorias"],[forecasts,"previsões"],[benefits,"benefícios"],[benefitCategories,"vínculos de benefícios"],[movements,"movimentos de benefícios"],[creditUses,"uso de crédito"],[contracts,"contratos"],[cardProjection,"projeção de cartões"],[cards,"cartões"]] as any[]) check(r,label);
-    const incomeRows = [\n      ...(income.data ?? []).map((r:any) => ({ sourceKey:"finance-receivable:"+r.period, period:r.period, expectedCents:Number(r.expected_cents??0), receivedCents:Number(r.received_cents??0), confidence:"confirmed", incomeType:"variable" })),\n      ...(manualMovements.data ?? []).filter((r:any)=>r.movement_type==="income").map((r:any)=>({sourceKey:"finance-manual-income:"+r.id,period:String(r.occurred_at).slice(0,7),expectedCents:r.status==="planned"||r.status==="pending"?Number(r.amount_cents):0,receivedCents:r.status==="posted"||r.status==="settled"?Number(r.amount_cents):0,receivedPeriod:String(r.settled_at??r.occurred_at).slice(0,7),confidence:"confirmed" as const,incomeType:"variable" as const})),\n    ];
-    const obligationRows = [\n      ...(commitments.data ?? []).map((r:any) => ({ sourceKey:"finance-commitments:"+r.period, period:r.period, expectedCents:Number(r.total_commitments_cents??0), paidCents:null })),\n      ...(paidObligations.data ?? []).map((r:any) => ({ sourceKey:"finance-obligation-paid:"+r.id, period:String(r.due_on).slice(0,7), expectedCents:0, paidCents:Number(r.paid_cents??0), paidPeriod:String(r.due_on).slice(0,7) })),\n      ...(paidLoans.data ?? []).map((r:any) => ({ sourceKey:"finance-loan-paid:"+r.id, period:String(r.due_on).slice(0,7), expectedCents:0, paidCents:Number(r.paid_principal_cents??0)+Number(r.paid_interest_cents??0)+Number(r.paid_fees_cents??0), paidPeriod:String(r.due_on).slice(0,7) })),\n      ...(manualMovements.data ?? []).filter((r:any)=>r.movement_type==="expense"&&(r.status==="posted"||r.status==="settled")).map((r:any)=>({sourceKey:"finance-manual-expense:"+r.id,period:String(r.occurred_at).slice(0,7),expectedCents:0,paidCents:Number(r.amount_cents),paidPeriod:String(r.settled_at??r.occurred_at).slice(0,7)})),\n    ];
+    const incomeRows = [
+      ...(income.data ?? []).map((r:any) => ({ sourceKey:"finance-receivable:"+r.period, period:r.period, expectedCents:Number(r.expected_cents??0), receivedCents:Number(r.received_cents??0), confidence:"confirmed" as const, incomeType:"variable" as const })),
+      ...(manualMovements.data ?? []).filter((r:any)=>r.movement_type==="income").map((r:any)=>({sourceKey:"finance-manual-income:"+r.id,period:String(r.occurred_at).slice(0,7),expectedCents:r.status==="planned"||r.status==="pending"?Number(r.amount_cents):0,receivedCents:r.status==="posted"||r.status==="settled"?Number(r.amount_cents):0,receivedPeriod:String(r.settled_at??r.occurred_at).slice(0,7),confidence:"confirmed" as const,incomeType:"variable" as const})),
+    ];
+    const obligationRows = [
+      ...(commitments.data ?? []).map((r:any) => ({ sourceKey:"finance-commitments:"+r.period, period:r.period, expectedCents:Number(r.total_commitments_cents??0), paidCents:null })),
+      ...(paidObligations.data ?? []).map((r:any) => ({ sourceKey:"finance-obligation-paid:"+r.id, period:String(r.due_on).slice(0,7), expectedCents:0, paidCents:Number(r.paid_cents??0), paidPeriod:String(r.due_on).slice(0,7) })),
+      ...(paidLoans.data ?? []).map((r:any) => ({ sourceKey:"finance-loan-paid:"+r.id, period:String(r.due_on).slice(0,7), expectedCents:0, paidCents:Number(r.paid_principal_cents??0)+Number(r.paid_interest_cents??0)+Number(r.paid_fees_cents??0), paidPeriod:String(r.due_on).slice(0,7) })),
+      ...(manualMovements.data ?? []).filter((r:any)=>r.movement_type==="expense"&&(r.status==="posted"||r.status==="settled")).map((r:any)=>({sourceKey:"finance-manual-expense:"+r.id,period:String(r.occurred_at).slice(0,7),expectedCents:0,paidCents:Number(r.amount_cents),paidPeriod:String(r.settled_at??r.occurred_at).slice(0,7)})),
+    ];
     const eligible = new Map<string,string[]>();
     for (const r of benefitCategories.data ?? []) eligible.set(r.benefit_id,[...(eligible.get(r.benefit_id)??[]),r.category_id]);
-    const periods = new Set<string>([...incomeRows.map((r:any)=>r.period),...obligationRows.map((r:any)=>r.period)]);
-    for (let p=data.fromPeriod; p<=data.toPeriod; ) { periods.add(p); const [y,m]=p.split("-").map(Number); p=m===12?String(y+1)+"-01":String(y)+"-"+String(m+1).padStart(2,"0"); }
     const cardProfiles=(cards.data??[]).map((c:any)=>({account_id:c.account_id,display_name:c.brand??"Cartão",card_brand:c.brand}));
     const cardSnapshots=(cardProjection.data??[]).map((c:any)=>({account_id:c.card_id,period:c.period,total_limit_cents:null,used_limit_cents:null,available_limit_cents:null,captured_at:c.period}));
     return {
