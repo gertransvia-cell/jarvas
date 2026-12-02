@@ -115,14 +115,14 @@ create table public.contract_documents (
 
 create or replace function private.guard_contract_document_path()
 returns trigger language plpgsql set search_path = ''
-as $
+as $$$
 begin
   if new.storage_path not like new.workspace_id::text || '/' || new.created_by::text || '/' || new.contract_id::text || '/%' then
     raise exception 'Invalid contract document storage path';
   end if;
   return new;
 end;
-$;
+$$;
 create trigger contract_document_path_guard before insert on public.contract_documents
 for each row execute function private.guard_contract_document_path();
 
@@ -158,7 +158,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 create trigger contracts_identity_guard before update on public.contracts
 for each row execute function private.guard_contract_identity();
 create trigger contract_obligations_identity_guard before update on public.contract_obligations
