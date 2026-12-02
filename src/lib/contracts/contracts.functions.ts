@@ -36,20 +36,23 @@ export const getContracts=createServerFn({method:"POST"}).middleware([requireSup
     if(error) throw new Error(error.message);
     return rows??[];
   });
-const contractSchema=z.object({workspace_id:uuid,workspace_id:uuid,
+const contractFields=z.object({
   code:z.string().trim().min(1).max(40),title:z.string().trim().min(1).max(200),
   contract_type:z.enum(["service","supply","lease","employment","partnership","sale","loan","confidentiality","other"]),
-  status:z.enum(["draft","review","pending_signature","active"]),
+  status:z.enum(["draft","review","pending_signature","active","suspended","fulfilled","terminated","expired","archived"]),
   object_description:z.string().max(10000).default(""),summary:z.string().max(5000).default(""),
   total_value_cents:z.number().int().nonnegative().max(9_999_999_999_999).nullable(),
   signed_on:date,starts_on:date,ends_on:date,auto_renew:z.boolean(),renewal_period_months:z.number().int().min(1).max(120).nullable(),
   notice_days:z.number().int().min(0).max(3650),terminated_on:date,termination_reason:z.string().max(3000).default("")
-}).superRefine((v,ctx)=>{
+});
+const validateContractFields=(v:{starts_on:string|null;ends_on:string|null;status:string;signed_on:string|null;terminated_on:string|null;termination_reason:string;auto_renew:boolean;renewal_period_months:number|null},ctx:z.RefinementCtx)=>{
   if(v.starts_on&&v.ends_on&&v.ends_on<v.starts_on) ctx.addIssue({code:"custom",path:["ends_on"],message:"A data final não pode anteceder o início."});
   if(v.status==="active"&&!v.signed_on) ctx.addIssue({code:"custom",path:["signed_on"],message:"Contrato ativo exige data de assinatura."});
   if(v.status==="terminated"&&(!v.terminated_on||!v.termination_reason.trim())) ctx.addIssue({code:"custom",path:["terminated_on"],message:"Rescisão exige data e motivo."});
   if(v.auto_renew&&!v.renewal_period_months) ctx.addIssue({code:"custom",path:["renewal_period_months"],message:"Informe o período de renovação."});
-});
+};
+const contractSchema=z.object({workspace_id:uuid}).merge(contractFields.extend({status:z.enum(["draft","review","pending_signature","active"])})).superRefine(validateContractFields);
+const contractUpdateSchema=z.object({workspace_id:uuid,id:uuid}).merge(contractFields).superRefine(validateContractFields);
 export const saveContract=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
   .inputValidator((v:unknown)=>contractSchema.parse(v))
   .handler(async({data,context})=>{
@@ -61,8 +64,7 @@ export const saveContract=createServerFn({method:"POST"}).middleware([requireSup
   });
 
 
-const partySchema=z.object({workspace_id:uuid,
-  workspace_id:uuid,contract_id:uuid,
+const partySchema=z.object({workspace_id:uuid,contract_id:uuid,
   contact_id:uuid.nullable().optional(),
   party_role:z.enum(["contracting_party","contracted_party","witness","guarantor","intervenor","other"]),
   display_name:z.string().trim().min(1).max(200).optional(),
@@ -93,8 +95,7 @@ export const addContractParty=createServerFn({method:"POST"}).middleware([requir
     return party;
   });
 
-const obligationSchema=z.object({workspace_id:uuid,
-  workspace_id:uuid,contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().max(5000).default(""),
+const obligationSchema=z.object({workspace_id:uuid,contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().max(5000).default(""),
   due_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v+"T00:00:00.000Z").toISOString().slice(0,10)===v),status:z.enum(["pending","in_progress","completed","waived"]).default("pending"),
   responsible_user_id:uuid.nullable().optional(),reminder_days:z.array(z.number().int().min(0).max(3650)).max(20).default([30,15,7,3,1]),
 });
@@ -119,8 +120,7 @@ export const saveContractObligation=createServerFn({method:"POST"}).middleware([
   });
 
 
-const amendmentSchema=z.object({workspace_id:uuid,
-  workspace_id:uuid,contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().trim().min(1).max(10000),
+const amendmentSchema=z.object({workspace_id:uuid,contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().trim().min(1).max(10000),
   effective_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v+"T00:00:00.000Z").toISOString().slice(0,10)===v),value_delta_cents:z.number().int().nullable().optional(),
   terms_snapshot:z.record(z.string(),z.unknown()).default({}),
 });
@@ -245,7 +245,7 @@ export const updateContractStatus=createServerFn({method:"POST"}).middleware([re
 
 
 export const updateContract=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
-  .inputValidator((v:unknown)=>z.object({workspace_id:uuid,id:uuid}).merge(contractSchema.omit({workspace_id:true})).parse(v))
+  .inputValidator((v:unknown)=>contractUpdateSchema.parse(v))
   .handler(async({data,context})=>{
     const {db,workspaceId,userId}=await workspaceContext(context,data.workspace_id);
     const {id,...fields}=data;
