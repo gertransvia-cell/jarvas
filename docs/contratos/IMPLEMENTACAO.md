@@ -21,7 +21,7 @@ O Financeiro já possui contratos de venda, recebíveis, parcelas e eventos de r
 - [x] CRUD/RPC e políticas RLS exercitados com role `authenticated` e claims do Owner em transação revertida; incluídos contrato, parte, obrigação, aditivo e teste da policy de INSERT do bucket privado.
 - [x] Verificados privilégios: INSERT direto em aditivos/eventos e DELETE direto em eventos não concedidos; permissão em workspace inexistente negada.
 - [ ] Teste ponta a ponta do Storage via API (upload binário e download por URL assinada) e isolamento entre dois workspaces/contas reais.
-- [ ] Build, lint, testes e CI aprovados no último commit (execução em andamento durante a atualização deste documento).
+- [x] Build, lint, testes e CI aprovados no commit `e7e58bd` após os ajustes finais de seleção de workspace na Agenda.
 - [x] Tipos Supabase regenerados a partir do schema oficial após as migrações e atualizados nos arquivos gerados.
 
 ## Verificações obrigatórias
