@@ -20,18 +20,19 @@ O Financeiro já possui contratos de venda, recebíveis, parcelas e eventos de r
 - [x] Auditoria transacional para inclusão/edição de contratos, partes, obrigações, aditivos e documentos.
 - [x] CRUD/RPC e políticas RLS exercitados com role `authenticated` e claims do Owner em transação revertida; incluídos contrato, parte, obrigação, aditivo e teste da policy de INSERT do bucket privado.
 - [x] Verificados privilégios: INSERT direto em aditivos/eventos e DELETE direto em eventos não concedidos; permissão em workspace inexistente negada.
-- [ ] Teste ponta a ponta do Storage via API (upload binário e download por URL assinada) e isolamento entre dois workspaces/contas reais.
-- [x] Build, lint, testes e CI aprovados no commit `e7e58bd` após os ajustes finais de seleção de workspace na Agenda.
+- [ ] Teste ponta a ponta do Storage via API (upload binário e download por URL assinada) e isolamento entre duas contas/workspaces reais; o ambiente conectado possui apenas um usuário e um workspace ativo.
+- [x] Build, lint, testes e CI aprovados no commit `8a4cb30` após os ajustes finais de seleção de workspace na Agenda.
+- [x] Índices adicionados para todas as 26 chaves estrangeiras do módulo; verificação SQL confirmou zero FK contratuais sem índice.
 - [x] Tipos Supabase regenerados a partir do schema oficial após as migrações e atualizados nos arquivos gerados.
 
-## Verificações obrigatórias
-1. Confirmar migração e permissões no Supabase oficial.
-2. Validar RLS com usuários de workspaces diferentes e múltiplos workspaces.
-3. Confirmar que vínculo financeiro não cria cópia de parcelas/recebimentos.
-4. Confirmar imutabilidade de aditivos e eventos.
-5. Testar upload/download e bloqueio de acesso cruzado no bucket privado.
-6. Validar obrigações e alertas na Agenda.
-7. Executar lint, testes e build no CI.
+## Verificações e limites
+1. Migrações e permissões conferidas no Supabase oficial.
+2. RLS validada sob `authenticated`, incluindo subject sem membership; teste real com duas contas ainda depende de uma segunda conta ativa.
+3. O módulo referencia `finance_sales_contract_id` sem criar cópias de parcelas ou recebimentos.
+4. Aditivos e eventos protegidos contra escrita direta; auditoria transacional verificada.
+5. Policy de Storage validada no PostgreSQL; upload binário/download assinado ainda precisam de execução pela Storage API.
+6. Agenda consulta diretamente obrigações e datas contratuais.
+7. CI do módulo passou; o novo commit de índices terá CI próprio.
 
 
 ## Regras herdadas da Agenda
@@ -53,7 +54,8 @@ O Financeiro já possui contratos de venda, recebíveis, parcelas e eventos de r
 
 ## Evidência de aplicação
 - Projeto Supabase: `jarvas-production` (`kbuzlkpherapzatdyydb`), PostgreSQL 17, status `ACTIVE_HEALTHY`.
-- Migrações aplicadas: `extra_income_payment_idempotency`, `contracts_management`, `contracts_integrity` e `contracts_workflows`.
-- Verificação pós-aplicação: seis tabelas de contratos, 13 políticas RLS nas tabelas contratuais, bucket `contract-documents` privado, 17 triggers contratuais e RPC `add_contract_amendment` presentes.
-- Testes SQL foram executados com `SET LOCAL ROLE authenticated` e claims do usuário Owner dentro de transações revertidas; nenhum registro de teste foi mantido.
-- Limites da evidência: não foi executado upload binário/download assinado real pela Storage API nem teste com uma segunda conta/workspace real.
+- Migrações aplicadas: `extra_income_payment_idempotency`, `contracts_management`, `contracts_integrity`, `contracts_workflows` e `contracts_foreign_key_indexes`.
+- Confirmadas seis tabelas, 13 políticas RLS, bucket privado, 17 triggers e RPC `add_contract_amendment`.
+- Confirmadas 26/26 FKs contratuais cobertas por índices após a migração adicional.
+- Testes SQL executados com role `authenticated` e claims do Owner em transações revertidas; nenhum dado de teste permaneceu.
+- Pendências: upload/download binário pela Storage API e teste com duas contas reais.
