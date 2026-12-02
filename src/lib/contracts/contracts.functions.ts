@@ -94,8 +94,6 @@ export const addContractParty=createServerFn({method:"POST"}).middleware([requir
       ...snapshot,notes:data.notes??"",created_by:userId,
     }).select("*").single();
     if(error) throw new Error(error.message);
-    const ev=await db.from("contract_events").insert({workspace_id:workspaceId,contract_id:data.contract_id,event_type:"updated",summary:"Parte adicionada: "+snapshot.display_name,created_by:userId});
-    if(ev.error) throw new Error(ev.error.message);
     return party;
   });
 
@@ -121,8 +119,6 @@ export const saveContractObligation=createServerFn({method:"POST"}).middleware([
       completed_at:completed?new Date().toISOString():null,completed_by:completed?userId:null,
     }).select("*").single();
     if(error) throw new Error(error.message);
-    const ev=await db.from("contract_events").insert({workspace_id:workspaceId,contract_id:data.contract_id,event_type:completed?"obligation_completed":"updated",summary:"Obrigação adicionada: "+data.title,created_by:userId});
-    if(ev.error) throw new Error(ev.error.message);
     return obligation;
   });
 
@@ -188,8 +184,6 @@ export const registerContractDocument=createServerFn({method:"POST"}).middleware
       document_type:data.document_type,created_by:userId,
     }).select("*").single();
     if(error) throw new Error(error.message);
-    const ev=await db.from("contract_events").insert({workspace_id:workspaceId,contract_id:data.contract_id,event_type:"document_added",summary:"Documento anexado: "+data.original_name,created_by:userId});
-    if(ev.error) throw new Error(ev.error.message);
     return document;
   });
 
@@ -216,11 +210,6 @@ export const updateContractObligation=createServerFn({method:"POST"}).middleware
       status:data.status,completed_at:completed?new Date().toISOString():null,completed_by:completed?userId:null,updated_by:userId,
     }).eq("workspace_id",workspaceId).eq("id",data.id).select("*").single();
     if(error) throw new Error(error.message);
-    if(data.status!==current.status){
-      const ev=await db.from("contract_events").insert({workspace_id:workspaceId,contract_id:current.contract_id,
-        event_type:completed?"obligation_completed":"updated",summary:"Obrigação atualizada: "+current.title+" · "+data.status,created_by:userId});
-      if(ev.error) throw new Error(ev.error.message);
-    }
     return updated;
   });
 
