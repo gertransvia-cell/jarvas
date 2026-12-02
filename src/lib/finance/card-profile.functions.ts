@@ -1,4 +1,4 @@
-import { projectCardInstallments } from "./card-installment-forecast";
+import { projectCardInstallments, type InstallmentTx } from "./card-installment-forecast";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -13,6 +13,23 @@ async function assertUserFinanceAccount(db: any, userId: string, accountId: stri
 }
 async function assertUserCreditCard(db: any, userId: string, accountId: string): Promise<void> {
   if (await assertUserFinanceAccount(db, userId, accountId) !== "CREDIT") throw new Error("A conta informada não é um cartão de crédito.");
+}
+async function fetchStoredCardInstallments(db: any, workspaceId: string, accountId: string): Promise<InstallmentTx[]> {
+  const { data: providers, error: providerError } = await db.from("finance_provider_accounts").select("id")
+    .eq("workspace_id", workspaceId).eq("account_id", accountId);
+  if (providerError) throw new Error(providerError.message);
+  const providerIds = (providers ?? []).map((item:any)=>item.id);
+  if (!providerIds.length) return [];
+  const { data, error } = await db.from("finance_provider_transactions")
+    .select("id,description,amount_cents,direction,transaction_date,installment_number,total_installments,bill_forecast_period,metadata")
+    .eq("workspace_id", workspaceId).in("provider_account_id", providerIds)
+    .not("installment_number","is",null).not("total_installments","is",null);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((tx:any)=>({
+    id:tx.id,description:tx.description,date:tx.transaction_date,amount:Number(tx.amount_cents)/100,
+    type:tx.direction==="debit"?"DEBIT":"CREDIT",installmentNumber:tx.installment_number,totalInstallments:tx.total_installments,
+    billForecastDate:tx.metadata?.billForecastDate ?? tx.bill_forecast_period, billPostDate:tx.metadata?.billPostDate ?? null,
+  }));
 }
 const profileSchema = z.object({
   accountId: z.string().min(1).max(200),
@@ -183,6 +200,7 @@ export const previewFutureCardInstallments = createServerFn({method:"GET"})
   }).refine(v=>(v.throughYear??v.year)>=v.year,"Horizonte de projeção inválido.").parse(input))
   .handler(async({data,context})=>{
     const {supabase,userId}=context;
+    const workspaceId=await getActiveWorkspaceId(supabase,userId);
     const {data:profiles,error}=await (supabase as any).from("finance_account_profiles")
       .select("account_id,annual_expense_id,display_name")
       .eq("user_id",userId).not("annual_expense_id","is",null);
@@ -201,7 +219,7 @@ export const previewFutureCardInstallments = createServerFn({method:"GET"})
       if(!row||row.expense_source!=="card")continue;
       linkedCards.push({accountId:profile.account_id,annualExpenseId:profile.annual_expense_id,templateId:row.source_template_id??row.id,creditor:row.creditor,dueDay:row.due_day??null});
       try{
-        const txs=await fetchAuthorizedCardInstallments(userId,profile.account_id);
+        const txs=await fetchStoredCardInstallments(supabase as any,workspaceId,profile.account_id);
         const throughYear=data.throughYear??data.year;
         for(const item of projectCardInstallments(txs,data.year,throughYear).filter(x=>x.year>=data.year&&x.year<=throughYear))
           forecasts.push({accountId:profile.account_id,annualExpenseId:profile.annual_expense_id,creditor:row.creditor,year:item.year,month:item.month,
