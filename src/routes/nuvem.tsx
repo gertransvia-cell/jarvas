@@ -153,7 +153,9 @@ function NuvemPage() {
         name: (data.user.user_metadata?.["full_name"] as string) || data.user.email || "",
       });
 
-      const existingVault = await loadRemoteVaultConfig(data.user.id) ?? await loadVaultConfig();
+      let existingVault: CloudVaultConfig | null = null;
+      try { existingVault = await loadRemoteVaultConfig(data.user.id); } catch { existingVault = await loadVaultConfig(); }
+      if (!existingVault) existingVault = await loadVaultConfig();
       setVault(existingVault);
 
       const [nextFolders, nextFiles] = await Promise.all([listVaultFolders(), listVaultFiles()]);
