@@ -17,7 +17,7 @@ export const getContracts=createServerFn({method:"POST"}).middleware([requireSup
   .inputValidator((v:unknown)=>z.object({status:z.string().optional(),search:z.string().max(120).optional()}).parse(v))
   .handler(async({data,context})=>{
     const {db,workspaceId}=await workspaceContext(context);
-    let query=db.from("contracts").select("*,contract_parties(id,party_role,display_name),contract_obligations(id,title,due_on,status)").eq("workspace_id",workspaceId).order("created_at",{ascending:false});
+    let query=db.from("contracts").select("*,contract_parties(id,party_role,display_name),contract_obligations(id,title,due_on,status),contract_documents(id,original_name,document_type,created_at)").eq("workspace_id",workspaceId).order("created_at",{ascending:false});
     if(data.status && data.status!=="all") query=query.eq("status",data.status);
     if(data.search?.trim()) { const term=data.search.trim().replace(/[%,()]/g,""); query=query.or(`code.ilike.%${term}%,title.ilike.%${term}%`); }
     const {data:rows,error}=await query;
