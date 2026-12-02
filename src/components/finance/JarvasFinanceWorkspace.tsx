@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  createFinanceAccount, createFinanceMovement, createReceivable, createSalesContract,
+  createFinanceAccount, createFinanceMovement, createReceivable, createSalesContract, createRevenueSource, createExpenseSource, generateFinanceRecurringSchedules,
   recordFinanceReceipt, createObligation, recordFinancePayment, createCardInvoice,
   createCardPurchase, recordCardInvoicePayment, createLoan, recordLoanEvent,
   reconcileFinanceMovement, getFinanceDashboard,
@@ -300,7 +300,7 @@ function MovementPanel({ data }: { data: FinanceData }) {
 
 function ReceivablesPanel({ data }: { data: FinanceData }) {
   const create = useServerFn(createReceivable);
-  const createContract = useServerFn(createSalesContract);
+  const createContract = useServerFn(createSalesContract);\n  const createSource = useServerFn(createRevenueSource);
   const receive = useServerFn(recordFinanceReceipt);
   const refresh = useRefreshFinance();
   const [title, setTitle] = useState("");
@@ -314,7 +314,7 @@ function ReceivablesPanel({ data }: { data: FinanceData }) {
   const [count, setCount] = useState("6");
   const [firstDue, setFirstDue] = useState(today());
   const [busy, setBusy] = useState(false);
-  const [receiptFor, setReceiptFor] = useState("");
+  const [sourceTitle, setSourceTitle] = useState("");\n  const [sourceKind, setSourceKind] = useState("extra_income");\n  const [sourceAmount, setSourceAmount] = useState("");\n  const [sourceDue, setSourceDue] = useState(today());\n  const [sourceRecurring, setSourceRecurring] = useState(false);\n  const [sourceRecurrence, setSourceRecurrence] = useState("monthly");\n  const [receiptFor, setReceiptFor] = useState("");
   const [receiptAmount, setReceiptAmount] = useState("");
   const [receiptAccount, setReceiptAccount] = useState("");
   const accounts = data.accounts.filter(row => row.account_kind !== "credit_card");
@@ -348,6 +348,20 @@ function ReceivablesPanel({ data }: { data: FinanceData }) {
     } catch (error) { toast.error(error instanceof Error ? error.message : "Falha ao criar contrato."); }
     finally { setBusy(false); }
   };
+  const submitSource = async (event: FormEvent) => {
+    event.preventDefault(); setBusy(true);
+    try {
+      await createSource({ data: {
+        title: sourceTitle, source_kind: sourceKind as "salary" | "benefit" | "sale" | "loan_return" | "extra_income" | "donation" | "investment_return" | "other",
+        category_id: category, contact_id: null, expected_cents: cents(sourceAmount), first_due_on: sourceDue,
+        recurring: sourceRecurring, recurrence: sourceRecurring ? sourceRecurrence as "weekly" | "monthly" | "quarterly" | "yearly" : "none",
+        details: {},
+      } });
+      toast.success("Origem de receita criada e previsões geradas.");
+      setSourceTitle(""); setSourceAmount(""); await refresh();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Falha ao criar origem."); }
+    finally { setBusy(false); }
+  };
   const submitReceipt = async (event: FormEvent) => {
     event.preventDefault(); setBusy(true);
     try {
@@ -378,6 +392,16 @@ function ReceivablesPanel({ data }: { data: FinanceData }) {
         </form>
       </CardContent></Card>
     </div>
+      <Card><CardHeader><CardTitle>Origem de receita e recorrência</CardTitle><CardDescription>Cadastre salário, benefício, renda extra ou outra fonte; o sistema cria os recebíveis previstos para os próximos 24 meses.</CardDescription></CardHeader><CardContent>
+        <form className="space-y-3" onSubmit={event => void submitSource(event)}>
+          <Field label="Nome da origem"><Input required value={sourceTitle} onChange={event => setSourceTitle(event.target.value)} placeholder="Ex.: Salário, aluguel recebido..." /></Field>
+          <div className="grid grid-cols-2 gap-3"><Field label="Tipo"><select className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={sourceKind} onChange={event => setSourceKind(event.target.value)}><option value="salary">Salário</option><option value="benefit">Benefício</option><option value="sale">Venda</option><option value="extra_income">Renda extra</option><option value="investment_return">Rendimento</option><option value="donation">Doação</option><option value="other">Outra</option></select></Field><Field label="Valor previsto (R$)"><Input required inputMode="decimal" value={sourceAmount} onChange={event => setSourceAmount(event.target.value)} /></Field></div>
+          <Field label="Primeiro vencimento"><Input type="date" value={sourceDue} onChange={event => setSourceDue(event.target.value)} /></Field>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sourceRecurring} onChange={event => setSourceRecurring(event.target.checked)} /> Receita recorrente</label>
+          {sourceRecurring && <Field label="Periodicidade"><select className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={sourceRecurrence} onChange={event => setSourceRecurrence(event.target.value)}><option value="weekly">Semanal</option><option value="monthly">Mensal</option><option value="quarterly">Trimestral</option><option value="yearly">Anual</option></select></Field>}
+          <Button type="submit" disabled={busy || !category || !sourceTitle.trim() || cents(sourceAmount) <= 0}>Criar origem e gerar previsões</Button>
+        </form>
+      </CardContent></Card>
     <div className="grid gap-5 xl:grid-cols-[1fr_1fr]">
       <Card><CardHeader><CardTitle>Recebíveis em aberto</CardTitle></CardHeader><CardContent className="space-y-2">
         {data.receivableRows.filter(row => row.balance_status !== "received" && row.balance_status !== "cancelled").map(row => <div key={row.id} className="flex items-center justify-between gap-3 border-b pb-2 text-sm last:border-0"><div><p className="font-medium">{row.title}</p><p className="text-xs text-muted-foreground">{row.due_on} · {row.balance_status}</p></div><div className="text-right"><p className="font-semibold">{currency(row.open_cents)}</p><p className="text-xs text-muted-foreground">de {currency(row.expected_cents)}</p></div></div>)}
@@ -400,7 +424,7 @@ function ReceivablesPanel({ data }: { data: FinanceData }) {
 }
 
 function ObligationsPanel({ data }: { data: FinanceData }) {
-  const create = useServerFn(createObligation);
+  const create = useServerFn(createObligation);\n  const createSource = useServerFn(createExpenseSource);
   const pay = useServerFn(recordFinancePayment);
   const refresh = useRefreshFinance();
   const expenseCategories = data.categories.filter(row => row.category_kind === "expense");
@@ -409,7 +433,7 @@ function ObligationsPanel({ data }: { data: FinanceData }) {
   const [amount, setAmount] = useState("");
   const [due, setDue] = useState(today());
   const [category, setCategory] = useState(expenseCategories[0]?.id ?? "");
-  const [payFor, setPayFor] = useState("");
+  const [sourceTitle, setSourceTitle] = useState("");\n  const [sourceAmount, setSourceAmount] = useState("");\n  const [sourceDue, setSourceDue] = useState(today());\n  const [sourceRecurring, setSourceRecurring] = useState(false);\n  const [sourceRecurrence, setSourceRecurrence] = useState("monthly");\n  const [payFor, setPayFor] = useState("");
   const [payAccount, setPayAccount] = useState("");
   const [payAmount, setPayAmount] = useState("");
   const [busy, setBusy] = useState(false);
@@ -419,6 +443,20 @@ function ObligationsPanel({ data }: { data: FinanceData }) {
       await create({ data: { source_id: null, category_id: category, contact_id: null, title, due_on: due, expected_cents: cents(amount), notes: "" } });
       toast.success("Despesa prevista cadastrada."); setTitle(""); setAmount(""); await refresh();
     } catch (error) { toast.error(error instanceof Error ? error.message : "Falha ao cadastrar despesa."); }
+    finally { setBusy(false); }
+  };
+  const submitSource = async (event: FormEvent) => {
+    event.preventDefault(); setBusy(true);
+    try {
+      await createSource({ data: {
+        title: sourceTitle, source_kind: sourceRecurring ? "recurring" : "one_off",
+        category_id: category, contact_id: null, expected_cents: cents(sourceAmount), first_due_on: sourceDue,
+        recurring: sourceRecurring, recurrence: sourceRecurring ? sourceRecurrence as "weekly" | "monthly" | "quarterly" | "yearly" : "none",
+        details: {},
+      } });
+      toast.success("Origem de despesa criada e obrigações previstas geradas.");
+      setSourceTitle(""); setSourceAmount(""); await refresh();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Falha ao criar origem."); }
     finally { setBusy(false); }
   };
   const submitPayment = async (event: FormEvent) => {
