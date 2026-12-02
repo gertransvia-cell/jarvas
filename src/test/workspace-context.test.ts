@@ -3,12 +3,16 @@ import { getActiveWorkspaceId } from "@/lib/workspace-context";
 
 function clientReturning(result: { data: { workspace_id?: string } | null; error: { message: string } | null }) {
   const query = {
-    select: vi.fn(() => query),
-    eq: vi.fn(() => query),
-    order: vi.fn(() => query),
-    limit: vi.fn(() => query),
+    select: vi.fn(),
+    eq: vi.fn(),
+    order: vi.fn(),
+    limit: vi.fn(),
     maybeSingle: vi.fn(async () => result),
   };
+  query.select.mockReturnValue(query);
+  query.eq.mockReturnValue(query);
+  query.order.mockReturnValue(query);
+  query.limit.mockReturnValue(query);
   return { from: vi.fn(() => query), query };
 }
 
