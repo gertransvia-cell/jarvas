@@ -1,15 +1,14 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Banknote, Building2, CreditCard,
+  Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CreditCard,
   Landmark, Plus, RefreshCw, ShieldCheck, Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -291,7 +290,7 @@ function ReceivablesPanel({ data }: { data: FinanceData }) {
           <div className="grid grid-cols-2 gap-3"><Field label="Valor total (R$)"><Input required inputMode="decimal" value={contractTotal} onChange={event => setContractTotal(event.target.value)} /></Field><Field label="Entrada (R$)"><Input inputMode="decimal" value={down} onChange={event => setDown(event.target.value)} /></Field></div>
           <div className="grid grid-cols-2 gap-3"><Field label="Quantidade de parcelas"><Input type="number" min="0" max="600" value={count} onChange={event => setCount(event.target.value)} /></Field><Field label="1º vencimento"><Input type="date" value={firstDue} onChange={event => setFirstDue(event.target.value)} /></Field></div>
           <Field label="Categoria"><select className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={category} onChange={event => setCategory(event.target.value)}>{incomeCategories.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></Field>
-          <Button type="submit" disabled={busy || !buyer.trim() || !contractTitle.trim() || !category || cents(contractTotal) <= 0 || cents(down) > cents(contractTotal) || (Number(count) === 0 && cents(down) !== cents(contractTotal))}><Plus className="mr-2 size-4" />Criar contrato e parcelas</Button>
+          <Button type="submit" disabled={busy || !buyer.trim() || !contractTitle.trim() || !category || cents(contractTotal) <= 0 || cents(down) > cents(contractTotal) || (Number(count) === 0 && cents(down) !== cents(contractTotal)) || (Number(count) > 0 && cents(contractTotal) === cents(down))}><Plus className="mr-2 size-4" />Criar contrato e parcelas</Button>
         </form>
       </CardContent></Card>
     </div>
@@ -478,7 +477,7 @@ function LoansPanel({ data }: { data: FinanceData }) {
   const [count, setCount] = useState("1");
   const [firstDue, setFirstDue] = useState(today());
   const [loanId, setLoanId] = useState("");
-  const [eventType, setEventType] = useState("disbursement");
+  const [eventType, setEventType] = useState("disbursement");\n  const selectedLoan = data.loans.find(row => row.id === loanId);
   const [accountId, setAccountId] = useState("");
   const [eventAmount, setEventAmount] = useState("");
   const [eventPrincipal, setEventPrincipal] = useState("");
@@ -532,7 +531,7 @@ function LoansPanel({ data }: { data: FinanceData }) {
     <Card><CardHeader><CardTitle>Registrar liberação, concessão ou pagamento</CardTitle><CardDescription>O evento financeiro e o movimento de caixa são criados atomicamente.</CardDescription></CardHeader><CardContent>
       <form className="space-y-3" onSubmit={event => void submitEvent(event)}>
         <Field label="Empréstimo"><select required className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={loanId} onChange={event => setLoanId(event.target.value)}><option value="">Selecione</option>{data.loans.map(row => <option key={row.id} value={row.id}>{row.title} · {row.counterparty_name}</option>)}</select></Field>
-        <Field label="Tipo de evento"><select className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={eventType} onChange={event => setEventType(event.target.value)}><option value="disbursement">Recebi o crédito (empréstimo tomado)</option><option value="repayment">Paguei parcela (empréstimo tomado)</option><option value="grant">Entreguei o empréstimo (dinheiro emprestado)</option><option value="collection">Recebi devolução (dinheiro emprestado)</option></select></Field>
+        <Field label="Tipo de evento"><select className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={eventType} onChange={event => setEventType(event.target.value)}>{(selectedLoan?.direction ?? direction) === "borrowed" ? <><option value="disbursement">Recebi o crédito (empréstimo tomado)</option><option value="repayment">Paguei parcela (empréstimo tomado)</option></> : <><option value="grant">Entreguei o empréstimo (dinheiro emprestado)</option><option value="collection">Recebi devolução (dinheiro emprestado)</option></>}</select></Field>
         <Field label="Conta movimentada"><select required className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={accountId} onChange={event => setAccountId(event.target.value)}><option value="">Selecione</option>{accounts.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></Field>
         <div className="grid grid-cols-2 gap-3"><Field label="Principal (R$)"><Input required inputMode="decimal" value={eventPrincipal} onChange={event => setEventPrincipal(event.target.value)} /></Field><Field label="Juros (R$)"><Input inputMode="decimal" value={eventInterest} onChange={event => setEventInterest(event.target.value)} /></Field></div>
         <div className="grid grid-cols-2 gap-3"><Field label="Taxas (R$)"><Input inputMode="decimal" value={eventFees} onChange={event => setEventFees(event.target.value)} /></Field><Field label="Total do evento (R$)"><Input required inputMode="decimal" value={eventAmount} onChange={event => setEventAmount(event.target.value)} /></Field></div>
@@ -592,7 +591,7 @@ function OpenFinancePanel({ data }: { data: FinanceData }) {
   const submitCredentials = async (event: FormEvent) => {
     event.preventDefault(); setSaving(true);
     try {
-      await saveCredentials({ data: { slot, clientId, clientSecret } });
+      await saveCredentials({ data: { slot, clientId: clientId || status.data?.clientId || "", clientSecret } });
       setClientSecret(""); await status.refetch();
       toast.success("Credenciais Pluggy validadas e armazenadas no servidor.");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Falha ao salvar credenciais."); }
