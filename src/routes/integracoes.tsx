@@ -1,18 +1,34 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Activity, ArrowUpRight, Database, Landmark, LockKeyhole, PlugZap, RefreshCw } from "lucide-react";
+import { Activity, ArrowUpRight, Database, Landmark, LockKeyhole, PlugZap, RefreshCw, RotateCw } from "lucide-react";
+import { toast } from "sonner";
 import { AppShell, useRequireUser } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { getOpenFinanceOverview } from "@/lib/finance/open-finance.functions";
+import { getOpenFinanceOverview, syncOpenFinanceWorkspace } from "@/lib/finance/open-finance.functions";
 
 export const Route = createFileRoute("/integracoes")({ ssr: false, component: IntegrationsPage });
 
 function IntegrationsPage() {
   const user = useRequireUser();
   const overviewFn = useServerFn(getOpenFinanceOverview);
+  const syncFn = useServerFn(syncOpenFinanceWorkspace);
+  const queryClient = useQueryClient();
   const overview = useQuery({ queryKey: ["integrations", "pluggy"], queryFn: () => overviewFn(), enabled: !!user });
+  const [syncing, setSyncing] = useState(false);
 
+  async function syncNow() {
+    setSyncing(true);
+    try {
+      const result = await syncFn();
+      await Promise.all([overview.refetch(), queryClient.invalidateQueries({ queryKey: ["finances"] })]);
+      if (result.errors.length) toast.warning("Sincronização concluída com avisos: " + result.errors.join("; "));
+      else toast.success(`Sincronização concluída: ${result.accounts} contas, ${result.transactions} transações e ${result.invoices} faturas.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Falha ao sincronizar Open Finance.");
+    } finally { setSyncing(false); }
+  }
   return <AppShell active="integracoes" user={user}>
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -31,7 +47,7 @@ function IntegrationsPage() {
             <div className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><Landmark className="size-5"/></div>
             <div><h2 className="font-semibold">Open Finance · Pluggy</h2><p className="text-sm text-muted-foreground">Conexões bancárias e cartões das aplicações Meu Pluggy 01 e 02.</p></div>
           </div>
-          <Link to="/configuracoes/open-finance"><Button>Gerenciar conexão <ArrowUpRight className="ml-2 size-4"/></Button></Link>
+          <div className="flex gap-2"><Button variant="outline" onClick={()=>void syncNow()} disabled={syncing}><RotateCw className="mr-2 size-4"/>{syncing?"Sincronizando…":"Sincronizar agora"}</Button><Link to="/configuracoes/open-finance"><Button>Gerenciar conexão <ArrowUpRight className="ml-2 size-4"/></Button></Link></div>
         </div>
         {overview.isLoading ? <p className="mt-4 text-sm text-muted-foreground">Consultando conexões…</p> :
           overview.isError ? <p className="mt-4 text-sm text-destructive">{overview.error.message}</p> :
