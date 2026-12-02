@@ -216,6 +216,8 @@ async function writeIndexedValue(key: string, value: unknown) {
 }
 
 export async function createFreshVault(password: string, userId: string): Promise<CloudVaultConfig> {
+  const current = await loadVaultConfig();
+  if (current && current.userId !== userId) await saveVaultConfig(current);
   const config = await createVaultConfig(password, userId);
   await persistRemoteVaultConfig(config, userId);
   await saveVaultConfig(config);
