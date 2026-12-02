@@ -24,7 +24,7 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" }).middlewar
   .inputValidator((v: unknown) => range.parse(v))
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx, workspaceId = await workspace(ctx), db = ctx.supabase;
-    const [income, commitments, categories, subcategories, forecasts, benefits, benefitCategories, movements, creditUses, contracts, cardProjection, cards] = await Promise.all([
+    const [income, commitments, paidObligations, paidLoans, categories, subcategories, forecasts, benefits, benefitCategories, movements, creditUses, contracts, cardProjection, cards] = await Promise.all([
       db.from("finance_monthly_receivables").select("*").eq("workspace_id", workspaceId).gte("period", data.fromPeriod).lte("period", data.toPeriod).order("period"),
       db.from("finance_monthly_commitments").select("*").eq("workspace_id", workspaceId).gte("period", data.fromPeriod).lte("period", data.toPeriod).order("period"),
       db.from("planning_categories").select("*").eq("workspace_id", workspaceId).is("archived_at", null).order("position").order("name"),
@@ -38,9 +38,9 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" }).middlewar
       db.from("finance_card_invoice_projection").select("*").eq("workspace_id", workspaceId).gte("period", data.fromPeriod).lte("period", data.toPeriod).order("period"),
       db.from("finance_cards").select("id,account_id,brand,credit_limit_cents,is_active").eq("workspace_id", workspaceId).eq("is_active", true),
     ]);
-    for (const [r, label] of [[income,"receitas"],[commitments,"compromissos"],[categories,"categorias"],[subcategories,"subcategorias"],[forecasts,"previsões"],[benefits,"benefícios"],[benefitCategories,"vínculos de benefícios"],[movements,"movimentos de benefícios"],[creditUses,"uso de crédito"],[contracts,"contratos"],[cardProjection,"projeção de cartões"],[cards,"cartões"]] as any[]) check(r,label);
+    for (const [r, label] of [[income,"receitas"],[commitments,"compromissos"],[paidObligations,"baixas de obrigações"],[paidLoans,"baixas de empréstimos"],[categories,"categorias"],[subcategories,"subcategorias"],[forecasts,"previsões"],[benefits,"benefícios"],[benefitCategories,"vínculos de benefícios"],[movements,"movimentos de benefícios"],[creditUses,"uso de crédito"],[contracts,"contratos"],[cardProjection,"projeção de cartões"],[cards,"cartões"]] as any[]) check(r,label);
     const incomeRows = (income.data ?? []).map((r:any) => ({ sourceKey:"finance-receivable:"+r.period, period:r.period, expectedCents:Number(r.expected_cents??0), receivedCents:Number(r.received_cents??0), confidence:"confirmed", incomeType:"variable" }));
-    const obligationRows = (commitments.data ?? []).map((r:any) => ({ sourceKey:"finance-commitments:"+r.period, period:r.period, expectedCents:Number(r.total_commitments_cents??0), paidCents:0 }));
+    const obligationRows = [\n      ...(commitments.data ?? []).map((r:any) => ({ sourceKey:"finance-commitments:"+r.period, period:r.period, expectedCents:Number(r.total_commitments_cents??0), paidCents:null })),\n      ...(paidObligations.data ?? []).map((r:any) => ({ sourceKey:"finance-obligation-paid:"+r.id, period:String(r.due_on).slice(0,7), expectedCents:0, paidCents:Number(r.paid_cents??0), paidPeriod:String(r.due_on).slice(0,7) })),\n      ...(paidLoans.data ?? []).map((r:any) => ({ sourceKey:"finance-loan-paid:"+r.id, period:String(r.due_on).slice(0,7), expectedCents:0, paidCents:Number(r.paid_principal_cents??0)+Number(r.paid_interest_cents??0)+Number(r.paid_fees_cents??0), paidPeriod:String(r.due_on).slice(0,7) })),\n    ];
     const eligible = new Map<string,string[]>();
     for (const r of benefitCategories.data ?? []) eligible.set(r.benefit_id,[...(eligible.get(r.benefit_id)??[]),r.category_id]);
     const periods = new Set<string>([...incomeRows.map((r:any)=>r.period),...obligationRows.map((r:any)=>r.period)]);
