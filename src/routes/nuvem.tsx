@@ -206,10 +206,10 @@ function NuvemPage() {
 
   const filteredFiles = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return files.filter(file => file.folderId === selectedFolderId);
+    if (!term) return selectedFolderId ? files.filter(file => file.folderId === selectedFolderId) : files;
 
     return files.filter((file) => {
-      if (file.folderId !== selectedFolderId) return false;
+      if (selectedFolderId && file.folderId !== selectedFolderId) return false;
       const value = (displayNames[file.id] ?? file.nameEnc).toLowerCase();
       return value.includes(term);
     });
