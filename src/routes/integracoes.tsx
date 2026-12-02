@@ -4,13 +4,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { Activity, ArrowUpRight, Database, Landmark, LockKeyhole, PlugZap, RefreshCw } from "lucide-react";
 import { AppShell, useRequireUser } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { getPluggyOverview } from "@/lib/pluggy.functions";
+import { getOpenFinanceOverview } from "@/lib/finance/open-finance.functions";
 
 export const Route = createFileRoute("/integracoes")({ ssr: false, component: IntegrationsPage });
 
 function IntegrationsPage() {
   const user = useRequireUser();
-  const overviewFn = useServerFn(getPluggyOverview);
+  const overviewFn = useServerFn(getOpenFinanceOverview);
   const overview = useQuery({ queryKey: ["integrations", "pluggy"], queryFn: () => overviewFn(), enabled: !!user });
 
   return <AppShell active="integracoes" user={user}>
