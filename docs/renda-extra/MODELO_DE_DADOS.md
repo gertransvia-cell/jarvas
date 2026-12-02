@@ -48,4 +48,5 @@
 - Verificação pós-implantação: oito tabelas-base presentes; RLS habilitada nas oito; políticas específicas de leitura/escrita presentes; eventos de pagamento com somente SELECT/INSERT; bucket de comprovantes privado com limite de 10 MiB e MIME allowlist.
 - Funções de proteção de pagamentos instaladas como SECURITY INVOKER.
 - O Supabase Security Advisor também reporta avisos preexistentes de Auth e funções SECURITY DEFINER do módulo Financeiro; nenhum desses avisos foi introduzido pelas funções novas de Renda Extra.
-- Testes de fluxo autenticado entre workspaces e upload/download real de Storage permanecem para a etapa de implementação de serviços e interface, quando existir contexto de sessão de usuário para exercitá-los.
+- Teste SQL com papel `authenticated` e JWT simulado: consulta autorizada ao workspace próprio executou sem erro e consulta a workspace alheio retornou zero registros.
+- Testes de escrita concorrente de pagamentos e upload/download real de Storage permanecem para a etapa de serviços e interface, quando houver fluxo autenticado de aplicação.
