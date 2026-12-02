@@ -179,6 +179,7 @@ export type ProviderInstallmentInput = {
   period: string;
   installmentNumber: number | null;
   totalInstallments: number | null;
+  purchaseDate?: string | null;
 };
 
 export type ProviderInstallmentProjection = {
@@ -206,7 +207,7 @@ export function projectProviderInstallmentRows(
     const description = tx.description.trim().toLowerCase()
       .replace(/\b\d{1,3}\s*\/\s*\d{1,3}\b/g, "")
       .replace(/\s+/g, " ");
-    const key = `${description}:${tx.amountCents}:${tx.totalInstallments}`;
+    const key = `${description}:${tx.amountCents}:${tx.totalInstallments}:${tx.purchaseDate?.slice(0, 10) ?? ""}`;
     groups.set(key, [...(groups.get(key) ?? []), tx]);
   }
 
