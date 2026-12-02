@@ -437,7 +437,7 @@ function NuvemPage() {
 
     stopIdleLock();
     await lockVault();
-    await clearVaultDB();
+    await clearVaultDB(user?.id);
     setVault(null);
     setFiles([]);
     setFolders([]);
