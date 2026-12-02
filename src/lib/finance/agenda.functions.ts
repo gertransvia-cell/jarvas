@@ -201,7 +201,7 @@ export const getAgendaFinanceItems = createServerFn({ method: "POST" })
 /** Contratos são uma fonte externa da Agenda: esta consulta é somente leitura e não cria cópias em agenda_records. */
 export const getAgendaContractItems = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((value: unknown) => z.object({ period: z.string().regex(/^\\d{4}-(0[1-9]|1[0-2])$/) }).parse(value))
+  .inputValidator((value: unknown) => z.object({ period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) }).parse(value))
   .handler(async ({ data, context }) => {
     const workspaceId = await getActiveWorkspaceId(context.supabase, context.userId);
     const [year, month] = data.period.split("-").map(Number);
