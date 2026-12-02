@@ -6,7 +6,7 @@
 - O calendário combina feriados públicos do Brasil/DF, compromissos pessoais e eventos financeiros lidos do Financeiro Geral.
 - A Agenda não cria nem altera receitas, despesas, pagamentos ou recebimentos. Ela apenas consulta as fontes financeiras nativas.
 - O diretório central de contatos é aberto pelo botão **Contatos** dentro da Agenda.
-- Aniversários são derivados automaticamente do campo de nascimento de contatos ativos e repetem anualmente. Não é necessário duplicar o cadastro do contato na Agenda.
+- Aniversários são derivados automaticamente do campo de nascimento de contatos ativos e repetem anualmente. Não é necessário duplicar o cadastro do contato na Agenda. O cadastro permite ativar/desativar o lembrete anual e os avisos antecipados de 15, 7, 3 e 1 dia.
 - Eventos pessoais: aniversário, trabalho, compromisso, evento, lista de atividades e lista de compras.
 - Recorrências: não repete, diária, semanal, mensal, anual, escala 12×36 e escala personalizada por datas selecionadas.
 - Lembretes: ativáveis por registro; sem estrela, no próprio dia; com estrela, 15, 7, 3 e 1 dias antes e no próprio dia.
