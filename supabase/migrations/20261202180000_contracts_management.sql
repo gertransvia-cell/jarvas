@@ -218,5 +218,10 @@ create policy contract_documents_storage_read on storage.objects for select to a
 create policy contract_documents_storage_insert on storage.objects for insert to authenticated with check (
   bucket_id='contract-documents' and private.has_workspace_permission(((storage.foldername(name))[1])::uuid,'contracts.write')
   and (storage.foldername(name))[2]=(select auth.uid())::text
+  and exists (
+    select 1 from public.contracts c
+    where c.workspace_id=((storage.foldername(name))[1])::uuid
+      and c.id=((storage.foldername(name))[3])::uuid
+  )
 );
 commit;
