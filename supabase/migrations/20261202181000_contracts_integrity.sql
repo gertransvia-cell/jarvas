@@ -61,6 +61,31 @@ create trigger contracts_event_after_update
   execute function private.write_contract_event();
 
 
+create or replace function private.sync_contract_lifecycle_dates()
+returns trigger
+language plpgsql
+set search_path = ''
+as $ 
+begin
+  if new.status = 'active' and new.signed_on is null then
+    raise exception 'Active contracts require a signature date';
+  end if;
+  if new.status = 'terminated' and (new.terminated_on is null or length(btrim(new.termination_reason)) = 0) then
+    raise exception 'Termination requires date and reason';
+  end if;
+  if new.status = 'archived' then
+    new.archived_at := coalesce(new.archived_at, now());
+  else
+    new.archived_at := null;
+  end if;
+  return new;
+end;
+$;
+
+create trigger contracts_sync_lifecycle_dates
+  before insert or update on public.contracts
+  for each row execute function private.sync_contract_lifecycle_dates();
+
 -- Audit events are emitted by database triggers so the domain change and history row
 -- commit or roll back together. Clients must not forge detached timeline entries.
 drop policy contract_events_insert on public.contract_events;
