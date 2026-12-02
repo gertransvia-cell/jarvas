@@ -14,6 +14,209 @@ export type Database = {
   }
   public: {
     Tables: {
+      agenda_checks: {
+        Row: {
+          created_by: string
+          done: boolean
+          item_key: string
+          occurrence_date: string
+          record_id: string
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_by: string
+          done?: boolean
+          item_key: string
+          occurrence_date: string
+          record_id: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          created_by?: string
+          done?: boolean
+          item_key?: string
+          occurrence_date?: string
+          record_id?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_checks_record_id_workspace_id_fkey"
+            columns: ["record_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_records"
+            referencedColumns: ["id", "workspace_id"]
+          },
+          {
+            foreignKeyName: "agenda_checks_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_notes: {
+        Row: {
+          archived: boolean
+          content: string
+          created_at: string
+          created_by: string
+          id: string
+          pinned: boolean
+          title: string
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived?: boolean
+          content?: string
+          created_at?: string
+          created_by: string
+          id?: string
+          pinned?: boolean
+          title: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          archived?: boolean
+          content?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          pinned?: boolean
+          title?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_notes_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_records: {
+        Row: {
+          archived_at: string | null
+          contact_id: string | null
+          created_at: string
+          created_by: string
+          description: string
+          favorite: boolean
+          id: string
+          items: NonNullable<Json>
+          kind: string
+          recurrence: string
+          reminder: boolean
+          start_date: string
+          time: string
+          title: string
+          updated_at: string
+          work_details: NonNullable<Json>
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          contact_id?: string | null
+          created_at?: string
+          created_by: string
+          description?: string
+          favorite?: boolean
+          id?: string
+          items?: NonNullable<Json>
+          kind: string
+          recurrence?: string
+          reminder?: boolean
+          start_date: string
+          time?: string
+          title: string
+          updated_at?: string
+          work_details?: NonNullable<Json>
+          workspace_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          contact_id?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string
+          favorite?: boolean
+          id?: string
+          items?: NonNullable<Json>
+          kind?: string
+          recurrence?: string
+          reminder?: boolean
+          start_date?: string
+          time?: string
+          title?: string
+          updated_at?: string
+          work_details?: NonNullable<Json>
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_records_contact_workspace_fkey"
+            columns: ["contact_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id", "workspace_id"]
+          },
+          {
+            foreignKeyName: "agenda_records_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_tool_state: {
+        Row: {
+          id: string
+          payload: NonNullable<Json>
+          tool_key: string
+          updated_at: string
+          user_id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          payload?: NonNullable<Json>
+          tool_key: string
+          updated_at?: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          id?: string
+          payload?: NonNullable<Json>
+          tool_key?: string
+          updated_at?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_tool_state_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_logs: {
         Row: {
           action: string
