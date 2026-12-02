@@ -11,12 +11,13 @@ O Financeiro já possui contratos de venda, recebíveis, parcelas e eventos de r
 - [x] Server functions autenticadas para contratos, partes e obrigações, com validação de workspace ativo.
 - [x] Aditivos com numeração concorrente segura, imutabilidade e evento na mesma transação.
 - [x] Upload/download de documentos por URL assinada, bucket privado e validação de workspace.
-- [x] Transições de status, arquivamento lógico e rescisão com data/motivo.
+- [x] Edição completa dos dados do contrato, transições de status, arquivamento lógico e rescisão com data/motivo.
 - [x] Seleção de partes a partir do Cadastro Central, preservando snapshot.
 - [x] Seleção explícita entre múltiplos workspaces; todas as operações validam membership ativo no servidor e incluem workspace nas chaves de cache.
 - [x] Interface integrada à navegação, com cadastro, partes, obrigações, aditivos e documentos.
 - [x] Integração Agenda: obrigações, lembretes, fim de vigência e aviso prévio são consultados diretamente de `contract_obligations` e `contracts`, sem criar cópias em `agenda_records`.
 - [x] Testes unitários de regras de domínio, prazos, lembretes e seleção/autorização de workspace.
+- [x] Auditoria transacional para inclusão/edição de contratos, partes, obrigações, aditivos e documentos.
 - [ ] CRUD autenticado, RLS, isolamento entre contas, imutabilidade e Storage em ambiente isolado.
 - [ ] Build, lint, testes e CI aprovados.
 - [ ] Tipos Supabase regenerados e documentação atualizada com evidências.
