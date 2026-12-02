@@ -171,7 +171,7 @@ export async function getEncryptedBlob(id: string): Promise<EncryptedBlob | null
 }
 
 
-export async function migrateLegacyCacheOwner(legacyUserId: string, newUserId: string): Promise<void> {
+export async function migrateLegacyCacheOwner(newUserId: string): Promise<void> {
   const [folders, files] = await Promise.all([listFolders(), listFiles()]);
   for (const folder of folders) {
     if (!folder.ownerId) await saveFolder({ ...folder, ownerId: newUserId });
