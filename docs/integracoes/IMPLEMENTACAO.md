@@ -5,6 +5,8 @@
 - [x] Visão segura dos dois slots Pluggy e instituições conectadas.
 - [x] Estado de credenciais, última sincronização e erros por conexão.
 - [x] Sincronização Open Finance sob demanda.
+- [x] Remoção do serviço Pluggy legado por usuário; os fluxos ativos usam somente credenciais e itens por workspace.
+- [x] Filtro de parcelas identificadas por metadados ou descrição na lista de movimentações da carteira, com testes unitários.
 - [x] Configurações Open Finance migradas das tabelas legadas `pluggy_credentials` / `pluggy_items` para as tabelas atuais `finance_provider_credentials` / `finance_provider_items`.
 - [ ] CI, build e testes autenticados aprovados.
 - [ ] Testar duas aplicações Pluggy, credenciais ausentes/incorretas, isolamento entre workspaces e sincronização parcial.
