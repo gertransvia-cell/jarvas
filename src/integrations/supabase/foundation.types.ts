@@ -906,6 +906,7 @@ export type Database = {
           is_active: boolean
           recurrence: string
           recurring: boolean
+          request_id: string | null
           source_kind: string
           title: string
           updated_at: string
@@ -925,6 +926,7 @@ export type Database = {
           is_active?: boolean
           recurrence?: string
           recurring?: boolean
+          request_id?: string | null
           source_kind: string
           title: string
           updated_at?: string
@@ -943,6 +945,7 @@ export type Database = {
           is_active?: boolean
           recurrence?: string
           recurring?: boolean
+          request_id?: string | null
           source_kind?: string
           title?: string
           updated_at?: string
@@ -2128,6 +2131,7 @@ export type Database = {
           is_active: boolean
           recurrence: string
           recurring: boolean
+          request_id: string | null
           source_kind: string
           title: string
           updated_at: string
@@ -2147,6 +2151,7 @@ export type Database = {
           is_active?: boolean
           recurrence?: string
           recurring?: boolean
+          request_id?: string | null
           source_kind: string
           title: string
           updated_at?: string
@@ -2165,6 +2170,7 @@ export type Database = {
           is_active?: boolean
           recurrence?: string
           recurring?: boolean
+          request_id?: string | null
           source_kind?: string
           title?: string
           updated_at?: string
@@ -2686,6 +2692,10 @@ export type Database = {
         }
         Returns: string
       }
+      finance_create_expense_source: {
+        Args: { p_request_id: string; p_source: Json; p_workspace_id: string }
+        Returns: string
+      }
       finance_create_loan: {
         Args: {
           p_installments: Json
@@ -2699,6 +2709,10 @@ export type Database = {
         Args: { p_movement: Json; p_workspace_id: string }
         Returns: string
       }
+      finance_create_revenue_source: {
+        Args: { p_request_id: string; p_source: Json; p_workspace_id: string }
+        Returns: string
+      }
       finance_create_sales_contract: {
         Args: {
           p_contract: Json
@@ -2707,6 +2721,10 @@ export type Database = {
           p_workspace_id: string
         }
         Returns: string
+      }
+      finance_generate_recurring_schedules: {
+        Args: { p_from: string; p_to: string; p_workspace_id: string }
+        Returns: number
       }
       finance_reconcile_provider_transaction: {
         Args: {
