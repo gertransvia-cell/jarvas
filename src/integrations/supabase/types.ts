@@ -367,6 +367,1149 @@ export type Database = {
           },
         ]
       }
+      contract_amendments: {
+        Row: {
+          amendment_number: number
+          contract_id: string
+          created_at: string
+          created_by: string
+          description: string
+          effective_on: string
+          id: string
+          terms_snapshot: NonNullable<Json>
+          title: string
+          value_delta_cents: number | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amendment_number: number
+          contract_id: string
+          created_at?: string
+          created_by: string
+          description: string
+          effective_on: string
+          id?: string
+          terms_snapshot?: NonNullable<Json>
+          title: string
+          value_delta_cents?: number | null
+          workspace_id: string
+        }
+        Update: {
+          amendment_number?: number
+          contract_id?: string
+          created_at?: string
+          created_by?: string
+          description?: string
+          effective_on?: string
+          id?: string
+          terms_snapshot?: NonNullable<Json>
+          title?: string
+          value_delta_cents?: number | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contract_amendments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contract_amendments_workspace_id_contract_id_fkey"
+            columns: ["workspace_id", "contract_id"]
+            isOneToOne: false
+            referencedRelation: "contracts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "contract_amendments_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      contract_documents: {
+        Row: {
+          amendment_id: string | null
+          checksum_sha256: string | null
+          contract_id: string
+          created_at: string
+          created_by: string
+          document_type: string
+          id: string
+          mime_type: string
+          original_name: string
+          size_bytes: number
+          storage_path: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amendment_id?: string | null
+          checksum_sha256?: string | null
+          contract_id: string
+          created_at?: string
+          created_by: string
+          document_type: string
+          id?: string
+          mime_type: string
+          original_name: string
+          size_bytes: number
+          storage_path: string
+          workspace_id: string
+        }
+        Update: {
+          amendment_id?: string | null
+          checksum_sha256?: string | null
+          contract_id?: string
+          created_at?: string
+          created_by?: string
+          document_type?: string
+          id?: string
+          mime_type?: string
+          original_name?: string
+          size_bytes?: number
+          storage_path?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contract_documents_amendment_same_contract_fk"
+            columns: ["workspace_id", "contract_id", "amendment_id"]
+            isOneToOne: false
+            referencedRelation: "contract_amendments"
+            referencedColumns: ["workspace_id", "contract_id", "id"]
+          },
+          {
+            foreignKeyName: "contract_documents_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contract_documents_workspace_id_amendment_id_fkey"
+            columns: ["workspace_id", "amendment_id"]
+            isOneToOne: false
+            referencedRelation: "contract_amendments"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "contract_documents_workspace_id_contract_id_fkey"
+            columns: ["workspace_id", "contract_id"]
+            isOneToOne: false
+            referencedRelation: "contracts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "contract_documents_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      contract_events: {
+        Row: {
+          contract_id: string
+          created_at: string
+          created_by: string
+          event_on: string
+          event_type: string
+          id: string
+          payload: NonNullable<Json>
+          summary: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          contract_id: string
+          created_at?: string
+          created_by: string
+          event_on?: string
+          event_type: string
+          id?: string
+          payload?: NonNullable<Json>
+          summary: string
+          workspace_id: string
+        }
+        Update: {
+          contract_id?: string
+          created_at?: string
+          created_by?: string
+          event_on?: string
+          event_type?: string
+          id?: string
+          payload?: NonNullable<Json>
+          summary?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contract_events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contract_events_workspace_id_contract_id_fkey"
+            columns: ["workspace_id", "contract_id"]
+            isOneToOne: false
+            referencedRelation: "contracts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "contract_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      contract_obligations: {
+        Row: {
+          completed_at: string | null
+          completed_by: string | null
+          contract_id: string
+          created_at: string
+          created_by: string
+          description: string
+          due_on: string
+          id: string
+          reminder_days: number[]
+          responsible_user_id: string | null
+          status: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          completed_by?: string | null
+          contract_id: string
+          created_at?: string
+          created_by: string
+          description?: string
+          due_on: string
+          id?: string
+          reminder_days?: number[]
+          responsible_user_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          completed_by?: string | null
+          contract_id?: string
+          created_at?: string
+          created_by?: string
+          description?: string
+          due_on?: string
+          id?: string
+          reminder_days?: number[]
+          responsible_user_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contract_obligations_completed_by_fkey"
+            columns: ["completed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contract_obligations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contract_obligations_responsible_user_id_fkey"
+            columns: ["responsible_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contract_obligations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contract_obligations_workspace_id_contract_id_fkey"
+            columns: ["workspace_id", "contract_id"]
+            isOneToOne: false
+            referencedRelation: "contracts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "contract_obligations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      contract_parties: {
+        Row: {
+          address_snapshot: NonNullable<Json>
+          contact_id: string | null
+          contract_id: string
+          created_at: string
+          created_by: string
+          display_name: string
+          email: string
+          id: string
+          legal_name: string
+          notes: string
+          party_role: string
+          phone: string
+          tax_id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          address_snapshot?: NonNullable<Json>
+          contact_id?: string | null
+          contract_id: string
+          created_at?: string
+          created_by: string
+          display_name: string
+          email?: string
+          id?: string
+          legal_name?: string
+          notes?: string
+          party_role: string
+          phone?: string
+          tax_id?: string
+          workspace_id: string
+        }
+        Update: {
+          address_snapshot?: NonNullable<Json>
+          contact_id?: string | null
+          contract_id?: string
+          created_at?: string
+          created_by?: string
+          display_name?: string
+          email?: string
+          id?: string
+          legal_name?: string
+          notes?: string
+          party_role?: string
+          phone?: string
+          tax_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contract_parties_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contract_parties_workspace_id_contact_id_fkey"
+            columns: ["workspace_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "contract_parties_workspace_id_contract_id_fkey"
+            columns: ["workspace_id", "contract_id"]
+            isOneToOne: false
+            referencedRelation: "contracts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "contract_parties_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      contracts: {
+        Row: {
+          archived_at: string | null
+          auto_renew: boolean
+          code: string
+          contract_type: string
+          created_at: string
+          created_by: string
+          currency: string
+          ends_on: string | null
+          finance_sales_contract_id: string | null
+          id: string
+          notice_days: number
+          object_description: string
+          renewal_period_months: number | null
+          responsible_user_id: string
+          signed_on: string | null
+          starts_on: string | null
+          status: string
+          summary: string
+          terminated_on: string | null
+          termination_reason: string
+          title: string
+          total_value_cents: number | null
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          auto_renew?: boolean
+          code: string
+          contract_type: string
+          created_at?: string
+          created_by: string
+          currency?: string
+          ends_on?: string | null
+          finance_sales_contract_id?: string | null
+          id?: string
+          notice_days?: number
+          object_description?: string
+          renewal_period_months?: number | null
+          responsible_user_id: string
+          signed_on?: string | null
+          starts_on?: string | null
+          status?: string
+          summary?: string
+          terminated_on?: string | null
+          termination_reason?: string
+          title: string
+          total_value_cents?: number | null
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          auto_renew?: boolean
+          code?: string
+          contract_type?: string
+          created_at?: string
+          created_by?: string
+          currency?: string
+          ends_on?: string | null
+          finance_sales_contract_id?: string | null
+          id?: string
+          notice_days?: number
+          object_description?: string
+          renewal_period_months?: number | null
+          responsible_user_id?: string
+          signed_on?: string | null
+          starts_on?: string | null
+          status?: string
+          summary?: string
+          terminated_on?: string | null
+          termination_reason?: string
+          title?: string
+          total_value_cents?: number | null
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contracts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contracts_responsible_user_id_fkey"
+            columns: ["responsible_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contracts_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contracts_workspace_id_finance_sales_contract_id_fkey"
+            columns: ["workspace_id", "finance_sales_contract_id"]
+            isOneToOne: false
+            referencedRelation: "finance_sales_contracts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "contracts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      extra_income_earning_payments: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          created_by: string
+          earning_id: string
+          id: string
+          idempotency_key: string
+          paid_at: string
+          payment_reference: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          created_by: string
+          earning_id: string
+          id?: string
+          idempotency_key?: string
+          paid_at: string
+          payment_reference?: string
+          workspace_id: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          created_by?: string
+          earning_id?: string
+          id?: string
+          idempotency_key?: string
+          paid_at?: string
+          payment_reference?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "extra_income_earning_payments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_earning_payments_workspace_id_earning_id_fkey"
+            columns: ["workspace_id", "earning_id"]
+            isOneToOne: false
+            referencedRelation: "extra_income_earnings"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "extra_income_earning_payments_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      extra_income_earnings: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          created_by: string
+          description: string
+          earning_type: string
+          id: string
+          occurred_on: string
+          shift_id: string
+          updated_at: string
+          updated_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          created_by: string
+          description?: string
+          earning_type: string
+          id?: string
+          occurred_on?: string
+          shift_id: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          created_by?: string
+          description?: string
+          earning_type?: string
+          id?: string
+          occurred_on?: string
+          shift_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "extra_income_earnings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_earnings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_earnings_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_earnings_workspace_id_shift_id_fkey"
+            columns: ["workspace_id", "shift_id"]
+            isOneToOne: false
+            referencedRelation: "extra_income_shift_totals"
+            referencedColumns: ["workspace_id", "shift_id"]
+          },
+          {
+            foreignKeyName: "extra_income_earnings_workspace_id_shift_id_fkey"
+            columns: ["workspace_id", "shift_id"]
+            isOneToOne: false
+            referencedRelation: "extra_income_shifts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      extra_income_expenses: {
+        Row: {
+          amount_cents: number
+          category: string
+          created_at: string
+          created_by: string
+          description: string
+          expense_date: string
+          id: string
+          notes: string
+          payment_method: string
+          shift_id: string | null
+          updated_at: string
+          updated_by: string | null
+          vehicle_id: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          category: string
+          created_at?: string
+          created_by: string
+          description?: string
+          expense_date: string
+          id?: string
+          notes?: string
+          payment_method?: string
+          shift_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_id?: string | null
+          workspace_id: string
+        }
+        Update: {
+          amount_cents?: number
+          category?: string
+          created_at?: string
+          created_by?: string
+          description?: string
+          expense_date?: string
+          id?: string
+          notes?: string
+          payment_method?: string
+          shift_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_id?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "extra_income_expenses_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_expenses_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_expenses_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_expenses_workspace_id_shift_id_fkey"
+            columns: ["workspace_id", "shift_id"]
+            isOneToOne: false
+            referencedRelation: "extra_income_shift_totals"
+            referencedColumns: ["workspace_id", "shift_id"]
+          },
+          {
+            foreignKeyName: "extra_income_expenses_workspace_id_shift_id_fkey"
+            columns: ["workspace_id", "shift_id"]
+            isOneToOne: false
+            referencedRelation: "extra_income_shifts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "extra_income_expenses_workspace_id_vehicle_id_fkey"
+            columns: ["workspace_id", "vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "extra_income_vehicles"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      extra_income_files: {
+        Row: {
+          created_at: string
+          created_by: string
+          expense_id: string | null
+          id: string
+          mime_type: string
+          original_name: string
+          shift_id: string | null
+          size_bytes: number
+          storage_path: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          expense_id?: string | null
+          id?: string
+          mime_type: string
+          original_name: string
+          shift_id?: string | null
+          size_bytes: number
+          storage_path: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          expense_id?: string | null
+          id?: string
+          mime_type?: string
+          original_name?: string
+          shift_id?: string | null
+          size_bytes?: number
+          storage_path?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "extra_income_files_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_files_workspace_id_expense_id_fkey"
+            columns: ["workspace_id", "expense_id"]
+            isOneToOne: false
+            referencedRelation: "extra_income_expenses"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "extra_income_files_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_files_workspace_id_shift_id_fkey"
+            columns: ["workspace_id", "shift_id"]
+            isOneToOne: false
+            referencedRelation: "extra_income_shift_totals"
+            referencedColumns: ["workspace_id", "shift_id"]
+          },
+          {
+            foreignKeyName: "extra_income_files_workspace_id_shift_id_fkey"
+            columns: ["workspace_id", "shift_id"]
+            isOneToOne: false
+            referencedRelation: "extra_income_shifts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      extra_income_platforms: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          is_active: boolean
+          name: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          is_active?: boolean
+          name: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "extra_income_platforms_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_platforms_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      extra_income_shifts: {
+        Row: {
+          created_at: string
+          created_by: string
+          ended_at: string | null
+          hours_worked: number
+          id: string
+          notes: string
+          odometer_end_km: number | null
+          odometer_start_km: number | null
+          packages_count: number
+          paid_km: number
+          platform_id: string | null
+          service_date: string
+          started_at: string | null
+          status: string
+          stops_count: number
+          title: string
+          total_km: number
+          updated_at: string
+          updated_by: string | null
+          vehicle_cost_per_km_snapshot_cents: number
+          vehicle_id: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          ended_at?: string | null
+          hours_worked?: number
+          id?: string
+          notes?: string
+          odometer_end_km?: number | null
+          odometer_start_km?: number | null
+          packages_count?: number
+          paid_km?: number
+          platform_id?: string | null
+          service_date: string
+          started_at?: string | null
+          status?: string
+          stops_count?: number
+          title?: string
+          total_km?: number
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_cost_per_km_snapshot_cents?: number
+          vehicle_id?: string | null
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          ended_at?: string | null
+          hours_worked?: number
+          id?: string
+          notes?: string
+          odometer_end_km?: number | null
+          odometer_start_km?: number | null
+          packages_count?: number
+          paid_km?: number
+          platform_id?: string | null
+          service_date?: string
+          started_at?: string | null
+          status?: string
+          stops_count?: number
+          title?: string
+          total_km?: number
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_cost_per_km_snapshot_cents?: number
+          vehicle_id?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "extra_income_shifts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_shifts_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_shifts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_shifts_workspace_id_platform_id_fkey"
+            columns: ["workspace_id", "platform_id"]
+            isOneToOne: false
+            referencedRelation: "extra_income_platforms"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "extra_income_shifts_workspace_id_vehicle_id_fkey"
+            columns: ["workspace_id", "vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "extra_income_vehicles"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      extra_income_vehicle_cost_items: {
+        Row: {
+          amount_cents: number
+          annual_amount_cents: number | null
+          cost_type: string
+          created_at: string
+          created_by: string
+          id: string
+          interval_km: number | null
+          is_active: boolean
+          name: string
+          notes: string
+          updated_at: string
+          updated_by: string | null
+          vehicle_id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents?: number
+          annual_amount_cents?: number | null
+          cost_type: string
+          created_at?: string
+          created_by: string
+          id?: string
+          interval_km?: number | null
+          is_active?: boolean
+          name: string
+          notes?: string
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_id: string
+          workspace_id: string
+        }
+        Update: {
+          amount_cents?: number
+          annual_amount_cents?: number | null
+          cost_type?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          interval_km?: number | null
+          is_active?: boolean
+          name?: string
+          notes?: string
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "extra_income_vehicle_cost_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_vehicle_cost_items_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_vehicle_cost_items_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_vehicle_cost_items_workspace_id_vehicle_id_fkey"
+            columns: ["workspace_id", "vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "extra_income_vehicles"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      extra_income_vehicles: {
+        Row: {
+          acquisition_value_cents: number
+          annual_estimated_km: number
+          brand: string
+          created_at: string
+          created_by: string
+          fuel_consumption_km_per_unit: number | null
+          fuel_unit_price_cents: number | null
+          id: string
+          is_active: boolean
+          model: string
+          model_year: number | null
+          name: string
+          notes: string
+          plate: string
+          projected_lifetime_km: number
+          residual_value_cents: number
+          updated_at: string
+          updated_by: string | null
+          vehicle_type: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          acquisition_value_cents?: number
+          annual_estimated_km?: number
+          brand?: string
+          created_at?: string
+          created_by: string
+          fuel_consumption_km_per_unit?: number | null
+          fuel_unit_price_cents?: number | null
+          id?: string
+          is_active?: boolean
+          model?: string
+          model_year?: number | null
+          name: string
+          notes?: string
+          plate?: string
+          projected_lifetime_km?: number
+          residual_value_cents?: number
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_type?: string
+          workspace_id: string
+        }
+        Update: {
+          acquisition_value_cents?: number
+          annual_estimated_km?: number
+          brand?: string
+          created_at?: string
+          created_by?: string
+          fuel_consumption_km_per_unit?: number | null
+          fuel_unit_price_cents?: number | null
+          id?: string
+          is_active?: boolean
+          model?: string
+          model_year?: number | null
+          name?: string
+          notes?: string
+          plate?: string
+          projected_lifetime_km?: number
+          residual_value_cents?: number
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_type?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "extra_income_vehicles_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_vehicles_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_vehicles_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finance_account_snapshots: {
         Row: {
           account_id: string
@@ -3253,6 +4396,53 @@ export type Database = {
       }
     }
     Views: {
+      extra_income_shift_totals: {
+        Row: {
+          direct_expenses_cents: number | null
+          gross_cents: number | null
+          hours_worked: number | null
+          net_earnings_before_expenses_cents: number | null
+          net_per_hour_cents: number | null
+          net_per_km_cents: number | null
+          net_result_cents: number | null
+          paid_cents: number | null
+          paid_km: number | null
+          platform_discounts_cents: number | null
+          platform_id: string | null
+          service_date: string | null
+          shift_id: string | null
+          status: string | null
+          total_km: number | null
+          vehicle_cost_cents: number | null
+          vehicle_cost_per_km_snapshot_cents: number | null
+          vehicle_id: string | null
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "extra_income_shifts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "extra_income_shifts_workspace_id_platform_id_fkey"
+            columns: ["workspace_id", "platform_id"]
+            isOneToOne: false
+            referencedRelation: "extra_income_platforms"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "extra_income_shifts_workspace_id_vehicle_id_fkey"
+            columns: ["workspace_id", "vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "extra_income_vehicles"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
       finance_account_balances: {
         Row: {
           account_id: string | null
@@ -3414,6 +4604,21 @@ export type Database = {
       }
     }
     Functions: {
+      add_contract_amendment: {
+        Args: {
+          p_contract_id: string
+          p_description: string
+          p_effective_on: string
+          p_terms_snapshot?: Json
+          p_title: string
+          p_value_delta_cents?: number
+          p_workspace_id: string
+        }
+        Returns: {
+          amendment_number: number
+          id: string
+        }[]
+      }
       bootstrap_first_owner: {
         Args: { p_user_id: string; p_workspace_name: string }
         Returns: string
@@ -3595,6 +4800,27 @@ export type Database = {
           p_workspace_id: string
         }
         Returns: string
+      }
+      record_extra_income_payment: {
+        Args: {
+          p_amount_cents: number
+          p_earning_id: string
+          p_idempotency_key: string
+          p_paid_at: string
+          p_payment_reference: string
+          p_workspace_id: string
+        }
+        Returns: {
+          amount_cents: number
+          created_at: string
+          created_by: string
+          earning_id: string
+          id: string
+          idempotency_key: string
+          paid_at: string
+          payment_reference: string
+          workspace_id: string
+        }[]
       }
     }
     Enums: {
