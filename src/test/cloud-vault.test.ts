@@ -12,6 +12,13 @@ describe("encrypted cloud document envelope", () => {
     expect(await decryptBytes(decoded, key)).toEqual(original);
   });
 
+  it("supports empty files while preserving the authentication tag", async () => {
+    const key = await generateAesKey();
+    const encrypted = await encryptBytes(new Uint8Array(), key);
+    const decoded = decodeEncryptedPayload(encodeEncryptedPayload(encrypted));
+    expect(await decryptBytes(decoded, key)).toEqual(new Uint8Array());
+  });
+
   it("rejects malformed envelopes", () => {
     expect(() => decodeEncryptedPayload(new Uint8Array(12))).toThrow("Envelope cifrado inválido.");
     expect(() => encodeEncryptedPayload({ ivB64: "AA==", ciphertextB64: "AA==" })).toThrow("Payload cifrado inválido.");
