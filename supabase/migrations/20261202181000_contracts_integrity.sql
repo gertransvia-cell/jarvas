@@ -57,7 +57,7 @@ create trigger contracts_event_after_insert
 drop trigger contracts_event_after_status_update on public.contracts;
 create trigger contracts_event_after_update
   after update on public.contracts
-  for each row when (old is distinct from new)
+  for each row when (old.* is distinct from new.*)
   execute function private.write_contract_event();
 
 
@@ -68,7 +68,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_contract_id uuid;
   v_workspace_id uuid;
@@ -110,7 +110,7 @@ begin
     jsonb_build_object('source_table',tg_table_name,'source_id',new.id),v_actor);
   return new;
 end;
-$;
+$$;
 
 create trigger contract_parties_audit_after_insert
   after insert on public.contract_parties
