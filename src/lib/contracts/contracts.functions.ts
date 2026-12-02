@@ -253,8 +253,12 @@ export const updateContract=createServerFn({method:"POST"}).middleware([requireS
     const {id,...fields}=data;
     const {data:current,error:readError}=await db.from("contracts").select("id").eq("workspace_id",workspaceId).eq("id",id).single();
     if(readError||!current) throw new Error("Contrato não encontrado neste workspace.");
-    const {data:updated,error}=await db.from("contracts").update({...fields,updated_by:userId})
-      .eq("workspace_id",workspaceId).eq("id",id).select("*").single();
+    const {data:updated,error}=await db.from("contracts").update({
+      ...fields,updated_by:userId,
+      archived_at:fields.status==="archived"?new Date().toISOString():null,
+      terminated_on:fields.status==="terminated"?fields.terminated_on:null,
+      termination_reason:fields.status==="terminated"?fields.termination_reason:"",
+    }).eq("workspace_id",workspaceId).eq("id",id).select("*").single();
     if(error) throw new Error(error.message);
     return updated;
   });
