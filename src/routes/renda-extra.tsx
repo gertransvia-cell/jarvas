@@ -2,7 +2,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { CalendarDays, CarFront, CircleDollarSign, Clock3, Gauge, Plus, Route as RouteIcon, Wallet } from "lucide-react";
 import { AppShell, useRequireUser } from "@/components/AppShell";
@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { brlToCents, centsToBRL } from "@/lib/finance/extra-income";
-import { createExtraIncomeEarning, createExtraIncomeExpense, getExtraIncomeData, recordExtraIncomePayment, saveExtraIncomeShift, saveExtraIncomeVehicle, saveExtraIncomeVehicleCostItem } from "@/lib/finance/extra-income.functions";
+import { createExtraIncomeEarning, createExtraIncomeExpense, getExtraIncomeData, getExtraIncomeWorkspaces, recordExtraIncomePayment, saveExtraIncomeShift, saveExtraIncomeVehicle, saveExtraIncomeVehicleCostItem } from "@/lib/finance/extra-income.functions";
 
 export const Route = createFileRoute("/renda-extra")({ ssr: false, component: ExtraIncomePage });
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
@@ -24,12 +24,14 @@ function ExtraIncomePage() {
   const user = useRequireUser();
   const queryClient = useQueryClient();
   const load = useServerFn(getExtraIncomeData);
+  const listWorkspaces = useServerFn(getExtraIncomeWorkspaces);
   const saveShift = useServerFn(saveExtraIncomeShift);
   const saveVehicle = useServerFn(saveExtraIncomeVehicle);
   const saveCostItem = useServerFn(saveExtraIncomeVehicleCostItem);
   const saveEarning = useServerFn(createExtraIncomeEarning);
   const savePayment = useServerFn(recordExtraIncomePayment);
   const saveExpense = useServerFn(createExtraIncomeExpense);
+  const [workspaceId, setWorkspaceId] = useState("");
   const [from, setFrom] = useState(monthStart());
   const [to, setTo] = useState(today());
   const [tab, setTab] = useState("overview");
@@ -39,10 +41,23 @@ function ExtraIncomePage() {
   const [earning, setEarning] = useState({ shift_id: "", earning_type: "bonus", description: "", amount: "0,00", occurred_on: today() });
   const [payment, setPayment] = useState({ earning_id: "", amount: "0,00", paid_at: new Date().toISOString().slice(0,16), payment_reference: "" });
   const [expense, setExpense] = useState({ expense_date: today(), category: "fuel", description: "", amount: "0,00", payment_method: "pix", shift_id: "", notes: "" });
-  const query = useQuery({ queryKey: ["extra-income-native", from, to], queryFn: () => load({ data: { from, to } }), enabled: !!user });
+  const workspacesQuery = useQuery({ queryKey: ["extra-income-workspaces"], queryFn: () => listWorkspaces(), enabled: !!user });
+  const activeWorkspaceId = workspaceId || (workspacesQuery.data?.length === 1 ? workspacesQuery.data[0].id : "");
+  useEffect(() => {
+    if (workspacesQuery.data?.length === 1 && !workspaceId) setWorkspaceId(workspacesQuery.data[0].id);
+  }, [workspacesQuery.data, workspaceId]);
+  const query = useQuery({
+    queryKey: ["extra-income-native", activeWorkspaceId, from, to],
+    queryFn: () => load({ data: { workspace_id: activeWorkspaceId, from, to } }),
+    enabled: !!user && !!activeWorkspaceId,
+  });
   const data = query.data;
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["extra-income-native"] });
-  const useExtraMutation = (fn: any, success: string) => useMutation({ mutationFn: fn, onSuccess: () => { toast.success(success); refresh(); }, onError: (e: Error) => toast.error(e.message) });
+  const useExtraMutation = (fn: any, success: string) => useMutation({
+    mutationFn: (payload: any) => fn({ data: { ...payload, workspace_id: activeWorkspaceId } }),
+    onSuccess: () => { toast.success(success); refresh(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const shiftMutation = useExtraMutation(saveShift, "Jornada registrada.");
   const vehicleMutation = useExtraMutation(saveVehicle, "Veículo cadastrado.");
   const costItemMutation = useExtraMutation(saveCostItem, "Componente de custo cadastrado.");
@@ -66,9 +81,9 @@ function ExtraIncomePage() {
     <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><p className="text-sm text-muted-foreground">Operação · rentabilidade</p><h1 className="text-3xl font-semibold tracking-tight">Renda Extra</h1><p className="mt-1 text-sm text-muted-foreground">Jornadas, remunerações, despesas e custo real por quilômetro.</p></div>
-        <div className="flex gap-2"><Input aria-label="Data inicial" type="date" value={from} onChange={e => setFrom(e.target.value)} className="w-36"/><Input aria-label="Data final" type="date" value={to} onChange={e => setTo(e.target.value)} className="w-36"/></div>
+        <div className="flex flex-wrap gap-2">{(workspacesQuery.data?.length ?? 0) > 1 && <select aria-label="Workspace" value={activeWorkspaceId} onChange={e => setWorkspaceId(e.target.value)} className="h-10 rounded-md border bg-background px-3 text-sm"><option value="">Selecione o workspace</option>{workspacesQuery.data?.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select>}<Input aria-label="Data inicial" type="date" value={from} onChange={e => setFrom(e.target.value)} className="w-36"/><Input aria-label="Data final" type="date" value={to} onChange={e => setTo(e.target.value)} className="w-36"/></div>
       </div>
-      {query.isLoading ? <p className="py-10 text-center text-muted-foreground">Carregando dados do workspace…</p> : query.isError ? <Card><CardContent className="py-8 text-sm text-destructive">{(query.error as Error).message}</CardContent></Card> : <>
+      {!activeWorkspaceId ? <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">{workspacesQuery.isLoading ? "Carregando workspaces…" : workspacesQuery.isError ? (workspacesQuery.error as Error).message : "Selecione um workspace para abrir o módulo Renda Extra."}</CardContent></Card> : query.isLoading ? <p className="py-10 text-center text-muted-foreground">Carregando dados do workspace…</p> : query.isError ? <Card><CardContent className="py-8 text-sm text-destructive">{(query.error as Error).message}</CardContent></Card> : <>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {[[ "Faturamento bruto", summary.gross, CircleDollarSign ],[ "Custos operacionais", summary.expenses, Wallet ],[ "Resultado líquido", summary.net, Gauge ],[ "Lucro por hora", summary.hours ? summary.net / summary.hours : 0, Clock3 ],[ "Lucro por KM", summary.km ? summary.net / summary.km : 0, RouteIcon ]].map(([label, value, Icon]: any) =>
             <Card key={label}><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle><Icon className="size-4 text-muted-foreground"/></CardHeader><CardContent><div className="text-2xl font-semibold tabular-nums">{centsToBRL(value)}</div></CardContent></Card>)}
