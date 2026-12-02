@@ -9,12 +9,15 @@ const uuid = z.string().uuid();
 
 async function workspaceContext(context: { supabase: unknown; userId: string }) {
   const db = context.supabase as any;
+  // Fail closed until the UI passes an explicitly selected workspace.
+  // Never silently write into an arbitrary membership when the user belongs to more than one.
   const { data, error } = await db.from("workspace_members")
     .select("workspace_id").eq("user_id", context.userId).eq("status", "active")
-    .order("created_at", { ascending: true }).limit(1).maybeSingle();
+    .order("created_at", { ascending: true }).limit(2);
   if (error) throw new Error(error.message);
-  if (!data?.workspace_id) throw new Error("Nenhum workspace ativo foi encontrado para este usuário.");
-  return { db, workspaceId: data.workspace_id as string, userId: context.userId };
+  if (!data?.length) throw new Error("Nenhum workspace ativo foi encontrado para este usuário.");
+  if (data.length > 1) throw new Error("Este usuário possui mais de um workspace ativo. Selecione um workspace antes de utilizar o módulo.");
+  return { db, workspaceId: data[0].workspace_id as string, userId: context.userId };
 }
 
 const vehicleSchema = z.object({
