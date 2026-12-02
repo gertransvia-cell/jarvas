@@ -52,21 +52,21 @@ export const getExtraIncomeData = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => z.object({ from: date, to: date }).refine(v => v.from <= v.to, "Período inválido").parse(v))
   .handler(async ({ data, context }) => {
     const { db, workspaceId } = await workspaceContext(context);
-    const [vehicles, platforms, shifts, totals, expenses] = await Promise.all([
+    const [vehicles, platforms, shifts, totals, expenses, earnings, payments] = await Promise.all([
       db.from("extra_income_vehicles").select("*").eq("workspace_id", workspaceId).eq("is_active", true).order("name"),
       db.from("extra_income_platforms").select("*").eq("workspace_id", workspaceId).eq("is_active", true).order("name"),
       db.from("extra_income_shifts").select("*").eq("workspace_id", workspaceId).gte("service_date", data.from).lte("service_date", data.to).order("service_date", { ascending: false }),
       db.from("extra_income_shift_totals").select("*").eq("workspace_id", workspaceId).gte("service_date", data.from).lte("service_date", data.to).order("service_date", { ascending: false }),
-      db.from("extra_income_expenses").select("*").eq("workspace_id", workspaceId).gte("expense_date", data.from).lte("expense_date", data.to).order("expense_date", { ascending: false }),
+      db.from("extra_income_expenses").select("*").eq("workspace_id", workspaceId).gte("expense_date", data.from).lte("expense_date", data.to).order("expense_date", { ascending: false }),\n      db.from("extra_income_earnings").select("*").eq("workspace_id", workspaceId).gte("occurred_on", data.from).lte("occurred_on", data.to).order("occurred_on", { ascending: false }),\n      db.from("extra_income_earning_payments").select("*").eq("workspace_id", workspaceId).order("paid_at", { ascending: false }),
     ]);
-    for (const result of [vehicles, platforms, shifts, totals, expenses]) if (result.error) throw new Error(result.error.message);
+    for (const result of [vehicles, platforms, shifts, totals, expenses, earnings, payments]) if (result.error) throw new Error(result.error.message);
     if (!(platforms.data ?? []).length) {
       const defaults = ["Mercado Livre","Amazon","Shopee","Uber","99","Particular","Outro"];
       const seeded = await db.from("extra_income_platforms").insert(defaults.map(name => ({ workspace_id: workspaceId, created_by: context.userId, name })));
       if (seeded.error) throw new Error(seeded.error.message);
       const refreshed = await db.from("extra_income_platforms").select("*").eq("workspace_id", workspaceId).eq("is_active", true).order("name");
       if (refreshed.error) throw new Error(refreshed.error.message);
-      return { workspaceId, vehicles: vehicles.data ?? [], platforms: refreshed.data ?? [], shifts: shifts.data ?? [], totals: totals.data ?? [], expenses: expenses.data ?? [] };
+      return { workspaceId, vehicles: vehicles.data ?? [], platforms: refreshed.data ?? [], shifts: shifts.data ?? [], totals: totals.data ?? [], expenses: expenses.data ?? [], earnings: earnings.data ?? [], payments: payments.data ?? [] };
     }
     return { workspaceId, vehicles: vehicles.data ?? [], platforms: platforms.data ?? [], shifts: shifts.data ?? [], totals: totals.data ?? [], expenses: expenses.data ?? [] };
   });
