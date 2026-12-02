@@ -113,6 +113,19 @@ create table public.contract_documents (
   foreign key (workspace_id, amendment_id) references public.contract_amendments(workspace_id, id) on delete cascade
 );
 
+create or replace function private.guard_contract_document_path()
+returns trigger language plpgsql set search_path = ''
+as $
+begin
+  if new.storage_path not like new.workspace_id::text || '/' || new.created_by::text || '/' || new.contract_id::text || '/%' then
+    raise exception 'Invalid contract document storage path';
+  end if;
+  return new;
+end;
+$;
+create trigger contract_document_path_guard before insert on public.contract_documents
+for each row execute function private.guard_contract_document_path();
+
 create table public.contract_events (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references public.workspaces(id) on delete cascade,
