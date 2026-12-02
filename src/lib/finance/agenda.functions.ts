@@ -210,6 +210,27 @@ export const getAgendaContractItems = createServerFn({ method: "POST" })
     const toDate = (d: Date) => d.toISOString().slice(0, 10);
     const queryEnd = new Date(monthEnd);
     queryEnd.setUTCDate(queryEnd.getUTCDate() + 3650);
+    const { data: contractRows, error: contractsError } = await context.supabase.from("contracts")
+      .select("id,code,title,ends_on,notice_days,auto_renew,status")
+      .eq("workspace_id", workspaceId).not("ends_on", "is", null)
+      .gte("ends_on", toDate(monthStart)).lte("ends_on", toDate(queryEnd));
+    if (contractsError) throw new Error("Não foi possível consultar os vencimentos contratuais da Agenda.");
+    for (const contract of contractRows ?? []) {
+      if (["archived","terminated","expired","fulfilled"].includes(contract.status)) continue;
+      const endDate = new Date(contract.ends_on + "T12:00:00.000Z");
+      if (contract.ends_on >= toDate(monthStart) && contract.ends_on <= toDate(monthEnd)) result.push({
+        id: "contract-end:" + contract.id, date: contract.ends_on, title: "Fim de vigência: " + contract.title,
+        kind: "vencimento", detail: contract.code + " · Término da vigência contratual", done: false,
+      });
+      const noticeDate = new Date(endDate);
+      noticeDate.setUTCDate(noticeDate.getUTCDate() - Number(contract.notice_days ?? 30));
+      const noticeDay = toDate(noticeDate);
+      if (noticeDay >= toDate(monthStart) && noticeDay <= toDate(monthEnd)) result.push({
+        id: "contract-notice:" + contract.id, date: noticeDay, title: "Aviso contratual: " + contract.title,
+        kind: "vencimento", detail: contract.code + " · " + Number(contract.notice_days ?? 30) + " dias de aviso prévio" + (contract.auto_renew ? " · renovação automática configurada" : ""),
+        done: false,
+      });
+    }
     const { data: rows, error } = await context.supabase.from("contract_obligations")
       .select("id,title,description,due_on,status,reminder_days,contracts!inner(id,code,title,status)")
       .eq("workspace_id", workspaceId).gte("due_on", toDate(monthStart)).lte("due_on", toDate(queryEnd));
