@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ContactRound, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { AppShell, useRequireUser } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,9 +13,9 @@ import { getPersonalContacts, savePersonalContact, deletePersonalContact } from 
 
 export const Route = createFileRoute("/contatos")({ ssr: false, head: () => ({ meta: [{ title: "Contatos — Órion" }] }), component: ContactsPage });
 
-type Contact = { id: string; contact_type: 'person' | 'company'; name: string; legal_name: string | null; tax_id: string | null; phone: string; email: string; website: string; category: string; subcategory: string; birthday: string | null; notes: string };
+type Contact = { id: string; contact_type: 'person' | 'company'; name: string; legal_name: string | null; tax_id: string | null; phone: string; email: string; website: string; category: string; subcategory: string; birthday: string | null; birthday_reminder: boolean; birthday_favorite: boolean; notes: string };
 type Draft = Omit<Contact, "id"> & { id?: string };
-const empty: Draft = { contact_type: "person", name: "", legal_name: "", tax_id: "", phone: "", email: "", website: "", category: "Pessoal", subcategory: "", birthday: "", notes: "" };
+const empty: Draft = { contact_type: "person", name: "", legal_name: "", tax_id: "", phone: "", email: "", website: "", category: "Pessoal", subcategory: "", birthday: "", birthday_reminder: true, birthday_favorite: false, notes: "" };
 
 function ContactsPage() {
   const user = useRequireUser();
@@ -60,7 +61,12 @@ function ContactsPage() {
           <div className="space-y-2"><Label htmlFor="contact-website">Site</Label><Input id="contact-website" type="url" maxLength={500} value={draft.website} onChange={e => setDraft(v => ({ ...v, website: e.target.value }))} /></div>
           <div className="space-y-2"><Label htmlFor="contact-category">Categoria</Label><Input id="contact-category" list="contact-categories" maxLength={80} value={draft.category} onChange={e => setDraft(v => ({ ...v, category: e.target.value }))} /><datalist id="contact-categories"><option value="Família" /><option value="Amigos" /><option value="Trabalho" /><option value="Clientes" /><option value="Fornecedores" /><option value="Pessoal" /></datalist></div>
           <div className="space-y-2"><Label htmlFor="contact-subcategory">Subcategoria</Label><Input id="contact-subcategory" maxLength={80} placeholder="Ex.: Clientes ativos" value={draft.subcategory} onChange={e => setDraft(v => ({ ...v, subcategory: e.target.value }))} /></div>
-          {draft.contact_type === "person" && <div className="space-y-2"><Label htmlFor="contact-birthday">Data de nascimento</Label><Input id="contact-birthday" type="date" value={draft.birthday ?? ""} onChange={e => setDraft(v => ({ ...v, birthday: e.target.value }))} /></div>}
+          {draft.contact_type === "person" && <div className="space-y-2"><Label htmlFor="contact-birthday">Data de nascimento</Label><Input id="contact-birthday" type="date" value={draft.birthday ?? ""} onChange={e => setDraft(v => ({ ...v, birthday: e.target.value }))} />
+            {draft.birthday && <div className="space-y-2 rounded-lg border p-3">
+              <label className="flex items-center gap-2 text-sm"><Checkbox checked={draft.birthday_reminder} onCheckedChange={checked => setDraft(v => ({ ...v, birthday_reminder: checked === true, birthday_favorite: checked === true ? v.birthday_favorite : false }))} />Lembrete anual na Agenda</label>
+              <label className="flex items-center gap-2 text-sm"><Checkbox checked={draft.birthday_favorite} disabled={!draft.birthday_reminder} onCheckedChange={checked => setDraft(v => ({ ...v, birthday_favorite: checked === true }))} />Lembretes antecipados: 15, 7, 3 e 1 dia antes</label>
+            </div>}
+          </div>}
         </div>
         <div className="space-y-2"><Label htmlFor="contact-notes">Observações</Label><Textarea id="contact-notes" maxLength={4000} rows={3} value={draft.notes} onChange={e => setDraft(v => ({ ...v, notes: e.target.value }))} /></div>
         <div className="flex justify-end"><Button type="submit" disabled={busy || !user}><Plus className="mr-2 size-4" />{busy ? "Salvando..." : draft.id ? "Salvar contato" : "Cadastrar contato"}</Button></div>
