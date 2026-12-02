@@ -113,7 +113,7 @@ function HomeBroker() {
     finally { setSavingCard(null); }
   };
   const contracts = useQuery({ queryKey: ["home-broker-contracts"], queryFn: () => contractsFn({ data: { includeArchived: false } }), enabled: !!user });
-  const wallet = useQuery({ queryKey: ["finances"], queryFn: () => walletFn(), enabled: !!user });
+  const wallet = useQuery({ queryKey: ["open-finance-wallet", user?.email], queryFn: () => walletFn(), enabled: !!user });
   const profileFn = useServerFn(getFinanceAccountProfiles);
   const profiles = useQuery({ queryKey: ["finance-profiles"], queryFn: () => profileFn(), enabled: !!user });
   const annualDebt = useQuery({ queryKey: ["annual-debt-totals", user?.email, currentExercise], queryFn: () => annualDebtFn(), enabled: !!user });
