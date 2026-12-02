@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeEncryptedPayload, decryptBytes, encodeEncryptedPayload, encryptBytes, generateAesKey } from "@/lib/cloud/crypto";
+import { decodeEncryptedPayload, decryptBytes, derivePasswordKey, encodeEncryptedPayload, encryptBytes, generateAesKey } from "@/lib/cloud/crypto";
 
 describe("encrypted cloud document envelope", () => {
   it("preserves the AES-GCM IV and ciphertext across remote storage encoding", async () => {
@@ -17,6 +17,11 @@ describe("encrypted cloud document envelope", () => {
     const encrypted = await encryptBytes(new Uint8Array(), key);
     const decoded = decodeEncryptedPayload(encodeEncryptedPayload(encrypted));
     expect(await decryptBytes(decoded, key)).toEqual(new Uint8Array());
+  });
+
+  it("rejects weak or unreasonable password derivation parameters", async () => {
+    await expect(derivePasswordKey("senha", new Uint8Array(16), 1000)).rejects.toThrow("Parâmetro de derivação do cofre inválido.");
+    await expect(derivePasswordKey("senha", new Uint8Array(8), 250000)).rejects.toThrow("Salt do cofre inválido.");
   });
 
   it("rejects malformed envelopes", () => {
