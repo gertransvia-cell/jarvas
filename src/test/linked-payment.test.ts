@@ -6,7 +6,7 @@ vi.mock("@tanstack/react-start", () => ({createServerFn: () => {
   return builder;
 }}));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({requireSupabaseAuth: {}}));
-vi.mock("@/lib/pluggy.functions", () => ({assertUserCreditCard: vi.fn()}));
+vi.mock("@/lib/finance/open-finance-accounts.server", () => ({assertUserCreditCard: vi.fn()}));
 vi.mock("@/lib/finance/annual-projections.functions", () => ({extendFixedConsumptionsForNewContract: vi.fn()}));
 import { payBillFn, reviseBillFn, getHistory, getContracts, getAnnualYear, deleteBillFn } from "@/lib/finance/finance.functions";
 
