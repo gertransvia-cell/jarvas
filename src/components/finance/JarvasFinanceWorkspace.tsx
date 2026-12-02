@@ -23,6 +23,7 @@ import {
 } from "@/lib/finance/open-finance.functions";
 import { buildCardInstallmentSchedule } from "@/lib/finance/finance-projections";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRow = Record<string, any>;
 type FinanceData = {
   workspaceId: string;
