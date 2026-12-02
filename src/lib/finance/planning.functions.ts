@@ -54,7 +54,7 @@ export const getPlanningWorkspace = createServerFn({ method: "POST" }).middlewar
       benefits:(benefits.data??[]).map((r:any)=>({id:r.id,name:r.name,openingBalanceCents:Number(r.opening_balance_cents),eligibleCategoryIds:eligible.get(r.id)??[],validThrough:r.valid_through,benefitType:r.benefit_type,provider:r.provider,active:r.active})),
       benefitMovements:(movements.data??[]).map((r:any)=>({id:r.id,benefitId:r.benefit_id,period:r.period,actualPeriod:r.actual_period,kind:r.movement_type,plannedCents:Number(r.planned_cents),actualCents:r.actual_cents==null?null:Number(r.actual_cents),categoryId:r.category_id,note:r.note})),
       creditUses:(creditUses.data??[]).map((r:any)=>({id:r.id,period:r.period,amountCents:Number(r.amount_cents),source:r.source,purpose:r.purpose,note:r.note})),
-      cardSnapshots, cardLimits:[], cardProfiles, annualCardLinks:[],
+      cardSnapshots, cardLimits, cardProfiles, annualCardLinks:[],
       contracts:(contracts.data??[]).map((r:any)=>({id:r.id,name:r.title,description:r.buyer_name,archivedAt:r.status==="cancelled"?new Date().toISOString():null})),
     };
   });
