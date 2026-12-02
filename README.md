@@ -51,3 +51,7 @@ Toda alteração de schema deve ser versionada em `supabase/migrations/`, revisa
 3. Executar testes e validações pertinentes.
 4. Revisar o diff e registrar um commit claro.
 5. Integrar à `main` após validação.
+
+### Fundação inicial
+
+A primeira estrutura nativa foi aplicada ao Supabase: perfis, workspaces, membros, papéis, permissões e trilha de auditoria, com RLS habilitado. O bootstrap do primeiro Owner é restrito à chave de serviço no servidor e só poderá ser executado depois da criação do primeiro usuário em Supabase Auth. Os tipos TypeScript da fundação ficam em `src/integrations/supabase/foundation.types.ts`.
