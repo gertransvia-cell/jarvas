@@ -11,4 +11,4 @@ Todas as tabelas têm `workspace_id`; FKs compostas impedem vínculos entre work
 
 Valores são `bigint` em centavos. Datas contratuais são `date`; registros técnicos são `timestamptz`. Status e tipos usam CHECKs.
 
-Aditivos e eventos são insert-only. Contratos assinados não sofrem DELETE. Documentos ficam no bucket privado `contract-documents`, no caminho `{workspace_id}/{user_id}/{contract_id}/{uuid}-{filename}`; nunca armazenar URL pública.
+Aditivos e eventos são insert-only. Contratos, partes, obrigações e documentos não sofrem exclusão física; encerramento e correções são registrados por status, arquivamento e histórico. Documentos de aditivos apontam para o aditivo pela relação em `contract_documents.amendment_id`; o registro de aditivo permanece imutável. Documentos ficam no bucket privado `contract-documents`, no caminho `{workspace_id}/{user_id}/{contract_id}/{uuid}-{filename}`; nunca armazenar URL pública.
