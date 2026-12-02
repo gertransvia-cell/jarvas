@@ -12,7 +12,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatBRL, parseBRL } from "@/lib/finance/money";
 import { calculateBenefitLedger, calculatePlanningMonth } from "@/lib/finance/planning-engine";
-import { previewFutureCardInstallments } from "@/lib/finance/card-profile.functions";
 import {
   getPlanningWorkspace, savePlanningCategory, savePlanningSubcategory,
   archivePlanningCategory, archivePlanningSubcategory,
@@ -86,7 +85,6 @@ function PlanningPage() {
   const [busy, setBusy] = useState(false);
 
   const workspaceFn = useServerFn(getPlanningWorkspace);
-  const cardForecastFn = useServerFn(previewFutureCardInstallments);
   const categoryFn = useServerFn(savePlanningCategory);
   const subcategoryFn = useServerFn(savePlanningSubcategory);
   const archiveCategoryFn = useServerFn(archivePlanningCategory);
@@ -104,12 +102,6 @@ function PlanningPage() {
     enabled: !!user,
   });
   const data = query.data;
-  const cardForecastQuery = useQuery({
-    queryKey: ["planning-card-forecast", user?.email, year],
-    queryFn: () => cardForecastFn({ data: { year, throughYear: year + 4 } }),
-    enabled: !!user && year >= 2026,
-    staleTime: 300000,
-  });
   const periods = useMemo(() => monthPeriods(year), [year]);
   // Benefícios precisam carregar o histórico anterior ao ano selecionado para
   // que saldos e utilizações sejam transportados corretamente entre exercícios.
@@ -122,34 +114,15 @@ function PlanningPage() {
     () => monthPeriods(benefitStartYear, (year + 5 - benefitStartYear) * 12),
     [benefitStartYear, year],
   );
-  const cardForecastObligations = useMemo(() => {
-    const forecasts = cardForecastQuery.data?.forecasts ?? [];
-    const profiles = data?.cardProfiles ?? [];
-    const annualLinks = data?.annualCardLinks ?? [];
-    return forecasts.flatMap(item => {
-      const period = String(item.year) + "-" + String(item.month).padStart(2, "0");
-      const profile = profiles.find(row => row.account_id === item.accountId);
-      const origin = annualLinks.find(row => row.id === profile?.annual_expense_id);
-      const templateId = origin?.templateId ?? profile?.annual_expense_id;
-      const linkedRows = annualLinks.filter(row => row.templateId === templateId);
-      const alreadyPlanned = linkedRows.some(row =>
-        data?.obligations?.some(obligation => obligation.sourceKey === "annual:" + row.id + ":" + period));
-      if (alreadyPlanned) return [];
-      return [{
-        sourceKey: "card-installment-forecast:" + item.accountId + ":" + period,
-        period, expectedCents: Number(item.expected_cents), paidCents: null,
-      }];
-    });
-  }, [cardForecastQuery.data, data]);
   const benefitLedger = useMemo(() => calculateBenefitLedger({
     periods: benefitPeriods,
     benefits: (data?.benefits ?? []).filter(item => item.active),
     movements: data?.benefitMovements ?? [],
-  }), [periods, data?.benefits, data?.benefitMovements]);
+  }), [benefitPeriods, data?.benefits, data?.benefitMovements]);
   const monthly = useMemo(() => periods.map(period => calculatePlanningMonth({
     period,
     incomes: data?.incomes ?? [],
-    obligations: [...(data?.obligations ?? []), ...cardForecastObligations],
+    obligations: data?.obligations ?? [],
     forecasts: data?.forecasts ?? [],
     benefitOffsets: benefitLedger.offsets,
     creditUses: data?.creditUses ?? [],
@@ -560,8 +533,6 @@ function PlanningPage() {
               const available = snapshot?.available_limit_cents ?? (total != null && used != null ? Math.max(0, total - used) : null);
               return <div key={profile.account_id} className="rounded-lg border p-3"><p className="font-semibold">{profile.display_name || profile.card_brand || "Cartão"}</p><div className="mt-2 grid grid-cols-3 gap-2 text-sm"><div><p className="text-xs text-muted-foreground">Limite</p><p className="font-medium">{total == null ? "—" : formatBRL(total)}</p></div><div><p className="text-xs text-muted-foreground">Utilizado</p><p className="font-medium">{used == null ? "—" : formatBRL(used)}</p></div><div><p className="text-xs text-muted-foreground">Disponível</p><p className="font-medium">{available == null ? "—" : formatBRL(available)}</p></div></div></div>;
             })}{!(data?.cardProfiles ?? []).length && <p className="text-sm text-muted-foreground">Nenhum cartão vinculado ao planejamento anual.</p>}</div>
-            {cardForecastQuery.isError && <p className="mt-3 text-xs text-amber-600">Não foi possível consultar todas as parcelas futuras dos cartões. As obrigações já registradas continuam disponíveis na projeção.</p>}
-            {(cardForecastQuery.data?.warnings ?? []).map((warning, index) => <p key={index} className="mt-2 text-xs text-amber-600">{warning}</p>)}
             </CardContent>
           </Card>
           <Card>

@@ -1,0 +1,3 @@
+drop index if exists public.finance_card_installments_provider_number_idx;
+create unique index finance_card_installments_provider_number_idx
+  on public.finance_card_installments(workspace_id,provider_transaction_id,installment_number);

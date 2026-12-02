@@ -2,17 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Calculator, ChevronLeft, ChevronRight, Clock3, ContactRound, ShoppingCart, Plus, Pencil, Check, Star, Settings2 } from "lucide-react";
+import { Calculator, ChevronLeft, ChevronRight, Clock3, ContactRound, ShoppingCart, Plus, Pencil, Check, Star, Settings2, StickyNote } from "lucide-react";
 import { AppShell, useRequireUser } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { getMonthExpenses } from "@/lib/finance/finance.functions";
-import { getRevenue } from "@/lib/finance/revenue.functions";
 import { formatDateBR, formatBRL } from "@/lib/finance/money";
 import { todayBR } from "@/lib/finance/revenue";
-import { brasiliaHolidays, financialAgendaItems, type AgendaItem } from "@/lib/finance/agenda";
+import { brasiliaHolidays, type AgendaItem } from "@/lib/finance/agenda";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AgendaForm } from "@/components/finance/AgendaForm";
-import { getPersonalAgenda, checkAgendaItem } from "@/lib/finance/agenda.functions";
+import { getPersonalAgenda, checkAgendaItem, getAgendaFinanceItems } from "@/lib/finance/agenda.functions";
 import { AGENDA_KINDS, groupShoppingItems, shoppingGroupTotalCents, personalOccurrences, type PersonalOccurrence, type PersonalRecord } from "@/lib/finance/agenda-personal";
 
 export const Route = createFileRoute("/agenda")({
@@ -53,7 +51,7 @@ function PersonalActivities({items, checks, onCheck, onEdit}: {items:PersonalOcc
     return <div key={it.id} className="py-3 text-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0"><div className="break-words font-semibold">{it.title}</div><div className="flex items-center gap-1 text-xs text-muted-foreground">{it.record.favorite && <Star className="size-3 fill-primary text-primary" />}{it.reminderDays ? `Lembrete · em ${it.reminderDays} ${it.reminderDays === 1 ? 'dia' : 'dias'}` : `${it.record.kind === 'work' ? `Trabalho${it.record.time ? ` · ${it.record.time}${it.record.work_details?.end_time ? `–${it.record.work_details.end_time}` : ''}` : ''}` : `${AGENDA_KINDS[it.record.kind]}${it.record.time ? ` · ${it.record.time}` : ''}`}`}</div></div>
-        <Button variant="ghost" size="icon" aria-label={`Editar ${it.title}`} onClick={() => onEdit(it.record)}><Pencil className="size-3.5" /></Button>
+        {!(it.record.kind === "birthday" && it.record.contact_id) && <Button variant="ghost" size="icon" aria-label={`Editar ${it.title}`} onClick={() => onEdit(it.record)}><Pencil className="size-3.5" /></Button>}
       </div>
       {!it.reminderDays && <>
         {it.record.description && <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{it.record.description}</p>}
@@ -87,21 +85,20 @@ function AgendaPage() {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState<string>(today);
   const [form, setForm] = useState<{date:string;initial?:PersonalRecord} | null>(null);
-  const fetchExp = useServerFn(getMonthExpenses);
-  const fetchRev = useServerFn(getRevenue);
+  const fetchFinance = useServerFn(getAgendaFinanceItems);
   const fetchPersonal = useServerFn(getPersonalAgenda);
   const checkItem = useServerFn(checkAgendaItem);
-  const exp = useQuery({ queryKey: ["agenda-exp", user?.email, month], queryFn: () => fetchExp({ data: { period: month } }), enabled: !!user });
-  const rev = useQuery({ queryKey: ["revenue", user?.email, month], queryFn: () => fetchRev({ data: { month } }), enabled: !!user });
+  const finance = useQuery({ queryKey: ["agenda-finance", user?.email, month], queryFn: () => fetchFinance({ data: { period: month } }), enabled: !!user });
   const personal = useQuery({ queryKey: ["agenda-personal", user?.email], queryFn: () => fetchPersonal(), enabled: !!user });
 
   const items = useMemo<AgendaItem[]>(() => [
     ...brasiliaHolidays(Number(month.slice(0, 4))).filter(h => h.date.startsWith(month)),
-    ...financialAgendaItems(month, rev.data?.entries ?? [], exp.data?.bills ?? []),
-  ], [rev.data, exp.data, month]);
-  const personalItems = useMemo(() => personalOccurrences(month,personal.data?.records ?? []),[month,personal.data]);
-  const onSaved = async () => {await personal.refetch();};
-  const onCheck = async (record_id:string,occurrence_date:string,item_key:string,done:boolean) => {await checkItem({data:{record_id,occurrence_date,item_key,done}});await onSaved();};
+    ...(finance.data ?? []),
+  ], [finance.data, month]);
+  const personalRecords = useMemo(() => [...(personal.data?.records ?? []), ...(personal.data?.birthdays ?? [])], [personal.data]);
+  const personalItems = useMemo(() => personalOccurrences(month, personalRecords), [month, personalRecords]);
+  const onSaved = async () => { await personal.refetch(); };
+  const onCheck = async (record_id:string,occurrence_date:string,item_key:string,done:boolean) => { await checkItem({data:{record_id,occurrence_date,item_key,done}}); await onSaved(); };
   const edit = (initial:PersonalRecord) => {setForm({date:selected ?? initial.start_date,initial});};
 
   const [y = 0, m = 1] = month.split("-").map(Number);
@@ -110,8 +107,8 @@ function AgendaPage() {
   const cells: (string | null)[] = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`)];
   const byDay = (d: string) => items.filter((i) => i.date === d);
 
-  const loading = exp.isLoading || rev.isLoading || personal.isLoading;
-  const failed = exp.isError || rev.isError || personal.isError;
+  const loading = finance.isLoading || personal.isLoading;
+  const failed = finance.isError || personal.isError;
   const openDay = (date: string) => { setSelected(date); };
   const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 1)));
   const year = Number(month.slice(0, 4));
@@ -134,6 +131,7 @@ function AgendaPage() {
                 <Link to="/relogio" className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm hover:bg-accent"><Clock3 className="size-4" /> Relógio, alarmes e cronômetro</Link>
                 <Link to="/calculadora" className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm hover:bg-accent"><Calculator className="size-4" /> Calculadora científica e histórico</Link>
                 <Link to="/compras" className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm hover:bg-accent"><ShoppingCart className="size-4" /> Lista de compras</Link>
+                <Link to="/notas" className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm hover:bg-accent"><StickyNote className="size-4" /> Anotações</Link>
               </div>
             </details>
           </div>
@@ -157,7 +155,7 @@ function AgendaPage() {
         </div>
 
         {loading && <p className="mb-3 text-sm text-muted-foreground" role="status">Carregando atividades…</p>}
-        {failed && <p role="alert" className="mb-3 text-sm text-destructive">Não foi possível carregar todos os registros. <Button variant="link" onClick={()=>{void exp.refetch();void rev.refetch();void personal.refetch();}}>Tentar novamente</Button></p>}
+        {failed && <p role="alert" className="mb-3 text-sm text-destructive">Não foi possível carregar todos os registros. <Button variant="link" onClick={()=>{void finance.refetch();void personal.refetch();}}>Tentar novamente</Button></p>}
 
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(320px,0.9fr)]">
           <section className="min-w-0 rounded-xl border bg-card p-2 sm:p-3" aria-label="Calendário mensal">

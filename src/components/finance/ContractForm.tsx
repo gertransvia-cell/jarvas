@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription } from '@/components/ui/dialog';
 import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from '@/components/ui/select';
-import { createRevenueContract,uploadRevenueFile } from '@/lib/finance/revenue.functions';
+import { createRevenueContract,uploadRevenueFile } from '@/lib/finance/finance-revenue.functions';
 import { contactSchema,installmentPlan } from '@/lib/finance/contract-plan';
 import { formatBRL,parseBRL } from '@/lib/finance/money';
 import { fileToBase64,validateAttachmentFile } from '@/lib/finance/files';

@@ -2,16 +2,16 @@ import { useRequireUser } from "@/components/AppShell";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getFinances } from "@/lib/pluggy.functions";
+import { getFinanceDashboard } from "@/lib/finance/finance-core.functions";
 import { unpackMovementNote } from "@/lib/finance/account-movement";
 import { formatBRL } from "@/lib/finance/money";
 
 export function useSettlementAccount(enabled=true,initialNote?:string|null) {
   const user=useRequireUser();
   const [accountId,setAccountId]=useState(()=>unpackMovementNote(initialNote).movement?.accountId??"");
-  const walletFn=useServerFn(getFinances);
-  const wallet=useQuery({queryKey:["finances"],queryFn:()=>walletFn(),enabled:enabled&&!!user});
-  const accounts=[...new Map((wallet.data?.accounts??[]).filter(a=>a.type==="BANK").map(a=>[a.id,a])).values()];
+  const walletFn=useServerFn(getFinanceDashboard);
+  const wallet=useQuery({queryKey:["finance-dashboard"],queryFn:()=>walletFn({data:{}}),enabled:enabled&&!!user});
+  const accounts=[...new Map((wallet.data?.accounts??[]).filter(a=>a.account_kind!=="credit_card"&&a.is_active).map(a=>[a.id,{id:a.id,name:a.name,number:a.number_masked,type:"BANK" as const}])).values()];
   return {accountId,setAccountId,available:accounts.length>0,accounts,error:wallet.error?.message??null};
 }
 export function SettlementAccountField({flow,value,onChange,available,accounts,error,amountCents}:{flow:"payment"|"receipt";value:string;onChange:(id:string)=>void;available:boolean;accounts:ReturnType<typeof useSettlementAccount>["accounts"];error:string|null;amountCents?:number|null}) {

@@ -9,10 +9,11 @@ vi.mock("@/components/finance/launcher/SettlementAccount",async()=>{
 });
 vi.mock("@/lib/finance/launcher.functions",()=>({recordAccountSettlement:vi.fn(async()=>({ok:true}))}));
 vi.mock("@/lib/finance/finance.functions",()=>({payBillFn:vi.fn(),payInstallmentFn:vi.fn(),reviseBillFn:vi.fn(),reviseInstallmentFn:vi.fn(),uploadAttachment:vi.fn()}));
-vi.mock("@/lib/finance/revenue.functions",()=>({receiveRevenue:vi.fn(),uploadRevenueFile:vi.fn(),createRevenue:vi.fn(),editRevenue:vi.fn(),createRevenueContract:vi.fn(),adjustRevenue:vi.fn()}));
+vi.mock("@/lib/finance/finance-revenue.functions",()=>({recordRevenueReceipt:vi.fn(async()=>({movementId:"movement"})),receiveRevenue:vi.fn(),uploadRevenueFile:vi.fn(),createRevenue:vi.fn(),editRevenue:vi.fn(),createRevenueContract:vi.fn(),adjustRevenue:vi.fn()}));
 import {PayDialog} from "@/components/finance/PayDialog";
 import {ReceiveDialog} from "@/components/finance/RevenueForms";
 import {recordAccountSettlement} from "@/lib/finance/launcher.functions";
+import {recordRevenueReceipt} from "@/lib/finance/finance-revenue.functions";
 import {payBillFn} from "@/lib/finance/finance.functions";
 function mount(child:React.ReactNode){vi.stubGlobal("crypto",{randomUUID:()=>"c46061e2-e4e3-48d0-8760-d55157c2d37b"});render(<QueryClientProvider client={new QueryClient()}>{child}</QueryClientProvider>);}
 afterEach(()=>{cleanup();vi.clearAllMocks();vi.unstubAllGlobals();});
@@ -26,6 +27,6 @@ describe("confirmação dos formulários existentes",()=>{
  it("conclui recebimento BPC com a conta de destino no mesmo registro",async()=>{
    const onSaved=vi.fn();mount(<ReceiveDialog entry={{id:"bpc",title:"BPC",due_date:"2026-11-17",expected_cents:162000,received_date:null,received_cents:null,note:"",adjustment:null} as any} onClose={()=>{}} onSaved={onSaved}/>);
    fireEvent.change(screen.getByLabelText("Conta de destino"),{target:{value:"bank"}});fireEvent.click(screen.getByRole("button",{name:"Confirmar"}));
-   await waitFor(()=>expect(onSaved).toHaveBeenCalledOnce());expect(recordAccountSettlement).toHaveBeenCalledWith({data:expect.objectContaining({kind:"revenue",id:"bpc",accountId:"bank",cents:162000})});
+   await waitFor(()=>expect(onSaved).toHaveBeenCalledOnce());expect(recordRevenueReceipt).toHaveBeenCalledWith({data:expect.objectContaining({entryId:"bpc",accountId:"bank",cents:162000,requestId:expect.any(String)})});
  });
 });

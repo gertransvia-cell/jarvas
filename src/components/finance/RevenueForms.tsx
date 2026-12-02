@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { unpackMovementNote } from "@/lib/finance/account-movement";
 import { SettlementAccountField, useSettlementAccount } from "./launcher/SettlementAccount";
-import { recordAccountSettlement } from "@/lib/finance/launcher.functions";
 import { useState, type ReactNode } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
@@ -14,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { formatBRL, parseBRL } from '@/lib/finance/money';
 import { REVENUE_CATEGORIES, lateCharges, todayBR, type RevenueEntry, type RevenueContract, type RevenueSource } from '@/lib/finance/revenue';
-import { createRevenue, editRevenue, createRevenueContract, adjustRevenue, uploadRevenueFile } from '@/lib/finance/revenue.functions';
+import { createRevenue, editRevenue, createRevenueContract, adjustRevenue, uploadRevenueFile, recordRevenueReceipt } from '@/lib/finance/finance-revenue.functions';
 import { fileToBase64, validateAttachmentFile } from '@/lib/finance/files';
 import { ContractForm } from './ContractForm';
 
@@ -85,7 +84,7 @@ export function NewRevenueDialog({ onClose, onSaved, month, contractOnly=false, 
 
 export function ReceiveDialog({ entry,onClose,onSaved }: {entry:RevenueEntry;onClose:()=>void;onSaved:()=>void}) {
   const qc=useQueryClient();
-  const account=useSettlementAccount(true,entry.note);const recordSettlement=useServerFn(recordAccountSettlement);
+  const account=useSettlementAccount(true,entry.note);const recordSettlement=useServerFn(recordRevenueReceipt);
   const [requestId]=useState(()=>crypto.randomUUID());
   const adjusted=entry.adjustment && typeof entry.adjustment==='object' && !Array.isArray(entry.adjustment) ? entry.adjustment['agreed'] : null;
   const [date,setDate]=useState(entry.received_date??todayBR()); const [value,setValue]=useState(((entry.received_cents??(typeof adjusted==='number'?adjusted:entry.expected_cents))/100).toFixed(2).replace('.',','));
@@ -96,7 +95,7 @@ export function ReceiveDialog({ entry,onClose,onSaved }: {entry:RevenueEntry;onC
     try { validateFiles(files);
       if(!account.available||!account.accountId)throw new Error('Selecione a conta de destino.');
       if(cents<=0)throw new Error('Informe um valor positivo para vincular o recebimento à conta.');
-      await recordSettlement({data:{requestId,kind:"revenue",id:entry.id,number:null,accountId:account.accountId,date,cents,note,reason,quits:true,revision:!!entry.received_date}});
+      await recordSettlement({data:{requestId,entryId:entry.id,accountId:account.accountId,date,cents,note,reason}});
       try {await uploadFiles(upload,files,entry.id,null);} catch(error) {toast.error(`Recebimento registrado; comprovante pendente: ${(error as Error).message}`);}
       toast.success(entry.received_date?'Correção registrada no histórico.':account.accountId?'Recebimento e entrada na conta registrados.':'Recebimento registrado.');void qc.invalidateQueries();onSaved();onClose();
     }catch(error){toast.error((error as Error).message);}finally{setBusy(false);}
@@ -113,9 +112,9 @@ export function ReceiveDialog({ entry,onClose,onSaved }: {entry:RevenueEntry;onC
 
 export function AdjustmentDialog({entry,contract,onClose,onSaved,onDocument}:{entry:RevenueEntry;contract:RevenueContract;onClose:()=>void;onSaved:()=>void;onDocument:(text:string)=>void}) {
   const [date,setDate]=useState(todayBR()); const [rate,setRate]=useState('0'); const [agreed,setAgreed]=useState(''); const [note,setNote]=useState('');const [doc,setDoc]=useState(true); const [busy,setBusy]=useState(false);
-  const adjust=useServerFn(adjustRevenue); const charges=lateCharges(entry.expected_cents,entry.due_date,date,contract.interest_percent,contract.fine_percent,Number(rate.replace(',','.'))||0);
+  const adjust=useServerFn(adjustRevenue); const base=entry.adjustment&&typeof entry.adjustment==="object"&&!Array.isArray(entry.adjustment)&&typeof entry.adjustment["original"]==="number"?entry.adjustment["original"]:entry.expected_cents; const charges=lateCharges(base,entry.due_date,date,contract.interest_percent,contract.fine_percent,Number(rate.replace(',','.'))||0);
   async function save(e:React.FormEvent){e.preventDefault();const cents=agreed?parseBRL(agreed):charges.total;if(!cents){toast.error('Valor acordado inválido');return;}setBusy(true);try{
-    await adjust({data:{id:entry.id,adjustment:{date,original:entry.expected_cents,...charges,agreed:cents,note}}});onSaved();onClose();
+    await adjust({data:{id:entry.id,adjustment:{date,original:base,...charges,agreed:cents,note:"Taxa manual informada · "+note,rate:Number(rate.replace(',','.'))||0}}});onSaved();onClose();
     if(doc)onDocument(`ATUALIZAÇÃO DE PARCELA\n${contract.title}\nComprador: ${contract.buyer}\nCPF: ${contract.cpf} · RG: ${contract.rg}\nParcela: ${entry.number} · Vencimento: ${entry.due_date}\nData prevista de recebimento: ${date}\nOriginal: ${formatBRL(entry.expected_cents)}\nJuros (${contract.interest_percent}% a.m., ${charges.days} dias): ${formatBRL(charges.interestCents)}\nMulta (${contract.fine_percent}%): ${formatBRL(charges.fineCents)}\nCorreção (${contract.correction_index}, ${rate}% informado): ${formatBRL(charges.correctionCents)}\nAtualizado: ${formatBRL(charges.total)}\nAcordado: ${formatBRL(cents)}\n${note}\n\nAssinatura do comprador: _________________________\nAssinatura do credor: _________________________`);
     toast.success('Atualização registrada.');
   }catch(error){toast.error((error as Error).message);}finally{setBusy(false);}}
