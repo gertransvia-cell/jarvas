@@ -48,3 +48,13 @@
 - Views expostas devem considerar `security_invoker = true` quando aplicável.
 - Funções privilegiadas devem ser mínimas, revisar grants e search_path e nunca ser usadas para contornar políticas mal definidas.
 - Nunca conceder acesso público por conveniência. Separar autenticação, autorização e privilégios administrativos.
+
+## Fundação inicial implementada
+
+- O schema inicial JARVAS contém `profiles`, `workspaces`, `workspace_members`, `roles`, `permissions`, `role_permissions` e `audit_logs`.
+- Toda tabela exposta da fundação tem RLS habilitado. A associação ativa ao workspace é a base de isolamento.
+- O primeiro Owner é criado somente após existir um usuário em Supabase Auth, por meio do RPC `public.bootstrap_first_owner`, executável exclusivamente por `service_role` e chamado apenas por código confiável no servidor.
+- Nunca permitir que signup público escolha papel, workspace ou propriedade. O trigger de Auth cria somente o perfil básico.
+- O arquivo `src/integrations/supabase/foundation.types.ts` é gerado a partir do schema oficial da fundação. Não editar manualmente; regenerar após mudanças no banco.
+- As tabelas legadas ainda descritas em `types.ts` não fazem parte do banco novo. Não usá-las como se já estivessem migradas.
+- Índices de chaves estrangeiras fazem parte da migração de fundação.
