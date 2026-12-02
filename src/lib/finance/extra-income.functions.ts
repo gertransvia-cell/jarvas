@@ -2,7 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { resolveExtraIncomeWorkspaceId } from "@/lib/finance/extra-income";
+import { calculateVehicleCostPerKm, resolveExtraIncomeWorkspaceId } from "@/lib/finance/extra-income";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const cents = z.number().int().nonnegative().max(9_999_999_999_999);
@@ -135,17 +135,20 @@ export const saveExtraIncomeShift = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
       const { data: items, error: itemError } = await db.from("extra_income_vehicle_cost_items").select("*").eq("workspace_id", workspaceId).eq("vehicle_id", data.vehicle_id).eq("is_active", true);
       if (itemError) throw new Error(itemError.message);
-      const annualKm = Number(vehicle.annual_estimated_km);
-      let variable = 0; let annualFixed = 0;
-      if (vehicle.fuel_consumption_km_per_unit && vehicle.fuel_unit_price_cents != null) variable += Number(vehicle.fuel_unit_price_cents) / Number(vehicle.fuel_consumption_km_per_unit);
-      for (const item of items ?? []) {
-        if (item.cost_type === "variable_per_km") variable += Number(item.amount_cents);
-        if (item.cost_type === "replacement_per_interval" && Number(item.interval_km) > 0) variable += Number(item.amount_cents) / Number(item.interval_km);
-        if (item.cost_type === "fixed_annual") annualFixed += Number(item.annual_amount_cents ?? item.amount_cents);
-        if (item.cost_type === "financing" || item.cost_type === "opportunity") annualFixed += Number(item.annual_amount_cents ?? item.amount_cents);
-      }
-      const depreciation = Math.max(0, Number(vehicle.acquisition_value_cents) - Number(vehicle.residual_value_cents)) / Number(vehicle.projected_lifetime_km);
-      costSnapshot = Math.round((variable + annualFixed / annualKm + depreciation) * 100) / 100;
+      costSnapshot = calculateVehicleCostPerKm({
+        annual_estimated_km: Number(vehicle.annual_estimated_km),
+        projected_lifetime_km: Number(vehicle.projected_lifetime_km),
+        acquisition_value_cents: Number(vehicle.acquisition_value_cents),
+        residual_value_cents: Number(vehicle.residual_value_cents),
+        fuel_consumption_km_per_unit: vehicle.fuel_consumption_km_per_unit == null ? null : Number(vehicle.fuel_consumption_km_per_unit),
+        fuel_unit_price_cents: vehicle.fuel_unit_price_cents == null ? null : Number(vehicle.fuel_unit_price_cents),
+        cost_items: (items ?? []).map((item: any) => ({
+          cost_type: item.cost_type,
+          amount_cents: Number(item.amount_cents),
+          interval_km: item.interval_km == null ? null : Number(item.interval_km),
+          annual_amount_cents: item.annual_amount_cents == null ? null : Number(item.annual_amount_cents),
+        })),
+      });
     }
     const { id, ...values } = data;
     const payload = { ...values, workspace_id: workspaceId, vehicle_cost_per_km_snapshot_cents: costSnapshot, updated_by: userId };
