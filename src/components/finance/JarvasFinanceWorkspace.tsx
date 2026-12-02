@@ -76,6 +76,7 @@ type AnyRow = {
   installment_count?: number;
   obligations_cents?: number;
   cards_cents?: number;
+  loan_repayments_cents?: number;
   total_commitments_cents?: number;
   expected_cents?: number;
   received_cents?: number;
@@ -836,7 +837,7 @@ function OverviewPanel({ data }: { data: FinanceData }) {
     <div className="grid gap-5 xl:grid-cols-2">
       <Card><CardHeader><div className="flex flex-wrap items-center justify-between gap-2"><div><CardTitle>Previsão do mês · {periodLabel(currentPeriod)}</CardTitle><CardDescription>Recebíveis e compromissos previstos, sem confundir projeção com caixa realizado.</CardDescription></div><Button size="sm" variant="outline" disabled={refreshing} onClick={() => void refreshSchedules()}><RefreshCw className={`mr-2 size-4 ${refreshing ? "animate-spin" : ""}`} />Atualizar previsões</Button></div></CardHeader><CardContent className="grid grid-cols-2 gap-4">
         <div><p className="text-xs text-muted-foreground">Recebíveis previstos</p><p className="text-2xl font-bold">{currency(currentReceivable?.expected_cents ?? 0)}</p><p className="text-xs text-muted-foreground">Em aberto {currency(currentReceivable?.open_cents ?? 0)}</p></div>
-        <div><p className="text-xs text-muted-foreground">Compromissos previstos</p><p className="text-2xl font-bold">{currency(currentCommitment?.total_commitments_cents ?? 0)}</p><p className="text-xs text-muted-foreground">Obrigações {currency(currentCommitment?.obligations_cents ?? 0)} · Cartões {currency(currentCommitment?.cards_cents ?? 0)}</p></div>
+        <div><p className="text-xs text-muted-foreground">Compromissos previstos</p><p className="text-2xl font-bold">{currency(currentCommitment?.total_commitments_cents ?? 0)}</p><p className="text-xs text-muted-foreground">Obrigações {currency(currentCommitment?.obligations_cents ?? 0)} · Cartões {currency(currentCommitment?.cards_cents ?? 0)} · Empréstimos {currency(currentCommitment?.loan_repayments_cents ?? 0)}</p></div>
       </CardContent></Card>
       <Card><CardHeader><CardTitle>Rastreabilidade</CardTitle><CardDescription>Todo movimento próprio registra origem, destino, conta e vínculo com o módulo de origem.</CardDescription></CardHeader><CardContent className="space-y-3 text-sm">
         <div className="flex items-center gap-3"><ArrowDownLeft className="size-4 text-primary" /><span>Receitas: fonte, contrato, parcela e conta de entrada.</span></div>
