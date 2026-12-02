@@ -60,13 +60,15 @@ export function getRuntime(): VaultRuntime {
 }
 
 export async function loadRemoteVaultConfig(userId: string): Promise<CloudVaultConfig | null> {
-  const { data, error } = await supabase.from("cloud_vaults").select("config").eq("owner_id", userId).maybeSingle();
+  const db = supabase as any;
+  const { data, error } = await db.from("cloud_vaults").select("config").eq("owner_id", userId).maybeSingle();
   if (error) throw new Error("Não foi possível consultar o cofre remoto.");
   return (data?.config as CloudVaultConfig | undefined) ?? null;
 }
 
 async function persistRemoteVaultConfig(config: CloudVaultConfig, userId: string): Promise<void> {
-  const { error } = await supabase.from("cloud_vaults").upsert({ owner_id: userId, config }, { onConflict: "owner_id" });
+  const db = supabase as any;
+  const { error } = await db.from("cloud_vaults").upsert({ owner_id: userId, config }, { onConflict: "owner_id" });
   if (error) throw new Error("Não foi possível sincronizar a configuração do cofre.");
 }
 
