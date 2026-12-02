@@ -29,8 +29,9 @@ type PluggyBill = { id: string; dueDate: string; billClosingDate?: string | null
 
 async function workspaceFor(db: Db, userId: string, permission: "finance.read" | "finance.write" = "finance.read") {
   const { data, error } = await db.from("workspace_members").select("workspace_id,role_id")
-    .eq("user_id", userId).eq("status", "active").order("created_at", { ascending: true }).limit(1);
+    .eq("user_id", userId).eq("status", "active").order("created_at", { ascending: true }).limit(2);
   if (error) throw new Error("Não foi possível identificar o workspace.");
+  if ((data ?? []).length > 1) throw new Error("Selecione explicitamente um workspace para esta integração.");
   const membership = data?.[0];
   if (!membership?.workspace_id || !membership.role_id) throw new Error("Seu workspace ainda não foi ativado.");
   const admin = await adminClient();
