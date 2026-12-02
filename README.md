@@ -1,24 +1,34 @@
 # Jarvas
 
-/skill:migrate-external-project Source: code archive. Migrate the attached project into Lovable.
+Sistema modular de gestão pessoal e operacional, construído com código versionado no GitHub e serviços de dados no Supabase.
 
-This project was built with [Lovable](https://lovable.dev).
+## Arquitetura e governança
 
-## Build with Lovable
+- **GitHub** é a fonte oficial do código, histórico, revisões e migrações versionadas.
+- **Supabase** é a plataforma operacional de autenticação, PostgreSQL, Row Level Security e Storage.
+- Cada módulo deve ser desenvolvido em branch própria, com documentação, testes e pull request independente.
+- Não mesclar alterações em `main` sem autorização explícita.
+- Não realizar migração cega do projeto legado: schemas e dependências devem ser avaliados antes de qualquer reaproveitamento.
+- Não armazenar credenciais, tokens ou chaves privilegiadas no repositório ou no navegador.
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/afa59932-a715-43bb-8d23-be2c57f17838).
+## Desenvolvimento local
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Requisitos: Bun (versão compatível com o lockfile) e acesso autorizado ao projeto Supabase.
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+git clone <url-do-repositorio>
+cd jarvas
+bun install --frozen-lockfile
+bun run dev
 ```
+
+## Qualidade
+
+Antes de propor a conclusão de um módulo, executar lint, testes automatizados, build e verificações de segurança/RLS aplicáveis. Documentar claramente qualquer teste que dependa de credenciais ou ambiente externo e não tenha sido executado.
+
+## Estrutura
+
+- `src/`: aplicação e lógica dos módulos.
+- `supabase/migrations/`: histórico versionado do schema.
+- `docs/`: especificações, decisões e relatórios técnicos por módulo.
+- `.github/workflows/`: automação de validação e entrega.
