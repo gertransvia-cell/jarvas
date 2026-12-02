@@ -517,7 +517,7 @@ export const getOpenFinanceWallet = createServerFn({ method: "GET" })
     const [accountsResult, snapshotsResult, cardsResult, providerAccountsResult, itemsResult, transactionsResult, invoicesResult] = await Promise.all([
       db.from("finance_accounts").select("id,account_kind,name,institution,number_masked").eq("workspace_id", workspaceId).eq("origin", "open_finance").eq("is_active", true),
       db.from("finance_account_snapshots").select("account_id,balance_cents,available_cents,credit_limit_cents,captured_at").eq("workspace_id", workspaceId).order("captured_at", { ascending: false }),
-      db.from("finance_cards").select("account_id,brand,credit_limit_cents,due_day,closing_day").eq("workspace_id", workspaceId).eq("is_active", true),
+      db.from("finance_cards").select("id,account_id,brand,credit_limit_cents,due_day,closing_day").eq("workspace_id", workspaceId).eq("is_active", true),
       db.from("finance_provider_accounts").select("id,account_id,provider_item_id,external_account_id").eq("workspace_id", workspaceId),
       db.from("finance_provider_items").select("id,external_item_id,connection_name,connection_slot,status,last_error").eq("workspace_id", workspaceId).eq("provider", "pluggy").neq("status", "disabled"),
       db.from("finance_provider_transactions").select("id,provider_account_id,external_transaction_id,amount_cents,direction,description,transaction_date,category_name").eq("workspace_id", workspaceId).gte("transaction_date", new Date(Date.now() - 365 * 86400000).toISOString()).order("transaction_date", { ascending: false }).limit(5000),
@@ -543,7 +543,7 @@ export const getOpenFinanceWallet = createServerFn({ method: "GET" })
       if (!provider || !item) return [];
       const snapshot = latestSnapshot.get(account.id);
       const card = cardByAccount.get(account.id);
-      const nextInvoice = invoices.find(invoice => card && invoice.card_id === card.account_id);
+      const nextInvoice = invoices.find(invoice => card && invoice.card_id === card.id);
       const type = account.account_kind === "credit_card" ? "CREDIT" : "BANK";
       return [{
         id: account.id, itemId: item.external_item_id, connectionSlot: item.connection_slot as Slot,
@@ -565,7 +565,7 @@ export const getOpenFinanceWallet = createServerFn({ method: "GET" })
       return [{
         id: transaction.external_transaction_id || transaction.id, connectionSlot: item.connection_slot as Slot,
         accountId: account.id, description: transaction.description,
-        amount: (transaction.direction === "credit" ? -1 : 1) * Number(transaction.amount_cents) / 100,
+        amount: (transaction.direction === "debit" ? -1 : 1) * Number(transaction.amount_cents) / 100,
         date: transaction.transaction_date.slice(0, 10), category: transaction.category_name || "Outros",
         account: account.name, accountType: type, institution: account.institution || item.connection_name || "Instituição financeira", logo: null, color: null,
       }];
