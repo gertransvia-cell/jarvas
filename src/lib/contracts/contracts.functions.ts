@@ -97,7 +97,7 @@ export const addContractParty=createServerFn({method:"POST"}).middleware([requir
 
 const obligationSchema=z.object({workspace_id:uuid,contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().max(5000).default(""),
   due_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v+"T00:00:00.000Z").toISOString().slice(0,10)===v),status:z.enum(["pending","in_progress","completed","waived"]).default("pending"),
-  responsible_user_id:uuid.nullable().optional(),reminder_days:z.array(z.number().int().min(0).max(3650)).max(20).default([30,15,7,3,1]),
+  responsible_user_id:uuid.nullable().optional(),reminder_days:z.array(z.number().int().min(1).max(3650)).max(20).default([30,15,7,3,1]),
 });
 export const saveContractObligation=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
   .inputValidator((v:unknown)=>obligationSchema.parse(v))
