@@ -10,14 +10,14 @@ import { AppShell, useRequireUser } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { formatBRL } from "@/lib/finance/money";
 import { getContracts, getAnnualDebtTotals, getCardLimitOverrides, saveCardLimitOverride, clearCardLimitOverride } from "@/lib/finance/finance.functions";
-import { getFinances } from "@/lib/pluggy.functions";
+import { getOpenFinanceWallet } from "@/lib/finance/open-finance.functions";
 import { getFinanceAccountProfiles } from "@/lib/finance/card-profile.functions";
 import { MicroBar, MicroRing } from "@/components/finance/MicroChart";
 
 export const Route = createFileRoute("/home-broker")({
   ssr: false,
   component: HomeBroker,
-  head: () => ({ meta: [{ title: "Painel Financeiro — Axion" }] }),
+  head: () => ({ meta: [{ title: "Painel Financeiro — Jarvas" }] }),
 });
 
 
@@ -63,7 +63,7 @@ function HomeBroker() {
   const currentExercise = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(now));
   const creditorsFn = useServerFn(getLauncherCreditors);
   const creditorsQuery = useQuery({queryKey:["launcher-creditors",user?.email],queryFn:()=>creditorsFn(),enabled:!!user});
-  const walletFn = useServerFn(getFinances);
+  const walletFn = useServerFn(getOpenFinanceWallet);
   const contractsFn = useServerFn(getContracts);
   const annualDebtFn = useServerFn(getAnnualDebtTotals);
   const overrideFn = useServerFn(getCardLimitOverrides);
