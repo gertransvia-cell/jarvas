@@ -55,7 +55,7 @@ export async function assertUserFinanceAccount(_supabase: unknown, userId: strin
   return (await resolveFinanceAccount(userId, accountId, "finance.write")).type;
 }
 
-export async function assertUserCreditCard(supabase: unknown, userId: string, accountId: string): Promise<void> {
+export async function assertUserCreditCard(_supabase: unknown, userId: string, accountId: string): Promise<void> {
   const type = (await resolveFinanceAccount(userId, accountId, "finance.read")).type;
   if (type !== "CREDIT") throw new Error("A conta selecionada não é um cartão de crédito Open Finance.");
 }
