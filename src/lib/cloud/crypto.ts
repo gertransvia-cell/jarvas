@@ -1,3 +1,5 @@
+import type { CloudVaultConfig } from "./types";
+
 const TEXT_ENCODER = new TextEncoder();
 const TEXT_DECODER = new TextDecoder();
 
@@ -195,7 +197,7 @@ export async function createVaultConfig(password: string, userId: string) {
   } as const;
 }
 
-export async function unlockVaultConfig(config: any, password: string): Promise<CryptoKey> {
+export async function unlockVaultConfig(config: CloudVaultConfig, password: string): Promise<CryptoKey> {
   if (config?.kdf?.type !== "PBKDF2" || !Number.isInteger(config.kdf.iterations)) {
     throw new Error("Configuração criptográfica do cofre inválida.");
   }
