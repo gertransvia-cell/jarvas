@@ -100,3 +100,42 @@ export function resolveExtraIncomeWorkspaceId(memberships: string[], requestedWo
   if (unique.length > 1) throw new Error("Selecione explicitamente um workspace.");
   return unique[0];
 }
+
+export type ExtraIncomeCostItemInput = {
+  cost_type: "variable_per_km" | "fixed_annual" | "replacement_per_interval" | "financing" | "opportunity";
+  amount_cents: number;
+  interval_km?: number | null;
+  annual_amount_cents?: number | null;
+};
+export function calculateVehicleCostPerKm(input: {
+  annual_estimated_km: number;
+  projected_lifetime_km: number;
+  acquisition_value_cents: number;
+  residual_value_cents: number;
+  fuel_consumption_km_per_unit?: number | null;
+  fuel_unit_price_cents?: number | null;
+  cost_items: ExtraIncomeCostItemInput[];
+}): number {
+  const annualKm = positive(input.annual_estimated_km, "Quilometragem anual");
+  const lifetimeKm = positive(input.projected_lifetime_km, "Vida útil projetada");
+  const acquisition = nonNegative(input.acquisition_value_cents, "Valor de aquisição");
+  const residual = nonNegative(input.residual_value_cents, "Valor residual");
+  if (residual > acquisition) throw new Error("Valor residual não pode superar o valor de aquisição.");
+  let variable = 0;
+  let annualFixed = 0;
+  if (input.fuel_consumption_km_per_unit != null && input.fuel_unit_price_cents != null) {
+    variable += nonNegative(input.fuel_unit_price_cents, "Preço do combustível") / positive(input.fuel_consumption_km_per_unit, "Consumo");
+  }
+  for (const item of input.cost_items) {
+    const amount = nonNegative(item.amount_cents, "Componente de custo");
+    if (item.cost_type === "variable_per_km") variable += amount;
+    if (item.cost_type === "replacement_per_interval") {
+      variable += amount / positive(item.interval_km ?? 0, "Intervalo de reposição");
+    }
+    if (["fixed_annual", "financing", "opportunity"].includes(item.cost_type)) {
+      annualFixed += nonNegative(item.annual_amount_cents ?? amount, "Custo anual");
+    }
+  }
+  const depreciationPerKm = Math.max(0, acquisition - residual) / lifetimeKm;
+  return Math.round((variable + annualFixed / annualKm + depreciationPerKm) * 100) / 100;
+}
