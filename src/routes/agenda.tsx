@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Calculator, ChevronLeft, ChevronRight, Clock3, ContactRound, ShoppingCart, Plus, Pencil, Check, Star, Settings2, StickyNote } from "lucide-react";
@@ -10,7 +10,8 @@ import { todayBR } from "@/lib/finance/revenue";
 import { brasiliaHolidays, type AgendaItem } from "@/lib/finance/agenda";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AgendaForm } from "@/components/finance/AgendaForm";
-import { getPersonalAgenda, checkAgendaItem, getAgendaFinanceItems } from "@/lib/finance/agenda.functions";
+import { getPersonalAgenda, checkAgendaItem, getAgendaFinanceItems, getAgendaContractItems } from "@/lib/finance/agenda.functions";
+import { getContractWorkspaces } from "@/lib/contracts/contracts.functions";
 import { AGENDA_KINDS, groupShoppingItems, shoppingGroupTotalCents, personalOccurrences, type PersonalOccurrence, type PersonalRecord } from "@/lib/finance/agenda-personal";
 
 export const Route = createFileRoute("/agenda")({
@@ -84,17 +85,31 @@ function AgendaPage() {
   const today = todayBR();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState<string>(today);
+  const [contractWorkspaceId, setContractWorkspaceId] = useState("");
   const [form, setForm] = useState<{date:string;initial?:PersonalRecord} | null>(null);
   const fetchFinance = useServerFn(getAgendaFinanceItems);
+  const fetchContracts = useServerFn(getAgendaContractItems);
   const fetchPersonal = useServerFn(getPersonalAgenda);
+  const listContractWorkspaces = useServerFn(getContractWorkspaces);
   const checkItem = useServerFn(checkAgendaItem);
+  const contractWorkspaces = useQuery({ queryKey: ["contract-workspaces"], queryFn: () => listContractWorkspaces(), enabled: !!user });
+  const activeContractWorkspaceId = contractWorkspaceId || (contractWorkspaces.data?.length === 1 ? contractWorkspaces.data[0].id : "");
+  useEffect(() => {
+    if (contractWorkspaces.data?.length === 1 && !contractWorkspaceId) setContractWorkspaceId(contractWorkspaces.data[0].id);
+  }, [contractWorkspaces.data, contractWorkspaceId]);
   const finance = useQuery({ queryKey: ["agenda-finance", user?.email, month], queryFn: () => fetchFinance({ data: { period: month } }), enabled: !!user });
+  const contracts = useQuery({
+    queryKey: ["agenda-contracts", activeContractWorkspaceId, month],
+    queryFn: () => fetchContracts({ data: { period: month, workspace_id: activeContractWorkspaceId } }),
+    enabled: !!user && !!activeContractWorkspaceId,
+  });
   const personal = useQuery({ queryKey: ["agenda-personal", user?.email], queryFn: () => fetchPersonal(), enabled: !!user });
 
   const items = useMemo<AgendaItem[]>(() => [
     ...brasiliaHolidays(Number(month.slice(0, 4))).filter(h => h.date.startsWith(month)),
     ...(finance.data ?? []),
-  ], [finance.data, month]);
+    ...(contracts.data ?? []),
+  ], [finance.data, contracts.data, month]);
   const personalRecords = useMemo(() => [...(personal.data?.records ?? []), ...(personal.data?.birthdays ?? [])], [personal.data]);
   const personalItems = useMemo(() => personalOccurrences(month, personalRecords), [month, personalRecords]);
   const onSaved = async () => { await personal.refetch(); };
@@ -107,8 +122,8 @@ function AgendaPage() {
   const cells: (string | null)[] = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`)];
   const byDay = (d: string) => items.filter((i) => i.date === d);
 
-  const loading = finance.isLoading || personal.isLoading;
-  const failed = finance.isError || personal.isError;
+  const loading = finance.isLoading || contracts.isLoading || personal.isLoading || contractWorkspaces.isLoading;
+  const failed = finance.isError || contracts.isError || personal.isError || contractWorkspaces.isError;
   const openDay = (date: string) => { setSelected(date); };
   const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 1)));
   const year = Number(month.slice(0, 4));
@@ -137,6 +152,16 @@ function AgendaPage() {
           </div>
         </div>
 
+        {(contractWorkspaces.data?.length ?? 0) > 1 && <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3">
+          <label htmlFor="agenda-contract-workspace" className="text-sm font-medium">Workspace dos contratos</label>
+          <select id="agenda-contract-workspace" aria-label="Workspace dos contratos" value={activeContractWorkspaceId}
+            onChange={event => setContractWorkspaceId(event.target.value)}
+            className="h-9 min-w-56 rounded-md border bg-background px-3 text-sm">
+            <option value="">Selecione o workspace</option>
+            {contractWorkspaces.data?.map(workspace => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+          </select>
+        </div>}
+        {(contractWorkspaces.data?.length ?? 0) === 0 && !contractWorkspaces.isLoading && <p className="mb-3 text-sm text-muted-foreground">Nenhum workspace ativo disponível para compromissos contratuais.</p>}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3">
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="icon" aria-label="Mês anterior" onClick={() => { const next = shift(month, -1); setMonth(next); if (!selected.startsWith(next)) setSelected(`${next}-01`); }}><ChevronLeft /></Button>
@@ -155,7 +180,7 @@ function AgendaPage() {
         </div>
 
         {loading && <p className="mb-3 text-sm text-muted-foreground" role="status">Carregando atividades…</p>}
-        {failed && <p role="alert" className="mb-3 text-sm text-destructive">Não foi possível carregar todos os registros. <Button variant="link" onClick={()=>{void finance.refetch();void personal.refetch();}}>Tentar novamente</Button></p>}
+        {failed && <p role="alert" className="mb-3 text-sm text-destructive">Não foi possível carregar todos os registros. <Button variant="link" onClick={()=>{void finance.refetch();void personal.refetch();void contractWorkspaces.refetch();if(activeContractWorkspaceId)void contracts.refetch();}}>Tentar novamente</Button></p>}
 
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(320px,0.9fr)]">
           <section className="min-w-0 rounded-xl border bg-card p-2 sm:p-3" aria-label="Calendário mensal">
