@@ -465,7 +465,7 @@ export const getUnreconciledProviderTransactions = createServerFn({ method: "POS
     if (data.to) query = query.lte("transaction_date", data.to + "T23:59:59");
     const { data: rows, error } = await query;
     if (error) throw new Error("Não foi possível consultar o extrato importado.");
-    const ids = (rows ?? []).map((row: any) => row.id);
+    const ids = (rows ?? []).map(row => row.id);
     const { data: links, error: linkError } = await db.from("finance_reconciliations")
       .select("provider_transaction_id,allocated_cents,status").eq("workspace_id", workspaceId).in("provider_transaction_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]).neq("status", "reversed");
     if (linkError) throw new Error("Não foi possível consultar conciliações.");
