@@ -13,7 +13,7 @@ O Financeiro já possui contratos de venda, recebíveis, parcelas e eventos de r
 - [x] Upload/download de documentos por URL assinada, bucket privado e validação de workspace.
 - [x] Edição completa dos dados do contrato, transições de status, arquivamento lógico e rescisão com data/motivo.
 - [x] Seleção de partes a partir do Cadastro Central, preservando snapshot.
-- [x] Seleção explícita entre múltiplos workspaces; todas as operações validam membership ativo no servidor e incluem workspace nas chaves de cache.
+- [x] Seleção explícita entre múltiplos workspaces; todas as operações validam membership ativo no servidor, incluem workspace nas chaves de cache e fecham formulários ao trocar o contexto.
 - [x] Interface integrada à navegação, com cadastro, partes, obrigações, aditivos e documentos.
 - [x] Integração Agenda: obrigações, lembretes, fim de vigência e aviso prévio são consultados diretamente de `contract_obligations` e `contracts`, sem criar cópias em `agenda_records`.
 - [x] Testes unitários de regras de domínio, prazos, lembretes e seleção/autorização de workspace.
