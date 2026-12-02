@@ -40,6 +40,7 @@ import {
   loadRemoteVaultConfig,
   previewSecureFile,
   registerVaultFailure,
+  syncPendingVaultFiles,
   uploadBatchToSupabase,
 } from "@/lib/cloud/vault";
 import type { CloudFile, CloudFolder, CloudVaultConfig } from "@/lib/cloud/types";
@@ -228,6 +229,7 @@ function NuvemPage() {
       setLockedUntil(null);
       setAttemptCount(0);
       setLockReason(null);
+      try { await syncPendingVaultFiles(); } catch { toast.info("Arquivos locais aguardam sincronização com a nuvem."); }
       const nextFiles = await listVaultFiles();
       setFiles(nextFiles);
       await syncDisplayNames(nextFiles);
@@ -279,6 +281,7 @@ function NuvemPage() {
       setCooldownMs(0);
       setAttemptCount(0);
       setLockReason(null);
+      try { await syncPendingVaultFiles(); } catch { toast.info("Arquivos locais aguardam sincronização com a nuvem."); }
       const nextFiles = await listVaultFiles();
       const nextFolders = await listVaultFolders();
       setFiles(nextFiles);
