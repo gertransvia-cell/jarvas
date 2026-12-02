@@ -79,7 +79,7 @@ export const savePersonalAgenda = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const workspaceId = await getActiveWorkspaceId(context.supabase, context.userId);
     const { id, ...input } = data;
-    const fields = { ...input, contact_id: input.contact_id ?? null };
+    const fields = { ...input };
     if (fields.kind === "birthday") fields.recurrence = "yearly";
     if (fields.kind === "work") {
       if (!["12x36", "custom"].includes(fields.recurrence)) throw new Error("Escala de trabalho inválida.");
