@@ -149,3 +149,24 @@ export const createExtraIncomeExpense = createServerFn({ method: "POST" })
     if (result.error) throw new Error(result.error.message);
     return result.data;
   });
+
+
+export const saveExtraIncomeVehicleCostItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({
+    vehicle_id: uuid, name: z.string().trim().min(1).max(100),
+    cost_type: z.enum(["variable_per_km","fixed_annual","replacement_per_interval","financing","opportunity"]),
+    amount_cents: cents, interval_km: z.number().positive().nullable().optional(),
+    annual_amount_cents: cents.nullable().optional(), notes: z.string().max(1000).default(""),
+  }).superRefine((v, ctx) => {
+    if (v.cost_type === "replacement_per_interval" && !v.interval_km) ctx.addIssue({ code: "custom", path: ["interval_km"], message: "Informe o intervalo de reposição." });
+    if (["fixed_annual","financing","opportunity"].includes(v.cost_type) && v.annual_amount_cents == null) ctx.addIssue({ code: "custom", path: ["annual_amount_cents"], message: "Informe o valor anual." });
+  }).parse(v))
+  .handler(async ({ data, context }) => {
+    const { db, workspaceId, userId } = await workspaceContext(context);
+    const result = await db.from("extra_income_vehicle_cost_items").insert({
+      ...data, workspace_id: workspaceId, created_by: userId,
+    }).select("*").single();
+    if (result.error) throw new Error(result.error.message);
+    return result.data;
+  });
