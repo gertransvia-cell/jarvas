@@ -38,7 +38,7 @@
 4. Revisar experiência de múltiplos workspaces e seleção do workspace ativo, em vez de assumir o primeiro vínculo ativo.
 5. Adicionar edição/arquivamento de veículos, componentes de custo, plataformas e jornadas.
 6. Revisar e testar o custo veicular com os perfis completos e cenários de uso real, incluindo rateios anuais e custo de oportunidade.
-7. Incluir os arquivos do módulo na etapa de lint do CI e acrescentar testes específicos da nova camada de serviços.
+7. Acrescentar testes específicos da nova camada de serviços; os arquivos do módulo já foram incluídos na etapa de lint do CI.
 8. Revisar mensagens/configuração global de ambiente que ainda citam Lovable, sem alterar a infraestrutura compartilhada nesta etapa.
 
 ## Limites mantidos
