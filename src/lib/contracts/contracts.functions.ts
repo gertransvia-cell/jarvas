@@ -131,23 +131,24 @@ export const addContractAmendment=createServerFn({method:"POST"}).middleware([re
 const documentMime=z.enum(["application/pdf","image/jpeg","image/png","image/webp"]);
 export const createContractDocumentUpload=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
   .inputValidator((v:unknown)=>z.object({
-    contract_id:uuid,original_name:z.string().trim().min(1).max(180),mime_type:documentMime,
+    contract_id:uuid,amendment_id:uuid.nullable().optional(),original_name:z.string().trim().min(1).max(180),mime_type:documentMime,
     size_bytes:z.number().int().min(1).max(20*1024*1024),document_type:z.enum(["draft","signed_contract","amendment","identity","evidence","termination","other"]),
   }).parse(v))
   .handler(async({data,context})=>{
     const {db,workspaceId,userId}=await workspaceContext(context);
     const {data:contract,error:contractError}=await db.from("contracts").select("id").eq("workspace_id",workspaceId).eq("id",data.contract_id).single();
     if(contractError||!contract) throw new Error("Contrato não encontrado neste workspace.");
+    if(data.amendment_id){const {data:amendment,error}=await db.from("contract_amendments").select("id").eq("workspace_id",workspaceId).eq("contract_id",data.contract_id).eq("id",data.amendment_id).single();if(error||!amendment)throw new Error("Aditivo não encontrado neste contrato.");}
     const safeName=data.original_name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g,"_").slice(-120)||"document";
     const path=workspaceId+"/"+userId+"/"+data.contract_id+"/"+crypto.randomUUID()+"-"+safeName;
     const {data:upload,error}=await db.storage.from("contract-documents").createSignedUploadUrl(path,{upsert:false});
     if(error||!upload) throw new Error(error?.message??"Não foi possível preparar o envio.");
-    return {path,token:upload.token,signedUrl:upload.signedUrl,original_name:data.original_name,mime_type:data.mime_type,size_bytes:data.size_bytes,document_type:data.document_type};
+    return {path,token:upload.token,signedUrl:upload.signedUrl,original_name:data.original_name,mime_type:data.mime_type,size_bytes:data.size_bytes,document_type:data.document_type,amendment_id:data.amendment_id??null};
   });
 
 export const registerContractDocument=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
   .inputValidator((v:unknown)=>z.object({
-    contract_id:uuid,storage_path:z.string().min(1).max(500),original_name:z.string().min(1).max(180),
+    contract_id:uuid,amendment_id:uuid.nullable().optional(),storage_path:z.string().min(1).max(500),original_name:z.string().min(1).max(180),
     mime_type:documentMime,size_bytes:z.number().int().min(1).max(20*1024*1024),
     document_type:z.enum(["draft","signed_contract","amendment","identity","evidence","termination","other"]),
   }).parse(v))
@@ -157,6 +158,7 @@ export const registerContractDocument=createServerFn({method:"POST"}).middleware
     if(!data.storage_path.startsWith(prefix)) throw new Error("Caminho de documento inválido.");
     const {data:contract,error:contractError}=await db.from("contracts").select("id").eq("workspace_id",workspaceId).eq("id",data.contract_id).single();
     if(contractError||!contract) throw new Error("Contrato não encontrado neste workspace.");
+    if(data.amendment_id){const {data:amendment,error}=await db.from("contract_amendments").select("id").eq("workspace_id",workspaceId).eq("contract_id",data.contract_id).eq("id",data.amendment_id).single();if(error||!amendment)throw new Error("Aditivo não encontrado neste contrato.");}
     const folder=prefix.slice(0,-1), filename=data.storage_path.slice(prefix.length);
     const {data:objects,error:storageError}=await db.storage.from("contract-documents").list(folder,{search:filename,limit:10});
     const stored=objects?.find((item:{name:string})=>item.name===filename) as {name:string;metadata?:Record<string,unknown>}|undefined;
@@ -165,7 +167,7 @@ export const registerContractDocument=createServerFn({method:"POST"}).middleware
     const actualMime=String(stored.metadata?.mimetype??data.mime_type);
     if(actualSize!==data.size_bytes||actualMime!==data.mime_type) throw new Error("Os metadados do arquivo não correspondem ao envio informado.");
     const {data:document,error}=await db.from("contract_documents").insert({
-      workspace_id:workspaceId,contract_id:data.contract_id,storage_path:data.storage_path,
+      workspace_id:workspaceId,contract_id:data.contract_id,amendment_id:data.amendment_id??null,storage_path:data.storage_path,
       original_name:data.original_name,mime_type:data.mime_type,size_bytes:data.size_bytes,
       document_type:data.document_type,created_by:userId,
     }).select("*").single();
