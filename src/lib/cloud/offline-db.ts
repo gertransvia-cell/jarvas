@@ -44,35 +44,29 @@ export function openDb(): Promise<IDBDatabase> {
 
 export async function saveVaultConfig(config: CloudVaultConfig): Promise<void> {
   const db = await openDb();
-
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_VAULT, "readwrite");
     const store = tx.objectStore(STORE_VAULT);
-
     store.put({ id: "vault-current", config });
-
+    store.put({ id: `vault-${config.userId}`, config });
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("Erro ao salvar vault"));
   });
 }
 
-export async function loadVaultConfig(): Promise<CloudVaultConfig | null> {
+export async function loadVaultConfig(userId?: string): Promise<CloudVaultConfig | null> {
   const db = await openDb();
-
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_VAULT, "readonly");
-    const store = tx.objectStore(STORE_VAULT);
-    const request = store.get("vault-current");
-
+    const key = userId ? `vault-${userId}` : "vault-current";
+    const request = tx.objectStore(STORE_VAULT).get(key);
     request.onsuccess = () => {
       const row = request.result as { id: string; config: CloudVaultConfig } | undefined;
       resolve(row?.config ?? null);
     };
-
     request.onerror = () => reject(request.error ?? new Error("Erro ao carregar vault"));
   });
 }
-
 export async function clearVaultDB(): Promise<void> {
   const db = await openDb();
 
