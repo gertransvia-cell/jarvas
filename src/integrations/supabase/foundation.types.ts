@@ -1053,6 +1053,13 @@ export type Database = {
             foreignKeyName: "finance_loan_events_workspace_id_installment_id_fkey"
             columns: ["workspace_id", "installment_id"]
             isOneToOne: false
+            referencedRelation: "finance_loan_installment_balances"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_loan_events_workspace_id_installment_id_fkey"
+            columns: ["workspace_id", "installment_id"]
+            isOneToOne: false
             referencedRelation: "finance_loan_installments"
             referencedColumns: ["workspace_id", "id"]
           },
@@ -2535,9 +2542,51 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      finance_loan_installment_balances: {
+        Row: {
+          balance_status: string | null
+          counterparty_name: string | null
+          direction: string | null
+          due_on: string | null
+          expected_fees_cents: number | null
+          expected_interest_cents: number | null
+          expected_principal_cents: number | null
+          id: string | null
+          loan_id: string | null
+          loan_title: string | null
+          number: number | null
+          open_cents: number | null
+          open_fees_cents: number | null
+          open_interest_cents: number | null
+          open_principal_cents: number | null
+          paid_fees_cents: number | null
+          paid_interest_cents: number | null
+          paid_principal_cents: number | null
+          status: string | null
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "finance_loan_installments_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_loan_installments_workspace_id_loan_id_fkey"
+            columns: ["workspace_id", "loan_id"]
+            isOneToOne: false
+            referencedRelation: "finance_loans"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
       finance_monthly_commitments: {
         Row: {
           cards_cents: number | null
+          loan_repayments_cents: number | null
           obligations_cents: number | null
           period: string | null
           total_commitments_cents: number | null
@@ -2556,15 +2605,7 @@ export type Database = {
           workspace_id: string | null
         }
         ComputedFields: never
-        Relationships: [
-          {
-            foreignKeyName: "finance_receivables_workspace_id_fkey"
-            columns: ["workspace_id"]
-            isOneToOne: false
-            referencedRelation: "workspaces"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       finance_obligation_balances: {
         Row: {
