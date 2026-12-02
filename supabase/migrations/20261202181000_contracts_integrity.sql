@@ -79,7 +79,11 @@ begin
   end if;
   v_contract_id := new.contract_id;
   v_workspace_id := new.workspace_id;
-  v_actor := coalesce(new.updated_by, new.created_by);
+  if tg_table_name = 'contract_obligations' then
+    v_actor := coalesce(new.updated_by, new.created_by);
+  else
+    v_actor := new.created_by;
+  end if;
   if tg_table_name = 'contract_parties' then
     v_type := 'updated';
     v_summary := 'Parte adicionada: ' || new.display_name;
