@@ -136,6 +136,20 @@ create index contract_amendments_contract_idx on public.contract_amendments(work
 create index contract_documents_contract_idx on public.contract_documents(workspace_id, contract_id);
 create index contract_events_contract_idx on public.contract_events(workspace_id, contract_id, event_on desc);
 
+create or replace function private.guard_contract_identity()
+returns trigger language plpgsql set search_path = ''
+as $
+begin
+  if new.workspace_id is distinct from old.workspace_id or new.created_by is distinct from old.created_by then
+    raise exception 'Contract workspace and creator are immutable';
+  end if;
+  return new;
+end;
+$;
+create trigger contracts_identity_guard before update on public.contracts
+for each row execute function private.guard_contract_identity();
+create trigger contract_obligations_identity_guard before update on public.contract_obligations
+for each row execute function private.guard_contract_identity();
 create trigger contracts_touch_updated_at before update on public.contracts
 for each row execute function private.set_updated_at();
 create trigger contract_obligations_touch_updated_at before update on public.contract_obligations
@@ -170,8 +184,8 @@ begin
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy %I on public.%I for select to authenticated using (private.has_workspace_permission(workspace_id, ''contracts.read''))', t || '_read', t);
     execute format('create policy %I on public.%I for insert to authenticated with check (private.has_workspace_permission(workspace_id, ''contracts.write'') and created_by = (select auth.uid()))', t || '_insert', t);
-    if t in ('contracts','contract_parties','contract_obligations') then
-      execute format('create policy %I on public.%I for update to authenticated using (private.has_workspace_permission(workspace_id, ''contracts.write'')) with check (private.has_workspace_permission(workspace_id, ''contracts.write''))', t || '_update', t);
+    if t in ('contracts','contract_obligations') then
+      execute format('create policy %I on public.%I for update to authenticated using (private.has_workspace_permission(workspace_id, ''contracts.write'')) with check (private.has_workspace_permission(workspace_id, ''contracts.write'') and updated_by = (select auth.uid()))', t || '_update', t);
       execute format('grant select, insert, update on public.%I to authenticated', t);
     else
       execute format('grant select, insert on public.%I to authenticated', t);
