@@ -306,6 +306,10 @@ export async function encryptAndStoreFile(file: File, folderId: string | null): 
 
   const ownerId = runtime.vaultConfig?.userId;
   if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
+  if (folderId) {
+    const folder = (await listFolders()).find(item => item.id === folderId && item.ownerId === ownerId);
+    if (!folder) throw new Error("A pasta selecionada não pertence a este cofre.");
+  }
   const fileId = crypto.randomUUID();
   const contentKey = await generateAesKey();
   const contentBytes = await fileToBytes(file);
@@ -353,11 +357,15 @@ export async function uploadBatchToSupabase(files: Array<{ id: string; blob: Blo
   const ownerId = runtime.vaultConfig?.userId;
   if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
   for (const item of files) {
+    if (item.record.ownerId !== ownerId || item.record.id !== item.id || item.record.blobId !== item.id) {
+      throw new Error("Arquivo pertence a outro cofre ou possui identificador inconsistente.");
+    }
+    const expectedPath = `${ownerId}/cloud/${item.id}.enc`;
+    if (item.path !== expectedPath) throw new Error("Caminho remoto do arquivo inválido.");
     const { error: uploadError } = await supabase.storage.from("cloud-docs").upload(item.path, item.blob, {
       upsert: true, contentType: "application/octet-stream",
     });
     if (uploadError) throw new Error(getStorageErrorMessage(uploadError, `Falha ao subir arquivo ${item.id}: ${uploadError.message}`));
-    if (item.record.ownerId !== ownerId) throw new Error("Arquivo pertence a outro cofre.");
     const record = { ...item.record, remotePath: item.path, isOfflineAvailable: true };
     const { error: metadataError } = await db.from("cloud_files").upsert({
       id: record.id, owner_id: ownerId, folder_id: record.folderId, name_enc: record.nameEnc, name_iv_b64: record.nameIvB64,
@@ -411,6 +419,13 @@ export async function syncPendingVaultFiles(): Promise<number> {
 }
 
 async function loadEncryptedBlob(fileRecord: CloudFile): Promise<EncryptedBlob | null> {
+  const ownerId = runtime.vaultConfig?.userId;
+  if (!ownerId || fileRecord.ownerId !== ownerId || fileRecord.blobId !== fileRecord.id) {
+    throw new Error("Arquivo não pertence ao cofre atualmente desbloqueado.");
+  }
+  if (fileRecord.remotePath && fileRecord.remotePath !== `${ownerId}/cloud/${fileRecord.id}.enc`) {
+    throw new Error("Caminho remoto do arquivo inválido.");
+  }
   const cached = await getEncryptedBlob(fileRecord.blobId);
   if (cached) return cached;
   if (!fileRecord.remotePath) return null;
