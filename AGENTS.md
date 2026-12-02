@@ -118,3 +118,13 @@
 - O envelope binário remoto deve preservar IV e ciphertext; nunca enviar apenas ciphertext sem IV.
 - Não enviar nomes, MIME, senha ou chave mestra em claro para Supabase.
 - Documentos de contratos continuam no domínio Contratos, com acesso por workspace; não duplicar esses arquivos no cofre pessoal.
+
+
+## Módulo Integrações
+
+- Reutilizar as tabelas oficiais de cada domínio; não criar um segundo catálogo de conexões que duplique estado.
+- Open Finance usa `finance_provider_credentials` e `finance_provider_items` por workspace. Nunca usar as tabelas legadas `pluggy_credentials`, `pluggy_secondary_credentials` ou `pluggy_items`.
+- Client ID/Client Secret são validados e utilizados apenas no servidor; credenciais ficam inacessíveis ao cliente por RLS e service role.
+- O painel de integrações mostra status, erros e última sincronização sem devolver segredos.
+- Sincronização Open Finance deve chamar a rotina oficial do módulo Financeiro; não duplicar contas, transações, faturas ou recebíveis.
+- APIs públicas sem chave devem ser identificadas como serviços públicos, não como conexões autenticadas.
