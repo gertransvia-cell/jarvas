@@ -7,7 +7,7 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const cents = z.number().int().nonnegative().max(9_999_999_999_999);
 const uuid = z.string().uuid();
 
-async function workspaceContext(context: { supabase: unknown; userId: string }) {
+async function workspaceContext(context: { supabase: unknown; userId: string }, requestedWorkspaceId?: string) {
   const db = context.supabase as any;
   // Fail closed until the UI passes an explicitly selected workspace.
   // Never silently write into an arbitrary membership when the user belongs to more than one.
@@ -15,12 +15,31 @@ async function workspaceContext(context: { supabase: unknown; userId: string }) 
     .select("workspace_id").eq("user_id", context.userId).eq("status", "active")
     .order("created_at", { ascending: true }).limit(2);
   if (error) throw new Error(error.message);
-  if (!data?.length) throw new Error("Nenhum workspace ativo foi encontrado para este usuário.");
-  if (data.length > 1) throw new Error("Este usuário possui mais de um workspace ativo. Selecione um workspace antes de utilizar o módulo.");
-  return { db, workspaceId: data[0].workspace_id as string, userId: context.userId };
+  const memberships = (data ?? []) as Array<{ workspace_id: string }>;
+  if (!memberships.length) throw new Error("Nenhum workspace ativo foi encontrado para este usuário.");
+  if (requestedWorkspaceId) {
+    if (!memberships.some(member => member.workspace_id === requestedWorkspaceId)) throw new Error("Workspace não autorizado para este usuário.");
+    return { db, workspaceId: requestedWorkspaceId, userId: context.userId };
+  }
+  if (memberships.length > 1) throw new Error("Selecione explicitamente um workspace.");
+  return { db, workspaceId: memberships[0].workspace_id, userId: context.userId };
 }
+export const getExtraIncomeWorkspaces = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = context.supabase as any;
+    const { data, error } = await db.from("workspace_members").select("workspace_id")
+      .eq("user_id", context.userId).eq("status", "active");
+    if (error) throw new Error(error.message);
+    const ids = [...new Set((data ?? []).map((member: { workspace_id: string }) => member.workspace_id))];
+    if (!ids.length) return [];
+    const { data: workspaces, error: workspaceError } = await db.from("workspaces")
+      .select("id,name").in("id", ids).order("name");
+    if (workspaceError) throw new Error(workspaceError.message);
+    return workspaces ?? [];
+  });
 
-const vehicleSchema = z.object({
+const vehicleSchema = z.object({ workspace_id: uuid,
   id: uuid.optional(), name: z.string().trim().min(1).max(100),
   vehicle_type: z.enum(["car","motorcycle","van","truck","bicycle","other"]).default("car"),
   brand: z.string().max(80).default(""), model: z.string().max(80).default(""),
@@ -32,7 +51,7 @@ const vehicleSchema = z.object({
   fuel_consumption_km_per_unit: z.number().positive().nullable().optional(),
   fuel_unit_price_cents: cents.nullable().optional(), notes: z.string().max(2000).default(""),
 });
-const shiftSchema = z.object({
+const shiftSchema = z.object({ workspace_id: uuid,
   id: uuid.optional(), title: z.string().trim().min(1).max(120), service_date: date,
   vehicle_id: uuid.nullable().optional(), platform_id: uuid.nullable().optional(),
   status: z.enum(["planned","in_progress","completed","cancelled"]),
@@ -43,7 +62,7 @@ const shiftSchema = z.object({
   packages_count: z.number().int().nonnegative(), stops_count: z.number().int().nonnegative(),
   hours_worked: z.number().nonnegative(), notes: z.string().max(4000).default(""),
 });
-const expenseSchema = z.object({
+const expenseSchema = z.object({ workspace_id: uuid,
   shift_id: uuid.nullable().optional(), vehicle_id: uuid.nullable().optional(),
   expense_date: date, category: z.enum(["fuel","toll","meal","parking","washing","maintenance","supplies","other"]),
   description: z.string().max(300).default(""), amount_cents: cents.min(1),
@@ -53,9 +72,9 @@ const expenseSchema = z.object({
 
 export const getExtraIncomeData = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((v: unknown) => z.object({ from: date, to: date }).refine(v => v.from <= v.to, "Período inválido").parse(v))
+  .inputValidator((v: unknown) => z.object({ workspace_id: uuid, from: date, to: date }).refine(v => v.from <= v.to, "Período inválido").parse(v))
   .handler(async ({ data, context }) => {
-    const { db, workspaceId } = await workspaceContext(context);
+    const { db, workspaceId } = await workspaceContext(context, data.workspace_id);
     const [vehicles, platforms, shifts, totals, expenses, earnings, payments, costItems] = await Promise.all([
       db.from("extra_income_vehicles").select("*").eq("workspace_id", workspaceId).eq("is_active", true).order("name"),
       db.from("extra_income_platforms").select("*").eq("workspace_id", workspaceId).eq("is_active", true).order("name"),
@@ -82,7 +101,7 @@ export const saveExtraIncomeVehicle = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => vehicleSchema.parse(v))
   .handler(async ({ data, context }) => {
-    const { db, workspaceId, userId } = await workspaceContext(context);
+    const { db, workspaceId, userId } = await workspaceContext(context, data.workspace_id);
     const { id, ...values } = data;
     if (values.residual_value_cents > values.acquisition_value_cents) throw new Error("Valor residual não pode superar o valor de aquisição.");
     const payload = { ...values, workspace_id: workspaceId, updated_by: userId };
@@ -97,7 +116,7 @@ export const saveExtraIncomeShift = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => shiftSchema.parse(v))
   .handler(async ({ data, context }) => {
-    const { db, workspaceId, userId } = await workspaceContext(context);
+    const { db, workspaceId, userId } = await workspaceContext(context, data.workspace_id);
     if (data.paid_km > data.total_km) throw new Error("KM remunerados não podem superar o KM total.");
     if (data.odometer_start_km != null && data.odometer_end_km != null && data.odometer_end_km < data.odometer_start_km) throw new Error("Hodômetro final menor que o inicial.");
     let costSnapshot = 0;
@@ -129,9 +148,9 @@ export const saveExtraIncomeShift = createServerFn({ method: "POST" })
 
 export const createExtraIncomeEarning = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((v: unknown) => z.object({ shift_id: uuid, earning_type: z.enum(["base","bonus","tip","adjustment","platform_discount","other"]), description: z.string().max(300).default(""), amount_cents: cents.min(1), occurred_on: date }).parse(v))
+  .inputValidator((v: unknown) => z.object({ workspace_id: uuid, shift_id: uuid, earning_type: z.enum(["base","bonus","tip","adjustment","platform_discount","other"]), description: z.string().max(300).default(""), amount_cents: cents.min(1), occurred_on: date }).parse(v))
   .handler(async ({ data, context }) => {
-    const { db, workspaceId, userId } = await workspaceContext(context);
+    const { db, workspaceId, userId } = await workspaceContext(context, data.workspace_id);
     const result = await db.from("extra_income_earnings").insert({ ...data, workspace_id: workspaceId, created_by: userId }).select("*").single();
     if (result.error) throw new Error(result.error.message);
     return result.data;
@@ -139,9 +158,9 @@ export const createExtraIncomeEarning = createServerFn({ method: "POST" })
 
 export const recordExtraIncomePayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((v: unknown) => z.object({ earning_id: uuid, amount_cents: cents.min(1), paid_at: z.string().datetime(), payment_reference: z.string().max(200).default("") }).parse(v))
+  .inputValidator((v: unknown) => z.object({ workspace_id: uuid, earning_id: uuid, amount_cents: cents.min(1), paid_at: z.string().datetime(), payment_reference: z.string().max(200).default("") }).parse(v))
   .handler(async ({ data, context }) => {
-    const { db, workspaceId, userId } = await workspaceContext(context);
+    const { db, workspaceId, userId } = await workspaceContext(context, data.workspace_id);
     const result = await db.from("extra_income_earning_payments").insert({ ...data, workspace_id: workspaceId, created_by: userId }).select("*").single();
     if (result.error) throw new Error(result.error.message);
     return result.data;
@@ -151,7 +170,7 @@ export const createExtraIncomeExpense = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => expenseSchema.parse(v))
   .handler(async ({ data, context }) => {
-    const { db, workspaceId, userId } = await workspaceContext(context);
+    const { db, workspaceId, userId } = await workspaceContext(context, data.workspace_id);
     const result = await db.from("extra_income_expenses").insert({ ...data, workspace_id: workspaceId, created_by: userId }).select("*").single();
     if (result.error) throw new Error(result.error.message);
     return result.data;
@@ -161,7 +180,7 @@ export const createExtraIncomeExpense = createServerFn({ method: "POST" })
 export const saveExtraIncomeVehicleCostItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => z.object({
-    vehicle_id: uuid, name: z.string().trim().min(1).max(100),
+    workspace_id: uuid, vehicle_id: uuid, name: z.string().trim().min(1).max(100),
     cost_type: z.enum(["variable_per_km","fixed_annual","replacement_per_interval","financing","opportunity"]),
     amount_cents: cents, interval_km: z.number().positive().nullable().optional(),
     annual_amount_cents: cents.nullable().optional(), notes: z.string().max(1000).default(""),
@@ -170,7 +189,7 @@ export const saveExtraIncomeVehicleCostItem = createServerFn({ method: "POST" })
     if (["fixed_annual","financing","opportunity"].includes(v.cost_type) && v.annual_amount_cents == null) ctx.addIssue({ code: "custom", path: ["annual_amount_cents"], message: "Informe o valor anual." });
   }).parse(v))
   .handler(async ({ data, context }) => {
-    const { db, workspaceId, userId } = await workspaceContext(context);
+    const { db, workspaceId, userId } = await workspaceContext(context, data.workspace_id);
     const result = await db.from("extra_income_vehicle_cost_items").insert({
       ...data, workspace_id: workspaceId, created_by: userId,
     }).select("*").single();
