@@ -13,6 +13,20 @@ describe('Agenda pessoal', () => {
     expect(personalOccurrences('2026-12',[custom]).map(i=>i.date)).toEqual(['2026-12-02']);
     expect(occursOn(custom,'2026-11-19')).toBe(false);
   });
+  it('aniversários do diretório central aparecem como eventos anuais', () => {
+    const birthday: PersonalRecord = {
+      id: 'contact-1', contact_id: 'contact-1', kind: 'birthday', title: 'Aniversário de contato',
+      start_date: '1990-12-02', time: '', description: '', recurrence: 'yearly',
+      favorite: false, reminder: true, items: [],
+    };
+    expect(personalOccurrences('2026-12', [birthday]).map(item => [item.date, item.record.contact_id]))
+      .toEqual([['2026-12-02', 'contact-1']]);
+  });
+  it('aniversário em 29 de fevereiro é observado no último dia de fevereiro em anos comuns', () => {
+    const leap: PersonalRecord = { ...record, kind: 'birthday', start_date: '2000-02-29', recurrence: 'yearly' };
+    expect(occursOn(leap, '2025-02-28')).toBe(true);
+    expect(occursOn(leap, '2025-03-01')).toBe(false);
+  });
   it('aniversário repete anualmente', () => {expect(occursOn({...record,kind:'birthday',recurrence:'yearly'},'2027-11-17')).toBe(true);expect(occursOn({...record,kind:'birthday',recurrence:'yearly'},'2027-11-18')).toBe(false);});
   it('periodicidade mensal limita dia ao final de fevereiro', () => {expect(occursOn({...record,start_date:'2026-01-31',recurrence:'monthly'},'2026-02-28')).toBe(true);});
   it('favorito gera todas as datas de antecedência', () => {expect(personalOccurrences('2026-11',[{...record,favorite:true}]).map(i => i.date)).toEqual(['2026-11-02','2026-11-10','2026-11-14','2026-11-16','2026-11-17']);});
