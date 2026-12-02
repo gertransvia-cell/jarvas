@@ -95,8 +95,8 @@ function AgendaPage() {
     ...brasiliaHolidays(Number(month.slice(0, 4))).filter(h => h.date.startsWith(month)),
     ...(finance.data ?? []),
   ], [finance.data, month]);
-  const personalRecords = [...(personal.data?.records ?? []), ...(personal.data?.birthdays ?? [])];
-  const personalItems = useMemo(() => personalOccurrences(month, personalRecords), [month, personal.data]);
+  const personalRecords = useMemo(() => [...(personal.data?.records ?? []), ...(personal.data?.birthdays ?? [])], [personal.data]);
+  const personalItems = useMemo(() => personalOccurrences(month, personalRecords), [month, personalRecords]);
   const onSaved = async () => { await personal.refetch(); };
   const onCheck = async (record_id:string,occurrence_date:string,item_key:string,done:boolean) => { await checkItem({data:{record_id,occurrence_date,item_key,done}}); await onSaved(); };
   const edit = (initial:PersonalRecord) => {setForm({date:selected ?? initial.start_date,initial});};
