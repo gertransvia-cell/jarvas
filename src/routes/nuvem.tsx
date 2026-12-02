@@ -23,8 +23,6 @@ import { encodeEncryptedPayload } from "@/lib/cloud/crypto";
 import {
   clearVaultDB,
   getEncryptedBlob,
-  listFiles,
-  listFolders,
   loadVaultConfig,
 } from "@/lib/cloud/offline-db";
 import {
