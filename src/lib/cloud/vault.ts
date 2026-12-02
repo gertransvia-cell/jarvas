@@ -293,21 +293,25 @@ export async function encryptAndStoreFile(file: File, folderId: string | null): 
   return record;
 }
 
-export async function uploadBatchToSupabase(files: Array<{ id: string; blob: Blob; path: string }>): Promise<void> {
-  await Promise.all(
-    files.map(async ({ id, blob, path }) => {
-      const { error } = await supabase.storage.from("cloud-docs").upload(path, blob, {
-        upsert: true,
-        contentType: blob.type || "application/octet-stream",
-      });
-
-      if (error) {
-        throw new Error(getStorageErrorMessage(error, `Falha ao subir arquivo ${id}: ${error.message}`));
-      }
-    })
-  );
+export async function uploadBatchToSupabase(files: Array<{ id: string; blob: Blob; path: string; record: CloudFile }>): Promise<void> {
+  const db = supabase as any;
+  const ownerId = runtime.vaultConfig?.userId;
+  if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
+  for (const item of files) {
+    const { error: uploadError } = await supabase.storage.from("cloud-docs").upload(item.path, item.blob, {
+      upsert: true, contentType: "application/octet-stream",
+    });
+    if (uploadError) throw new Error(getStorageErrorMessage(uploadError, `Falha ao subir arquivo ${item.id}: ${uploadError.message}`));
+    const record = { ...item.record, remotePath: item.path, isOfflineAvailable: true };
+    const { error: metadataError } = await db.from("cloud_files").upsert({
+      id: record.id, owner_id: ownerId, folder_id: record.folderId, name_enc: record.nameEnc, name_iv_b64: record.nameIvB64,
+      mime_type_enc: record.mimeTypeEnc, mime_type_iv_b64: record.mimeTypeIvB64, size_bytes: record.size, blob_id: record.blobId,
+      encrypted_key_wrapped: record.encryptedKeyWrapped, remote_path: item.path,
+    }, { onConflict: "owner_id,id" });
+    if (metadataError) throw new Error("Arquivo cifrado, mas os metadados não foram sincronizados: " + metadataError.message);
+    await saveFile(record);
+  }
 }
-
 export async function saveEncryptedFileToRemote(fileRecord: CloudFile, blob: Blob): Promise<string> {
   const path = `cloud/${fileRecord.id}.enc`;
 
