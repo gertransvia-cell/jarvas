@@ -1,4 +1,4 @@
-import type { quoteRevenueInstallments } from './contracts.functions';
+import type { quoteRevenueInstallments } from './finance-revenue.functions';
 import { formatBRL,formatDateBR } from './money';
 import { pixRecipientSchema,pixMerchantText } from './pix-recipient';
 export { pixRecipientSchema } from './pix-recipient';
