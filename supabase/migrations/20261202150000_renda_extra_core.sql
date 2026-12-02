@@ -1,5 +1,5 @@
 -- Jarvas | Renda Extra | Core schema
--- Versioned on the module branch; intentionally not applied to production in this step.
+-- Applied to Supabase project jarvas-production (migration: renda_extra_core).
 
 begin;
 
