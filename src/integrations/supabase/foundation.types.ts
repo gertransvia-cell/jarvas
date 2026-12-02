@@ -2113,6 +2113,7 @@ export type Database = {
           title: string
           updated_at: string
           updated_by: string | null
+          waived_principal_cents: number
           workspace_id: string
         }
         ComputedFields: never
@@ -2133,6 +2134,7 @@ export type Database = {
           title: string
           updated_at?: string
           updated_by?: string | null
+          waived_principal_cents?: number
           workspace_id: string
         }
         Update: {
@@ -2152,6 +2154,7 @@ export type Database = {
           title?: string
           updated_at?: string
           updated_by?: string | null
+          waived_principal_cents?: number
           workspace_id?: string
         }
         Relationships: [
@@ -3028,6 +3031,10 @@ export type Database = {
           p_workspace_id: string
         }
         Returns: string
+      }
+      finance_unlink_provider_transaction: {
+        Args: { p_reconciliation_id: string; p_workspace_id: string }
+        Returns: boolean
       }
       finance_update_revenue_source: {
         Args: { p_source: Json; p_source_id: string; p_workspace_id: string }
