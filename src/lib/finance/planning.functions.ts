@@ -15,7 +15,7 @@ async function workspace(ctx: Ctx) {
   if (error || !data?.[0]?.workspace_id) throw new Error("Workspace ativo não encontrado.");
   return data[0].workspace_id as string;
 }
-function check<T>(result: { data: T; error: { message: string } | null }, label: string): T {
+function nextMonth(value: string) { const [year, month] = value.split("-").map(Number); return month === 12 ? String(year + 1) + "-01" : String(year) + "-" + String(month + 1).padStart(2, "0"); }\nfunction check<T>(result: { data: T; error: { message: string } | null }, label: string): T {
   if (result.error) throw new Error(label + ": " + result.error.message);
   return result.data;
 }
