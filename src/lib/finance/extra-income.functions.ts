@@ -68,7 +68,7 @@ export const getExtraIncomeData = createServerFn({ method: "POST" })
       if (refreshed.error) throw new Error(refreshed.error.message);
       return { workspaceId, vehicles: vehicles.data ?? [], platforms: refreshed.data ?? [], shifts: shifts.data ?? [], totals: totals.data ?? [], expenses: expenses.data ?? [], earnings: earnings.data ?? [], payments: payments.data ?? [] };
     }
-    return { workspaceId, vehicles: vehicles.data ?? [], platforms: platforms.data ?? [], shifts: shifts.data ?? [], totals: totals.data ?? [], expenses: expenses.data ?? [] };
+    return { workspaceId, vehicles: vehicles.data ?? [], platforms: platforms.data ?? [], shifts: shifts.data ?? [], totals: totals.data ?? [], expenses: expenses.data ?? [], earnings: earnings.data ?? [], payments: payments.data ?? [] };
   });
 
 export const saveExtraIncomeVehicle = createServerFn({ method: "POST" })
