@@ -10,7 +10,7 @@ type ResolvedFinanceAccount = {
   name: string;
 };
 
-async function workspaceForUser(userId: string): Promise<string> {
+async function workspaceForUser(userId: string, permission: "finance.read" | "finance.write"): Promise<string> {
   const { data, error } = await (supabaseAdmin as any).from("workspace_members")
     .select("workspace_id").eq("user_id", userId).eq("status", "active").limit(2);
   if (error) throw new Error("Não foi possível validar o workspace da conta.");
@@ -22,13 +22,13 @@ async function workspaceForUser(userId: string): Promise<string> {
     .select("role_id").eq("workspace_id", workspaceId).eq("user_id", userId).eq("status", "active").single();
   if (membershipError || !membership?.role_id) throw new Error("Membership ativo não encontrado.");
   const { data: permissions, error: permissionError } = await (supabaseAdmin as any).from("role_permissions")
-    .select("permission_key").eq("role_id", membership.role_id).in("permission_key", ["finance.read", "finance.write"]);
+    .select("permission_key").eq("role_id", membership.role_id).eq("permission_key", permission);
   if (permissionError || !permissions?.length) throw new Error("Sem permissão para consultar contas financeiras.");
   return workspaceId;
 }
 
-async function resolveFinanceAccount(userId: string, accountId: string): Promise<ResolvedFinanceAccount> {
-  const workspaceId = await workspaceForUser(userId);
+async function resolveFinanceAccount(userId: string, accountId: string, permission: "finance.read" | "finance.write"): Promise<ResolvedFinanceAccount> {
+  const workspaceId = await workspaceForUser(userId, permission);
   const { data: account, error: accountError } = await (supabaseAdmin as any).from("finance_accounts")
     .select("id,account_kind,name,institution,number_masked,is_active,origin")
     .eq("workspace_id", workspaceId).eq("id", accountId).eq("is_active", true).eq("origin", "open_finance").maybeSingle();
@@ -52,21 +52,21 @@ async function resolveFinanceAccount(userId: string, accountId: string): Promise
 }
 
 export async function assertUserFinanceAccount(_supabase: unknown, userId: string, accountId: string): Promise<AccountKind> {
-  return (await resolveFinanceAccount(userId, accountId)).type;
+  return (await resolveFinanceAccount(userId, accountId, "finance.write")).type;
 }
 
 export async function assertUserCreditCard(supabase: unknown, userId: string, accountId: string): Promise<void> {
-  const type = await assertUserFinanceAccount(supabase, userId, accountId);
+  const type = (await resolveFinanceAccount(userId, accountId, "finance.read")).type;
   if (type !== "CREDIT") throw new Error("A conta selecionada não é um cartão de crédito Open Finance.");
 }
 
 export async function authorizedMovementAccount(userId: string, accountId: string): Promise<{ id: string; name: string; type: AccountKind }> {
-  const account = await resolveFinanceAccount(userId, accountId);
+  const account = await resolveFinanceAccount(userId, accountId, "finance.write");
   return { id: account.id, name: account.name, type: account.type };
 }
 
 export async function authorizedBankMovementEvidence(userId: string, accountId: string, transactionId: string, from: string) {
-  const account = await resolveFinanceAccount(userId, accountId);
+  const account = await resolveFinanceAccount(userId, accountId, "finance.write");
   if (account.type !== "BANK") throw new Error("Conciliação de conta bancária indisponível para este cartão.");
   const { data: transaction, error } = await (supabaseAdmin as any).from("finance_provider_transactions")
     .select("external_transaction_id,amount_cents,direction,provider_status,description,transaction_date")
