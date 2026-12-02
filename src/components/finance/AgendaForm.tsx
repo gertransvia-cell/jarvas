@@ -15,8 +15,8 @@ import { parseBRL } from '@/lib/finance/money';
 
 const weekdays = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 function moveMonth(month:string, offset:number) { const [y,m] = month.split('-').map(Number); const d = new Date(Date.UTC(y,m-1+offset,1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}`; }
-export function AgendaForm({date, initial, onClose, onSaved}: {date:string; initial?:PersonalRecord | undefined; onClose:()=>void; onSaved:()=>Promise<void>}) {
-  const [kind,setKind] = useState<PersonalKind>(initial?.kind ?? 'appointment');
+export function AgendaForm({date, initial, defaultKind, onClose, onSaved}: {date:string; initial?:PersonalRecord | undefined; defaultKind?:PersonalKind; onClose:()=>void; onSaved:()=>Promise<void>}) {
+  const [kind,setKind] = useState<PersonalKind>(initial?.kind ?? defaultKind ?? 'appointment');
   const [title,setTitle] = useState(initial?.title ?? '');
   const [start,setStart] = useState(initial?.start_date ?? date);
   const [time,setTime] = useState(initial?.time ?? '');
