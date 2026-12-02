@@ -178,7 +178,7 @@ export const getConfirmedCardInvoiceLinks = createServerFn({ method: "GET" })
     const earliest = new Date(today.getTime() - 62*86400000).toISOString().slice(0,10);
     const latest = new Date(today.getTime() + 31*86400000).toISOString().slice(0,10);
     const { data, error } = await db.from("finance_card_invoices").select("card_id,period,total_cents,due_on")
-      .eq("workspace_id", workspaceId).in("card_id", cardIds).neq("status","cancelled").gte("due_on",earliest).lte("due_on",latest);
+      .eq("workspace_id", workspaceId).eq("origin","open_finance").eq("status","closed").in("card_id", cardIds).gte("due_on",earliest).lte("due_on",latest);
     if (error) throw new Error(error.message);
     const annualByAccount = new Map(linked.map((item:any)=>[item.account_id,item.annual_expense_id]));
     return (data ?? []).flatMap((invoice:any)=>{
