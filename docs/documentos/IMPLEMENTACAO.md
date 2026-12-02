@@ -7,11 +7,14 @@
 - [x] Sincronização de pastas e metadados cifrados.
 - [x] Upload de blobs cifrados com IV no envelope.
 - [x] Download remoto sob demanda e cache offline.
-- [x] Testes unitários do envelope AES-GCM.
+- [x] Testes unitários do envelope AES-GCM e validação dos parâmetros PBKDF2.
+- [x] Validação do proprietário e do caminho remoto antes de upload/download.
+- [x] Compatibilidade com cache legado associado ao e-mail autenticado; desbloqueio não impõe nova política de senha a cofres existentes.
 - [ ] Aplicar migration após validação em banco isolado.
 - [ ] Testar criação/desbloqueio em dispositivo novo, upload, download, cache offline e recuperação após limpar IndexedDB.
 - [ ] Testar isolamento de Storage e RLS com duas contas autenticadas.
 - [ ] CI completo, build e documentação de evidências.
+- [ ] Testes autenticados de recuperação em novo dispositivo e duas contas.
 
 ## Limites
 - O cofre é pessoal; não compartilhar conteúdo automaticamente com workspaces.
