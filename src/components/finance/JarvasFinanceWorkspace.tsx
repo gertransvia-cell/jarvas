@@ -852,7 +852,7 @@ function OverviewPanel({ data }: { data: FinanceData }) {
   </div>;
 }
 
-function Metric({ title, value, icon }: { title: string; value: string; icon: React.ReactNode }) {
+function Metric({ title, value, icon }: { title: string; value: string; icon: ReactNode }) {
   return <Card><CardContent className="flex items-start justify-between gap-3 p-4"><div><p className="text-xs text-muted-foreground">{title}</p><p className="mt-2 text-xl font-bold tabular-nums">{value}</p></div><div className="rounded-xl bg-primary/10 p-2 text-primary">{icon}</div></CardContent></Card>;
 }
 
