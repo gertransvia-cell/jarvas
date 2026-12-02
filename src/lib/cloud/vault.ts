@@ -9,6 +9,7 @@ import {
   unlockVaultConfig,
   unwrapKeyWithMasterKey,
   wrapKeyWithMasterKey,
+  toBase64,
 } from "./crypto";
 import {
   getEncryptedBlob,
@@ -327,12 +328,25 @@ export async function saveEncryptedFileToRemote(fileRecord: CloudFile, blob: Blo
   return data?.path ?? path;
 }
 
+async function loadEncryptedBlob(fileRecord: CloudFile): Promise<EncryptedBlob | null> {
+  const cached = await getEncryptedBlob(fileRecord.blobId);
+  if (cached) return cached;
+  if (!fileRecord.remotePath) return null;
+  const { data, error } = await supabase.storage.from("cloud-docs").download(fileRecord.remotePath);
+  if (error || !data) throw new Error("Não foi possível baixar o arquivo cifrado da Nuvem.");
+  const bytes = new Uint8Array(await data.arrayBuffer());
+  if (bytes.length <= 12) throw new Error("Arquivo cifrado remoto inválido.");
+  const payload = { ivB64: toBase64(bytes.slice(0, 12)), ciphertextB64: toBase64(bytes.slice(12)) };
+  const blob: EncryptedBlob = { id: fileRecord.blobId, payload, createdAt: fileRecord.createdAt };
+  await saveEncryptedBlob(blob);
+  return blob;
+}
 export async function previewSecureFile(fileRecord: CloudFile): Promise<SecurePreview | null> {
   if (!runtime.masterKey) {
     return null;
   }
 
-  const encryptedBlob = await getEncryptedBlob(fileRecord.blobId);
+  const encryptedBlob = await loadEncryptedBlob(fileRecord);
   if (!encryptedBlob) {
     return null;
   }
