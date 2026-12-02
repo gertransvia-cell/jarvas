@@ -180,7 +180,7 @@ function AgendaPage() {
         </div>
 
         {loading && <p className="mb-3 text-sm text-muted-foreground" role="status">Carregando atividades…</p>}
-        {failed && <p role="alert" className="mb-3 text-sm text-destructive">Não foi possível carregar todos os registros. <Button variant="link" onClick={()=>{void finance.refetch();void personal.refetch();}}>Tentar novamente</Button></p>}
+        {failed && <p role="alert" className="mb-3 text-sm text-destructive">Não foi possível carregar todos os registros. <Button variant="link" onClick={()=>{void finance.refetch();void personal.refetch();void contractWorkspaces.refetch();if(activeContractWorkspaceId)void contracts.refetch();}}>Tentar novamente</Button></p>}
 
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(320px,0.9fr)]">
           <section className="min-w-0 rounded-xl border bg-card p-2 sm:p-3" aria-label="Calendário mensal">
