@@ -576,21 +576,3 @@ export async function authorizedBankMovementEvidence(userId:string,accountId:str
  return {transaction_id:tx.id,account_id:accountId,operation_date:tx.date.slice(0,10),amount_cents:Math.round(Math.abs(tx.amount)*100)*(tx.type==="DEBIT"?-1:1),description:tx.description};
 }
 
-export const getPluggyOverview = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const items = await getItemsForUser(context.userId);
-    const slots = await Promise.all((["primary", "secondary"] as const).map(async slot => {
-      try {
-        const credentials = await getCreds(context.userId, slot);
-        return {
-          slot, configured: !!credentials.clientId && !!credentials.clientSecret,
-          custom: credentials.custom, updatedAt: credentials.updatedAt,
-          connections: items.filter(item => item.connection_slot === slot).map(item => item.connector_name || "Instituição financeira"),
-        };
-      } catch {
-        return { slot, configured: false, custom: slot === "secondary", updatedAt: null, connections: [] as string[] };
-      }
-    }));
-    return { provider: "pluggy", slots };
-  });
