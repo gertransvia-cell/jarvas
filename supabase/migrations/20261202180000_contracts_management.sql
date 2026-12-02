@@ -136,18 +136,6 @@ create index contract_amendments_contract_idx on public.contract_amendments(work
 create index contract_documents_contract_idx on public.contract_documents(workspace_id, contract_id);
 create index contract_events_contract_idx on public.contract_events(workspace_id, contract_id, event_on desc);
 
-create or replace function private.guard_contract_delete()
-returns trigger language plpgsql set search_path = ''
-as $$
-begin
-  if old.signed_on is not null or old.status not in ('draft','review') then
-    raise exception 'Only unsigned draft/review contracts may be physically deleted';
-  end if;
-  return old;
-end;
-$$;
-create trigger contracts_delete_guard before delete on public.contracts
-for each row execute function private.guard_contract_delete();
 create trigger contracts_touch_updated_at before update on public.contracts
 for each row execute function private.set_updated_at();
 create trigger contract_obligations_touch_updated_at before update on public.contract_obligations
@@ -184,8 +172,7 @@ begin
     execute format('create policy %I on public.%I for insert to authenticated with check (private.has_workspace_permission(workspace_id, ''contracts.write'') and created_by = (select auth.uid()))', t || '_insert', t);
     if t in ('contracts','contract_parties','contract_obligations') then
       execute format('create policy %I on public.%I for update to authenticated using (private.has_workspace_permission(workspace_id, ''contracts.write'')) with check (private.has_workspace_permission(workspace_id, ''contracts.write''))', t || '_update', t);
-      execute format('create policy %I on public.%I for delete to authenticated using (private.has_workspace_permission(workspace_id, ''contracts.write''))', t || '_delete', t);
-      execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+      execute format('grant select, insert, update on public.%I to authenticated', t);
     else
       execute format('grant select, insert on public.%I to authenticated', t);
     end if;
