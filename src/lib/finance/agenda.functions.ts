@@ -223,14 +223,17 @@ export const getAgendaContractItems = createServerFn({ method: "POST" })
         id: "contract-end:" + contract.id, date: contract.ends_on, title: "Fim de vigência: " + contract.title,
         kind: "vencimento", detail: contract.code + " · Término da vigência contratual", done: false,
       });
-      const noticeDate = new Date(endDate);
-      noticeDate.setUTCDate(noticeDate.getUTCDate() - Number(contract.notice_days ?? 30));
-      const noticeDay = toDate(noticeDate);
-      if (noticeDay >= toDate(monthStart) && noticeDay <= toDate(monthEnd)) result.push({
-        id: "contract-notice:" + contract.id, date: noticeDay, title: "Aviso contratual: " + contract.title,
-        kind: "vencimento", detail: contract.code + " · " + Number(contract.notice_days ?? 30) + " dias de aviso prévio" + (contract.auto_renew ? " · renovação automática configurada" : ""),
-        done: false,
-      });
+      const noticeDays = Number(contract.notice_days ?? 30);
+      if (noticeDays > 0) {
+        const noticeDate = new Date(endDate);
+        noticeDate.setUTCDate(noticeDate.getUTCDate() - noticeDays);
+        const noticeDay = toDate(noticeDate);
+        if (noticeDay >= toDate(monthStart) && noticeDay <= toDate(monthEnd)) result.push({
+          id: "contract-notice:" + contract.id, date: noticeDay, title: "Aviso contratual: " + contract.title,
+          kind: "vencimento", detail: contract.code + " · " + noticeDays + " dias de aviso prévio" + (contract.auto_renew ? " · renovação automática configurada" : ""),
+          done: false,
+        });
+      }
     }
     const { data: rows, error } = await context.supabase.from("contract_obligations")
       .select("id,title,description,due_on,status,reminder_days,contracts!inner(id,code,title,status)")
