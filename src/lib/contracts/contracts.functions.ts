@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const uuid=z.string().uuid();
-const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable();
+const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v+"T00:00:00.000Z").toISOString().slice(0,10)===v).nullable();
 async function workspaceContext(context:{supabase:unknown;userId:string}) {
   const db=context.supabase as any;
   const {data,error}=await db.from("workspace_members").select("workspace_id").eq("user_id",context.userId).eq("status","active").limit(2);
@@ -85,7 +85,7 @@ export const addContractParty=createServerFn({method:"POST"}).middleware([requir
 
 const obligationSchema=z.object({
   contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().max(5000).default(""),
-  due_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),status:z.enum(["pending","in_progress","completed","waived"]).default("pending"),
+  due_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v+"T00:00:00.000Z").toISOString().slice(0,10)===v),status:z.enum(["pending","in_progress","completed","waived"]).default("pending"),
   responsible_user_id:uuid.nullable().optional(),reminder_days:z.array(z.number().int().min(0).max(3650)).max(20).default([30,15,7,3,1]),
 });
 export const saveContractObligation=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
@@ -95,9 +95,13 @@ export const saveContractObligation=createServerFn({method:"POST"}).middleware([
     const {data:contract,error:contractError}=await db.from("contracts").select("id").eq("workspace_id",workspaceId).eq("id",data.contract_id).single();
     if(contractError||!contract) throw new Error("Contrato não encontrado neste workspace.");
     const completed=data.status==="completed";
+    const responsibleUserId=data.responsible_user_id??userId;
+    const {data:member,error:memberError}=await db.from("workspace_members").select("id")
+      .eq("workspace_id",workspaceId).eq("user_id",responsibleUserId).eq("status","active").maybeSingle();
+    if(memberError||!member)throw new Error("O responsável precisa ser membro ativo deste workspace.");
     const {data:obligation,error}=await db.from("contract_obligations").insert({
       ...data,workspace_id:workspaceId,created_by:userId,updated_by:userId,
-      responsible_user_id:data.responsible_user_id??userId,
+      responsible_user_id:responsibleUserId,
       completed_at:completed?new Date().toISOString():null,completed_by:completed?userId:null,
     }).select("*").single();
     if(error) throw new Error(error.message);
@@ -109,7 +113,7 @@ export const saveContractObligation=createServerFn({method:"POST"}).middleware([
 
 const amendmentSchema=z.object({
   contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().trim().min(1).max(10000),
-  effective_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),value_delta_cents:z.number().int().nullable().optional(),
+  effective_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v+"T00:00:00.000Z").toISOString().slice(0,10)===v),value_delta_cents:z.number().int().nullable().optional(),
   terms_snapshot:z.record(z.string(),z.unknown()).default({}),
 });
 export const addContractAmendment=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
@@ -212,7 +216,7 @@ export const getContractContacts=createServerFn({method:"POST"}).middleware([req
 export const updateContractStatus=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
   .inputValidator((v:unknown)=>z.object({
     id:uuid,status:z.enum(["draft","review","pending_signature","active","suspended","fulfilled","terminated","expired","archived"]),
-    terminated_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    terminated_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v+"T00:00:00.000Z").toISOString().slice(0,10)===v).nullable().optional(),
     termination_reason:z.string().max(3000).optional(),
   }).superRefine((v,ctx)=>{
     if(v.status==="terminated"&&(!v.terminated_on||!v.termination_reason?.trim()))ctx.addIssue({code:"custom",path:["termination_reason"],message:"Rescisão exige data e motivo."});
