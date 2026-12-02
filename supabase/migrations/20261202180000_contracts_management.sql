@@ -88,7 +88,6 @@ create table public.contract_amendments (
   effective_on date not null,
   value_delta_cents bigint,
   terms_snapshot jsonb not null default '{}'::jsonb check (jsonb_typeof(terms_snapshot) = 'object'),
-  document_id uuid,
   created_by uuid not null references public.profiles(id),
   created_at timestamptz not null default now(),
   unique (workspace_id, id),
@@ -113,9 +112,6 @@ create table public.contract_documents (
   foreign key (workspace_id, contract_id) references public.contracts(workspace_id, id) on delete cascade,
   foreign key (workspace_id, amendment_id) references public.contract_amendments(workspace_id, id) on delete cascade
 );
-
-alter table public.contract_amendments add constraint contract_amendments_document_fk
-  foreign key (workspace_id, document_id) references public.contract_documents(workspace_id, id) on delete restrict;
 
 create table public.contract_events (
   id uuid primary key default gen_random_uuid(),
