@@ -494,7 +494,7 @@ export const getOpenFinanceOverview = createServerFn({ method: "GET" })
         return { slot, configured: !!credentials.clientId && !!credentials.clientSecret, custom: credentials.custom,
           updatedAt: credentials.updatedAt, connections: items.filter(item => item.connection_slot === slot).map(item => ({ name: item.connection_name, status: item.status, lastSyncAt: item.last_sync_at, lastError: item.last_error })) };
       } catch {
-        return { slot, configured: false, custom: slot === "secondary", updatedAt: null, connections: [] as string[] };
+        return { slot, configured: false, custom: slot === "secondary", updatedAt: null, connections: [] as Array<{ name: string; status: string; lastSyncAt: string | null; lastError: string | null }> };
       }
     }));
     return { provider: "pluggy", workspaceId, slots };
