@@ -45,7 +45,7 @@ async function itemsForWorkspace(admin: Db, workspaceId: string) {
   const { data, error } = await admin.from("finance_provider_items").select("*")
     .eq("workspace_id", workspaceId).eq("provider", "pluggy").neq("status", "disabled");
   if (error) throw new Error("Falha ao consultar conexões Open Finance.");
-  return (data ?? []) as Array<{ id: string; external_item_id: string; connection_name: string; connection_slot: Slot }>;
+  return (data ?? []) as Array<{ id: string; external_item_id: string; connection_name: string; connection_slot: Slot; status: string; last_sync_at: string | null; last_error: string | null }>;
 }
 
 async function credentialsForWorkspace(admin: Db, workspaceId: string, slot: Slot) {
@@ -487,7 +487,7 @@ export const getOpenFinanceOverview = createServerFn({ method: "GET" })
       try {
         const credentials = await credentialsForWorkspace(admin, workspaceId, slot);
         return { slot, configured: !!credentials.clientId && !!credentials.clientSecret, custom: credentials.custom,
-          updatedAt: credentials.updatedAt, connections: items.filter(item => item.connection_slot === slot).map(item => item.connection_name) };
+          updatedAt: credentials.updatedAt, connections: items.filter(item => item.connection_slot === slot).map(item => ({ name: item.connection_name, status: item.status, lastSyncAt: item.last_sync_at, lastError: item.last_error })) };
       } catch {
         return { slot, configured: false, custom: slot === "secondary", updatedAt: null, connections: [] as string[] };
       }
