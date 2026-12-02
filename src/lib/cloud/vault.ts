@@ -9,7 +9,6 @@ import {
   unlockVaultConfig,
   unwrapKeyWithMasterKey,
   wrapKeyWithMasterKey,
-  toBase64,
   decodeEncryptedPayload,
 } from "./crypto";
 import {
