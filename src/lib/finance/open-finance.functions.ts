@@ -501,7 +501,7 @@ export const getOpenFinanceOverview = createServerFn({ method: "GET" })
     return { provider: "pluggy", workspaceId, slots };
   });
 
-export type OpenFinanceWalletAccount = {
+export export type OpenFinanceWalletAccount = {
   id: string; itemId: string; connectionSlot: Slot; institution: string; logo: string | null; color: string | null;
   type: "BANK" | "CREDIT"; name: string; number: string; balance: number; creditLimit: number; available: number;
   brand: string; dueDate: string | null; closingDate: string | null;
@@ -574,4 +574,90 @@ export const getOpenFinanceWallet = createServerFn({ method: "GET" })
     });
     const itemErrors = providerItems.filter(item => item.status === "error" || item.last_error).map(item => `${item.connection_name}: ${item.last_error || "Conexão com erro"}`);
     return { accounts: walletAccounts, transactions: walletTransactions, error: itemErrors.length ? itemErrors.join("; ") : null };
+  });
+
+
+export const getOpenFinanceCardStatement = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({
+    accountId: z.string().uuid(),
+    month: z.string().regex(/^\d{4}-\d{2}$/),
+  }).parse(v))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as unknown as Db;
+    const workspaceId = await workspaceFor(db, context.userId, "finance.read");
+    const { data: account, error: accountError } = await db.from("finance_accounts")
+      .select("id,account_kind,name,institution,number_masked")
+      .eq("workspace_id", workspaceId).eq("id", data.accountId).eq("account_kind", "credit_card").eq("is_active", true).maybeSingle();
+    if (accountError || !account) throw new Error("Cartão não encontrado neste workspace.");
+
+    const { data: card, error: cardError } = await db.from("finance_cards")
+      .select("id,credit_limit_cents,closing_day,due_day,brand")
+      .eq("workspace_id", workspaceId).eq("account_id", account.id).eq("is_active", true).maybeSingle();
+    if (cardError || !card) throw new Error("Perfil do cartão não encontrado.");
+
+    const [invoiceResult, installmentsResult, providerAccountResult, snapshotResult] = await Promise.all([
+      db.from("finance_card_invoices").select("id,period,closing_on,due_on,total_cents,origin,status")
+        .eq("workspace_id", workspaceId).eq("card_id", card.id).eq("period", data.month).neq("status", "cancelled").maybeSingle(),
+      db.from("finance_card_installments").select("id,purchase_id,provider_transaction_id,installment_number,total_installments,amount_cents,due_on,status")
+        .eq("workspace_id", workspaceId).eq("card_id", card.id).eq("period", data.month).order("due_on"),
+      db.from("finance_provider_accounts").select("id").eq("workspace_id", workspaceId).eq("account_id", account.id).maybeSingle(),
+      db.from("finance_account_snapshots").select("credit_limit_cents,available_cents,captured_at")
+        .eq("workspace_id", workspaceId).eq("account_id", account.id).order("captured_at", { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    for (const result of [invoiceResult, installmentsResult, providerAccountResult, snapshotResult]) {
+      if (result.error) throw new Error("Falha ao consultar histórico do cartão: " + result.error.message);
+    }
+
+    const installmentRows = installmentsResult.data ?? [];
+    const purchaseIds = [...new Set(installmentRows.map(row => row.purchase_id).filter((id): id is string => !!id))];
+    const purchasesResult = purchaseIds.length
+      ? await db.from("finance_card_purchases").select("id,description,merchant_name,purchase_on").eq("workspace_id", workspaceId).in("id", purchaseIds)
+      : { data: [], error: null };
+    if (purchasesResult.error) throw new Error("Falha ao consultar compras do cartão.");
+
+    let transactions = installmentRows.map(row => {
+      const purchase = (purchasesResult.data ?? []).find(item => item.id === row.purchase_id);
+      const label = purchase?.merchant_name || purchase?.description || "Compra no cartão";
+      const description = Number(row.total_installments) > 1
+        ? label + " (" + row.installment_number + "/" + row.total_installments + ")"
+        : label;
+      return { id: row.id, date: purchase?.purchase_on ?? row.due_on, description, amount: Number(row.amount_cents) / 100 };
+    });
+
+    if (!transactions.length && providerAccountResult.data?.id) {
+      const [year, month] = data.month.split("-").map(Number);
+      const next = new Date(Date.UTC(year, month, 1));
+      const nextMonth = String(next.getUTCFullYear()) + "-" + String(next.getUTCMonth() + 1).padStart(2, "0");
+      const { data: providerTransactions, error: transactionError } = await db.from("finance_provider_transactions")
+        .select("id,amount_cents,direction,description,transaction_date")
+        .eq("workspace_id", workspaceId).eq("provider_account_id", providerAccountResult.data.id)
+        .gte("transaction_date", data.month + "-01T00:00:00-03:00")
+        .lt("transaction_date", nextMonth + "-01T00:00:00-03:00")
+        .order("transaction_date", { ascending: true });
+      if (transactionError) throw new Error("Falha ao consultar movimentações do cartão.");
+      transactions = (providerTransactions ?? []).map(row => ({
+        id: row.id,
+        date: row.transaction_date.slice(0, 10),
+        description: row.description,
+        amount: (row.direction === "debit" ? 1 : -1) * Number(row.amount_cents) / 100,
+      }));
+    }
+
+    const invoice = invoiceResult.data;
+    const snapshot = snapshotResult.data;
+    const totalCents = snapshot?.credit_limit_cents ?? card.credit_limit_cents;
+    const availableCents = snapshot?.available_cents ?? null;
+    const usedCents = totalCents != null && availableCents != null ? Math.max(0, Number(totalCents) - Number(availableCents)) : null;
+    const limits = totalCents != null || availableCents != null
+      ? { total: totalCents == null ? null : Number(totalCents) / 100, available: availableCents == null ? null : Number(availableCents) / 100, used: usedCents == null ? null : usedCents / 100 }
+      : null;
+
+    return {
+      source: invoice ? "saved" as const : "Open Finance" as const,
+      historyAvailable: true,
+      limits,
+      invoice: invoice ? { amount: Number(invoice.total_cents) / 100, closingDate: invoice.closing_on, dueDate: invoice.due_on } : null,
+      transactions,
+    };
   });
