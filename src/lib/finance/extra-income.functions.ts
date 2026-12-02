@@ -2,6 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { resolveExtraIncomeWorkspaceId } from "@/lib/finance/extra-income";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const cents = z.number().int().nonnegative().max(9_999_999_999_999);
@@ -16,13 +17,8 @@ async function workspaceContext(context: { supabase: unknown; userId: string }, 
     .order("created_at", { ascending: true }).limit(2);
   if (error) throw new Error(error.message);
   const memberships = (data ?? []) as Array<{ workspace_id: string }>;
-  if (!memberships.length) throw new Error("Nenhum workspace ativo foi encontrado para este usuário.");
-  if (requestedWorkspaceId) {
-    if (!memberships.some(member => member.workspace_id === requestedWorkspaceId)) throw new Error("Workspace não autorizado para este usuário.");
-    return { db, workspaceId: requestedWorkspaceId, userId: context.userId };
-  }
-  if (memberships.length > 1) throw new Error("Selecione explicitamente um workspace.");
-  return { db, workspaceId: memberships[0].workspace_id, userId: context.userId };
+  const workspaceId = resolveExtraIncomeWorkspaceId(memberships.map(member => member.workspace_id), requestedWorkspaceId);
+  return { db, workspaceId, userId: context.userId };
 }
 export const getExtraIncomeWorkspaces = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
