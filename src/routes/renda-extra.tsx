@@ -24,7 +24,8 @@ function ExtraIncomePage() {
   const queryClient = useQueryClient();
   const load = useServerFn(getExtraIncomeData);
   const saveShift = useServerFn(saveExtraIncomeShift);
-  const saveVehicle = useServerFn(saveExtraIncomeVehicle);\n  const saveCostItem = useServerFn(saveExtraIncomeVehicleCostItem);
+  const saveVehicle = useServerFn(saveExtraIncomeVehicle);
+  const saveCostItem = useServerFn(saveExtraIncomeVehicleCostItem);
   const saveEarning = useServerFn(createExtraIncomeEarning);
   const savePayment = useServerFn(recordExtraIncomePayment);
   const saveExpense = useServerFn(createExtraIncomeExpense);
@@ -33,7 +34,8 @@ function ExtraIncomePage() {
   const [tab, setTab] = useState("overview");
   const [shift, setShift] = useState({ title: "Jornada de entregas", service_date: today(), platform_id: "", vehicle_id: "", status: "completed" as const, total_km: "0", paid_km: "0", hours_worked: "0", packages_count: "0", stops_count: "0", gross: "0,00", started_at: "", ended_at: "", notes: "" });
   const [vehicle, setVehicle] = useState({ name: "", vehicle_type: "car", brand: "", model: "", model_year: "", plate: "", acquisition: "0,00", residual: "0,00", lifetime: "150000", annual_km: "15000", fuel_consumption: "", fuel_price: "", notes: "" });
-  const [costItem, setCostItem] = useState({ vehicle_id: "", name: "", cost_type: "fixed_annual", amount: "0,00", interval_km: "10000", annual_amount: "0,00", notes: "" });\n  const [earning, setEarning] = useState({ shift_id: "", earning_type: "bonus", description: "", amount: "0,00", occurred_on: today() });
+  const [costItem, setCostItem] = useState({ vehicle_id: "", name: "", cost_type: "fixed_annual", amount: "0,00", interval_km: "10000", annual_amount: "0,00", notes: "" });
+  const [earning, setEarning] = useState({ shift_id: "", earning_type: "bonus", description: "", amount: "0,00", occurred_on: today() });
   const [payment, setPayment] = useState({ earning_id: "", amount: "0,00", paid_at: new Date().toISOString().slice(0,16), payment_reference: "" });
   const [expense, setExpense] = useState({ expense_date: today(), category: "fuel", description: "", amount: "0,00", payment_method: "pix", shift_id: "", notes: "" });
   const query = useQuery({ queryKey: ["extra-income-native", from, to], queryFn: () => load({ data: { from, to } }), enabled: !!user });
@@ -41,7 +43,8 @@ function ExtraIncomePage() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["extra-income-native"] });
   const useExtraMutation = (fn: any, success: string) => useMutation({ mutationFn: fn, onSuccess: () => { toast.success(success); refresh(); }, onError: (e: Error) => toast.error(e.message) });
   const shiftMutation = useExtraMutation(saveShift, "Jornada registrada.");
-  const vehicleMutation = useExtraMutation(saveVehicle, "Veículo cadastrado.");\n  const costItemMutation = useExtraMutation(saveCostItem, "Componente de custo cadastrado.");
+  const vehicleMutation = useExtraMutation(saveVehicle, "Veículo cadastrado.");
+  const costItemMutation = useExtraMutation(saveCostItem, "Componente de custo cadastrado.");
   const earningMutation = useExtraMutation(saveEarning, "Remuneração registrada.");
   const paymentMutation = useExtraMutation(savePayment, "Pagamento confirmado.");
   const expenseMutation = useExtraMutation(saveExpense, "Despesa registrada.");
