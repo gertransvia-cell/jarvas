@@ -116,7 +116,8 @@ function normalizedBrand(value?: string | null) {\n  const brand = (value ?? "")
   return fallback?.slice(0, 7) ?? null;
 }
 
-async function syncAccount(admin: Db, workspaceId: string, userId: string, itemId: string, account: PluggyAccount, apiKey: string, institution: string) {\n  let invoiceCount = 0;
+async function syncAccount(admin: Db, workspaceId: string, userId: string, itemId: string, account: PluggyAccount, apiKey: string, institution: string) {
+  let invoiceCount = 0;
   const { data: existingMap, error: mapError } = await admin.from("finance_provider_accounts")
     .select("id,account_id").eq("workspace_id", workspaceId).eq("provider_item_id", itemId).eq("external_account_id", account.id).maybeSingle();
   if (mapError) throw new Error("Falha ao consultar o vínculo da conta bancária.");
@@ -238,8 +239,6 @@ async function syncAccount(admin: Db, workspaceId: string, userId: string, itemI
       await admin.from("finance_card_installments").update({ status: "cancelled" })
         .eq("workspace_id", workspaceId).eq("card_id", card.id).eq("origin", "open_finance")
         .in("status", ["planned", "posted"]);
-      const externalIds = [...new Set(schedules.map(s => s.providerTransactionId))];
-      const providerIdMap = new Map((providerRows ?? []).map((row: any) => [row.id, row.id]));
       const installmentRows = schedules.map(s => ({
         workspace_id: workspaceId, card_id: card.id, purchase_id: null,
         provider_transaction_id: s.providerTransactionId,
@@ -274,6 +273,7 @@ async function syncAccount(admin: Db, workspaceId: string, userId: string, itemI
         };
         const { error } = await admin.from("finance_card_invoices").upsert(invoice, { onConflict: "workspace_id,card_id,period" });
         if (error) throw new Error("Fatura oficial não pôde ser sincronizada.");
+        invoiceCount++;
       }
     }
   }
