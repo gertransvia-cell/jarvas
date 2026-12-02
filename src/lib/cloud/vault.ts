@@ -244,8 +244,7 @@ export async function createFolderRecord(name: string, parentId: string | null):
   }
 
   const id = crypto.randomUUID();
-  const folderKey = await generateAesKey();
-  const encryptedName = await encryptBytes(new TextEncoder().encode(name.trim()), folderKey);
+  const encryptedName = await encryptBytes(new TextEncoder().encode(name.trim()), runtime.masterKey);
 
   const folder: CloudFolder = {
     id,
