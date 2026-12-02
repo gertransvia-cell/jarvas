@@ -8,6 +8,7 @@ import {
   CalendarDays,
   CarFront,
   FolderArchive,
+  FileText,
   LineChart,
   LogOut,
   Menu,
@@ -37,6 +38,7 @@ export type AppPage =
   | "cotacoes"
   | "moedas"
   | "agenda"
+  | "contratos"
   | "perfil"
   | "auditoria"
   | "nuvem"
@@ -177,6 +179,7 @@ export function AppShell({
       <NavLink to="/cotacoes" icon={LineChart} label="Bolsa de Valores" active={["cotacoes", "moedas"].includes(active)} indent={indent} onNavigate={onNavigate} />
       <div className="px-3 pt-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Organização pessoal</div>
       <NavLink to="/agenda" icon={CalendarDays} label="Agenda e calendário" active={active === "agenda"} indent={indent} onNavigate={onNavigate} />
+      <NavLink to="/contratos" icon={FileText} label="Contratos" active={active === "contratos"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/notas-fiscais" icon={FolderArchive} label="Notas fiscais" active={active === "notas-fiscais"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/veiculos" icon={CarFront} label="Veículos" active={active === "veiculos"} indent={indent} onNavigate={onNavigate} />
       <NavLink to="/viagens" icon={CarFront} label="Viagens" active={active === "viagens"} indent={indent} onNavigate={onNavigate} />
