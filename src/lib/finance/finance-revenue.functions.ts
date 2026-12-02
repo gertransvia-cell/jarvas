@@ -284,7 +284,7 @@ export const recordRevenueReceipt = createServerFn({ method: "POST" })
     const workspace = await workspaceId(db, context.userId);
     const { data: id, error } = await db.rpc("finance_record_adjusted_receipt", {
       p_workspace_id: workspace, p_receivable_id: data.entryId, p_account_id: data.accountId,
-      p_amount_cents: data.cents, p_received_at: new Date(data.date + "T12:00:00").toISOString(),
+      p_amount_cents: data.cents, p_received_at: new Date(data.date + "T12:00:00-03:00").toISOString(),
       p_request_id: data.requestId, p_reason: data.reason, p_notes: data.note,
     });
     if (error || !id) throw new Error(error?.message ?? "Não foi possível registrar o recebimento.");
