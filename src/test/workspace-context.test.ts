@@ -1,26 +1,32 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { getActiveWorkspaceId } from "@/lib/workspace-context";
 
+type Query = {
+  select(columns: string): Query;
+  eq(column: string, value: unknown): Query;
+  order(column: string, options?: { ascending?: boolean }): Query;
+  limit(count: number): Query;
+  maybeSingle(): Promise<{ data: { workspace_id?: string } | null; error: { message: string } | null }>;
+};
+
 function clientReturning(result: { data: { workspace_id?: string } | null; error: { message: string } | null }) {
-  const query = {
-    select: vi.fn(),
-    eq: vi.fn(),
-    order: vi.fn(),
-    limit: vi.fn(),
-    maybeSingle: vi.fn(async () => result),
+  let requestedLimit = 0;
+  let query: Query;
+  query = {
+    select: () => query,
+    eq: () => query,
+    order: () => query,
+    limit: (count) => { requestedLimit = count; return query; },
+    maybeSingle: async () => result,
   };
-  query.select.mockReturnValue(query);
-  query.eq.mockReturnValue(query);
-  query.order.mockReturnValue(query);
-  query.limit.mockReturnValue(query);
-  return { from: vi.fn(() => query), query };
+  return { from: () => query, getRequestedLimit: () => requestedLimit };
 }
 
 describe("active workspace resolution", () => {
-  it("returns the only active workspace", async () => {
+  it("returns the only active workspace and checks for ambiguity", async () => {
     const client = clientReturning({ data: { workspace_id: "workspace-1" }, error: null });
     await expect(getActiveWorkspaceId(client, "user-1")).resolves.toBe("workspace-1");
-    expect(client.query.limit).toHaveBeenCalledWith(2);
+    expect(client.getRequestedLimit()).toBe(2);
   });
 
   it("fails closed when multiple active workspaces make maybeSingle ambiguous", async () => {
