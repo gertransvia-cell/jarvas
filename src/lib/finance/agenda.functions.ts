@@ -208,6 +208,7 @@ export const getAgendaContractItems = createServerFn({ method: "POST" })
     const monthStart = new Date(Date.UTC(year, month - 1, 1));
     const monthEnd = new Date(Date.UTC(year, month, 0));
     const toDate = (d: Date) => d.toISOString().slice(0, 10);
+    const result: Array<{id:string;date:string;title:string;kind:"vencimento";detail?:string;done:boolean}> = [];
     const queryEnd = new Date(monthEnd);
     queryEnd.setUTCDate(queryEnd.getUTCDate() + 3650);
     const { data: contractRows, error: contractsError } = await context.supabase.from("contracts")
@@ -235,7 +236,6 @@ export const getAgendaContractItems = createServerFn({ method: "POST" })
       .select("id,title,description,due_on,status,reminder_days,contracts!inner(id,code,title,status)")
       .eq("workspace_id", workspaceId).gte("due_on", toDate(monthStart)).lte("due_on", toDate(queryEnd));
     if (error) throw new Error("Não foi possível consultar as obrigações contratuais da Agenda.");
-    const result: Array<{id:string;date:string;title:string;kind:"vencimento";detail?:string;done:boolean}> = [];
     for (const row of rows ?? []) {
       const contract = row.contracts as unknown as {id:string;code:string;title:string;status:string};
       const due = new Date(row.due_on + "T12:00:00.000Z");
