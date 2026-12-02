@@ -85,15 +85,18 @@ function AgendaPage() {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState<string>(today);
   const [form, setForm] = useState<{date:string;initial?:PersonalRecord} | null>(null);
-  const fetchFinance = useServerFn(getAgendaFinanceItems);\n  const fetchContracts = useServerFn(getAgendaContractItems);
+  const fetchFinance = useServerFn(getAgendaFinanceItems);
+  const fetchContracts = useServerFn(getAgendaContractItems);
   const fetchPersonal = useServerFn(getPersonalAgenda);
   const checkItem = useServerFn(checkAgendaItem);
-  const finance = useQuery({ queryKey: ["agenda-finance", user?.email, month], queryFn: () => fetchFinance({ data: { period: month } }), enabled: !!user });\n  const contracts = useQuery({ queryKey: ["agenda-contracts", user?.email, month], queryFn: () => fetchContracts({ data: { period: month } }), enabled: !!user });
+  const finance = useQuery({ queryKey: ["agenda-finance", user?.email, month], queryFn: () => fetchFinance({ data: { period: month } }), enabled: !!user });
+  const contracts = useQuery({ queryKey: ["agenda-contracts", user?.email, month], queryFn: () => fetchContracts({ data: { period: month } }), enabled: !!user });
   const personal = useQuery({ queryKey: ["agenda-personal", user?.email], queryFn: () => fetchPersonal(), enabled: !!user });
 
   const items = useMemo<AgendaItem[]>(() => [
     ...brasiliaHolidays(Number(month.slice(0, 4))).filter(h => h.date.startsWith(month)),
-    ...(finance.data ?? []),\n    ...(contracts.data ?? []),
+    ...(finance.data ?? []),
+    ...(contracts.data ?? []),
   ], [finance.data, contracts.data, month]);
   const personalRecords = useMemo(() => [...(personal.data?.records ?? []), ...(personal.data?.birthdays ?? [])], [personal.data]);
   const personalItems = useMemo(() => personalOccurrences(month, personalRecords), [month, personalRecords]);
