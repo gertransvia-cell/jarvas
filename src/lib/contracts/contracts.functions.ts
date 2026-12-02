@@ -216,10 +216,10 @@ export const getContractContacts=createServerFn({method:"POST"}).middleware([req
   .inputValidator((v:unknown)=>z.object({workspace_id:uuid}).parse(v))
   .handler(async({data,context})=>{
     const {db,workspaceId}=await workspaceContext(context,data.workspace_id);
-    const {data,error}=await db.from("contacts").select("id,name,company_name,legal_name,tax_id,email,phone")
+    const {data:contacts,error}=await db.from("contacts").select("id,name,company_name,legal_name,tax_id,email,phone")
       .eq("workspace_id",workspaceId).is("archived_at",null).order("name");
     if(error) throw new Error("Não foi possível carregar o Cadastro Central.");
-    return data??[];
+    return contacts??[];
   });
 
 
