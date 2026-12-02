@@ -39,12 +39,12 @@ function ExtraIncomePage() {
   const query = useQuery({ queryKey: ["extra-income-native", from, to], queryFn: () => load({ data: { from, to } }), enabled: !!user });
   const data = query.data;
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["extra-income-native"] });
-  const mutate = (fn: any, success: string) => useMutation({ mutationFn: fn, onSuccess: () => { toast.success(success); refresh(); }, onError: (e: Error) => toast.error(e.message) });
-  const shiftMutation = mutate(saveShift, "Jornada registrada.");
-  const vehicleMutation = mutate(saveVehicle, "Veículo cadastrado.");
-  const earningMutation = mutate(saveEarning, "Remuneração registrada.");
-  const paymentMutation = mutate(savePayment, "Pagamento confirmado.");
-  const expenseMutation = mutate(saveExpense, "Despesa registrada.");
+  const useExtraMutation = (fn: any, success: string) => useMutation({ mutationFn: fn, onSuccess: () => { toast.success(success); refresh(); }, onError: (e: Error) => toast.error(e.message) });
+  const shiftMutation = useExtraMutation(saveShift, "Jornada registrada.");
+  const vehicleMutation = useExtraMutation(saveVehicle, "Veículo cadastrado.");
+  const earningMutation = useExtraMutation(saveEarning, "Remuneração registrada.");
+  const paymentMutation = useExtraMutation(savePayment, "Pagamento confirmado.");
+  const expenseMutation = useExtraMutation(saveExpense, "Despesa registrada.");
   const totals = data?.totals ?? [];
   const summary = useMemo(() => totals.reduce((a: any, r: any) => ({
     gross: a.gross + Number(r.gross_cents ?? 0),
