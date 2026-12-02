@@ -94,3 +94,15 @@
 - Projeção de faturas: faturas confirmadas substituem a projeção de parcelas do mesmo cartão/período; não somar as duas fontes. Obrigações vinculadas à fatura também são abatidas para evitar dupla contagem.
 - As views `finance_monthly_receivables` e `finance_monthly_commitments` são a base de leitura da previsão financeira e do futuro módulo orçamentário. O módulo orçamentário consome esses dados; não deve alterar os registros financeiros.
 - Não aplicar migrações legadas do Lovable. Toda evolução financeira deve ser uma migração nova, revisada e versionada no GitHub antes da aplicação ao Supabase.
+
+
+## Módulo Contratos
+
+- O módulo `contracts` administra instrumentos jurídicos-operacionais, partes, vigência, obrigações, aditivos, documentos e eventos.
+- Não duplicar contratos de venda, parcelas, recebimentos ou movimentos do Financeiro: usar vínculo explícito com `finance_sales_contracts`, mantendo `finance_receivables` e `finance_receipt_events` como fontes financeiras oficiais.
+- Partes devem poder referenciar `contacts` e preservar snapshot legal/contato no contrato.
+- Aditivos e eventos são append-only; contratos assinados não são apagados fisicamente.
+- Documentos contratuais ficam em bucket privado, com caminho por workspace/usuário/contrato e download autorizado.
+- Obrigações e marcos devem ser disponibilizados à Agenda como fonte externa, sem duplicar registros de calendário.
+- Toda tabela deve ter `workspace_id`, RLS e permissões `contracts.read` / `contracts.write`; o servidor valida membership e papel ativo.
+- Valores são inteiros em centavos; datas contratuais são `date`.
