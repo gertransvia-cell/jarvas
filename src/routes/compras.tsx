@@ -19,6 +19,8 @@ export const Route = createFileRoute("/compras")({
   component: ShoppingPage,
 });
 
+type LegacyShoppingItem = { first: string; second?: string; done?: boolean };
+
 function ShoppingPage() {
   const user = useRequireUser();
   const fetchAgenda = useServerFn(getPersonalAgenda);
@@ -39,9 +41,9 @@ function ShoppingPage() {
           try {
             const legacy = JSON.parse(localStorage.getItem("axion:compras:" + user?.email) ?? "[]") as unknown;
             if (Array.isArray(legacy)) {
-              const rows = legacy.filter((item: any) => item && typeof item.first === "string" && item.first.trim());
+              const rows = legacy.filter((item): item is LegacyShoppingItem => !!item && typeof item === "object" && "first" in item && typeof item.first === "string" && item.first.trim().length > 0 && (!("second" in item) || typeof item.second === "string") && (!("done" in item) || typeof item.done === "boolean"));
               if (rows.length) {
-                const items = rows.map((item: any) => ({
+                const items = rows.map(item => ({
                   key: crypto.randomUUID(),
                   description: [item.first.trim(), typeof item.second === "string" ? item.second.trim() : ""].filter(Boolean).join(" · "),
                   quantity: 1,
@@ -109,7 +111,7 @@ function ShoppingPage() {
         {lists.map(record => {
           const groups = groupShoppingItems(record.items ?? []);
           const total = shoppingGroupTotalCents(record.items ?? []);
-          const completed = (record.items ?? []).filter(item => checks.some((check: any) => check.record_id === record.id && check.occurrence_date === record.start_date && check.item_key === item.key && check.done)).length;
+          const completed = (record.items ?? []).filter(item => checks.some((check) => check.record_id === record.id && check.occurrence_date === record.start_date && check.item_key === item.key && check.done)).length;
           return <article key={record.id} className="rounded-2xl border bg-card p-4 md:p-5">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
               <div><h2 className="text-lg font-semibold">{record.title}</h2><p className="text-xs text-muted-foreground">Data: {record.start_date.split("-").reverse().join("/")} · {completed}/{record.items.length} concluído(s)</p></div>
