@@ -100,10 +100,6 @@ export const getRevenue = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = context.supabase as unknown as Db;
     const workspace = await workspaceId(db, context.userId);
-    const from = new Date().toISOString().slice(0, 10);
-    const to = new Date(Date.now() + 730 * 86400000).toISOString().slice(0, 10);
-    const { error: scheduleError } = await db.rpc("finance_generate_recurring_schedules", { p_workspace_id: workspace, p_from: from, p_to: to });
-    if (scheduleError) throw new Error("Não foi possível atualizar as previsões de receitas: " + scheduleError.message);
     const [receivables, balances, contracts, sources, receiptEvents, adjustments, files, categories] = await Promise.all([
       db.from("finance_receivables").select("*").eq("workspace_id", workspace).order("due_on").limit(3000),
       db.from("finance_receivable_balances").select("*").eq("workspace_id", workspace).limit(3000),
