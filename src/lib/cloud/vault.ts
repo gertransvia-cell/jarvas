@@ -206,9 +206,9 @@ export async function lockVault() {
 export async function listVaultFolders(): Promise<CloudFolder[]> {
   const db = supabase as any;
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return listFolders();
+  if (!auth.user) return [];
   const { data, error } = await db.from("cloud_folders").select("*").eq("owner_id", auth.user.id).order("created_at");
-  if (error) return listFolders();
+  if (error) return (await listFolders()).filter(folder => folder.ownerId === auth.user.id);
   const folders: CloudFolder[] = (data ?? []).map((row: any) => ({
     id: row.id, ownerId: row.owner_id, parentId: row.parent_id, nameEnc: row.name_enc, nameIvB64: row.name_iv_b64,
     createdAt: row.created_at, updatedAt: row.updated_at,
@@ -222,9 +222,9 @@ export async function listVaultFolders(): Promise<CloudFolder[]> {
 export async function listVaultFiles(): Promise<CloudFile[]> {
   const db = supabase as any;
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return listFiles();
+  if (!auth.user) return [];
   const { data, error } = await db.from("cloud_files").select("*").eq("owner_id", auth.user.id).order("created_at", { ascending: false });
-  if (error) return listFiles();
+  if (error) return (await listFiles()).filter(file => file.ownerId === auth.user.id);
   const files: CloudFile[] = await Promise.all((data ?? []).map(async (row: any) => {
     const cached = await getEncryptedBlob(row.blob_id);
     return {
