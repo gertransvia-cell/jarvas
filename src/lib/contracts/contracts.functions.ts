@@ -242,3 +242,17 @@ export const updateContractStatus=createServerFn({method:"POST"}).middleware([re
     if(error)throw new Error(error.message);
     return updated;
   });
+
+
+export const updateContract=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+  .inputValidator((v:unknown)=>z.object({workspace_id:uuid,id:uuid}).merge(contractSchema.omit({workspace_id:true})).parse(v))
+  .handler(async({data,context})=>{
+    const {db,workspaceId,userId}=await workspaceContext(context,data.workspace_id);
+    const {id,...fields}=data;
+    const {data:current,error:readError}=await db.from("contracts").select("id").eq("workspace_id",workspaceId).eq("id",id).single();
+    if(readError||!current) throw new Error("Contrato não encontrado neste workspace.");
+    const {data:updated,error}=await db.from("contracts").update({...fields,updated_by:userId})
+      .eq("workspace_id",workspaceId).eq("id",id).select("*").single();
+    if(error) throw new Error(error.message);
+    return updated;
+  });
