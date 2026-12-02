@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { unpackMovementNote } from "@/lib/finance/account-movement";
 import { SettlementAccountField, useSettlementAccount } from "./launcher/SettlementAccount";
-import { recordAccountSettlement } from "@/lib/finance/launcher.functions";
+import { recordRevenueReceipt } from "@/lib/finance/finance-revenue.functions";
 import { useState, type ReactNode } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
