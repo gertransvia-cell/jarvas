@@ -8,6 +8,7 @@
 - [x] Remoção do serviço Pluggy legado por usuário; os fluxos ativos usam somente credenciais e itens por workspace.
 - [x] Filtro de parcelas identificadas por metadados ou descrição na lista de movimentações da carteira, com testes unitários.
 - [x] Remoção do arquivo legado `src/lib/pluggy.functions.ts`, que lia tabelas por `user_id` inexistentes no banco oficial.
+- [x] Verificação de contas e evidências de conciliação substituída por consultas aos vínculos e movimentações `finance_provider_*`, com membership e permissão validados no servidor.
 - [x] Configurações Open Finance usam exclusivamente `finance_provider_credentials` / `finance_provider_items`; a inspeção do Supabase oficial confirmou que as tabelas legadas `pluggy_credentials`, `pluggy_items` e `pluggy_secondary_credentials` não existem e que as tabelas atuais estão vazias, portanto não há registros legados a migrar.
 - [ ] CI, build e testes autenticados aprovados.
 - [ ] Testar duas aplicações Pluggy, credenciais ausentes/incorretas, isolamento entre workspaces e sincronização parcial.
