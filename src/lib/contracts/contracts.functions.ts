@@ -159,7 +159,11 @@ export const registerContractDocument=createServerFn({method:"POST"}).middleware
     if(contractError||!contract) throw new Error("Contrato não encontrado neste workspace.");
     const folder=prefix.slice(0,-1), filename=data.storage_path.slice(prefix.length);
     const {data:objects,error:storageError}=await db.storage.from("contract-documents").list(folder,{search:filename,limit:10});
-    if(storageError||!objects?.some((item:{name:string})=>item.name===filename)) throw new Error("O arquivo não foi localizado no Storage.");
+    const stored=objects?.find((item:{name:string})=>item.name===filename) as {name:string;metadata?:Record<string,unknown>}|undefined;
+    if(storageError||!stored) throw new Error("O arquivo não foi localizado no Storage.");
+    const actualSize=Number(stored.metadata?.size??data.size_bytes);
+    const actualMime=String(stored.metadata?.mimetype??data.mime_type);
+    if(actualSize!==data.size_bytes||actualMime!==data.mime_type) throw new Error("Os metadados do arquivo não correspondem ao envio informado.");
     const {data:document,error}=await db.from("contract_documents").insert({
       workspace_id:workspaceId,contract_id:data.contract_id,storage_path:data.storage_path,
       original_name:data.original_name,mime_type:data.mime_type,size_bytes:data.size_bytes,
