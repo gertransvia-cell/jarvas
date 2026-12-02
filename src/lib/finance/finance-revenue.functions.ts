@@ -287,11 +287,6 @@ export const recordRevenueReceipt = createServerFn({ method: "POST" })
     return { movementId: id };
   });
 
-export const receiveRevenue = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((v: unknown) => z.object({ id: z.string().uuid(), date, cents: money, note: z.string().max(2000), reason: z.string().max(1000) }).parse(v))
-  .handler(async ({ data }) => ({ ok: true, id: data.id }));
-
 export const adjustRevenue = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => z.object({ id: z.string().uuid(), adjustment: adjustmentSchema }).parse(v))
