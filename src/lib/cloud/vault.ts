@@ -94,7 +94,9 @@ export async function ensureVaultForUser(password: string, userId: string) {
     const key = await unlockVaultConfig(existing, password);
     runtime.vaultConfig = existing;
     runtime.masterKey = key;
-    if (!remote) await persistRemoteVaultConfig(existing, userId);
+    if (!remote) {
+      try { await persistRemoteVaultConfig(existing, userId); } catch { return { ok: true, created: false, offline: true }; }
+    }
     await clearVaultAttemptCounters();
     return { ok: true, created: false };
   }
