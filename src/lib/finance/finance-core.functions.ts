@@ -48,7 +48,12 @@ export const getFinanceDashboard = createServerFn({ method: "GET" })
       db.from("finance_card_invoice_projection").select("*").eq("workspace_id", workspaceId).order("period"),
       db.from("finance_monthly_commitments").select("*").eq("workspace_id", workspaceId).order("period"),
       db.from("finance_monthly_receivables").select("*").eq("workspace_id", workspaceId).order("period"),
-      db.from("finance_provider_items").select("id,provider,connection_name,connection_slot,status,last_sync_at,last_error").eq("workspace_id", workspaceId),\n      db.from("finance_receivable_balances").select("*").eq("workspace_id", workspaceId).order("due_on").limit(300),\n      db.from("finance_obligation_balances").select("*").eq("workspace_id", workspaceId).order("due_on").limit(300),\n      db.from("finance_sales_contracts").select("id,title,buyer_name,total_cents,down_payment_cents,installment_count,status,signed_on").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(100),\n      db.from("finance_loans").select("id,direction,counterparty_name,title,principal_cents,installment_count,status,first_due_on").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(100),\n      db.from("finance_loan_installments").select("id,loan_id,number,due_on,principal_cents,interest_cents,fees_cents,status").eq("workspace_id", workspaceId).order("due_on").limit(300),
+      db.from("finance_provider_items").select("id,provider,connection_name,connection_slot,status,last_sync_at,last_error").eq("workspace_id", workspaceId),
+      db.from("finance_receivable_balances").select("*").eq("workspace_id", workspaceId).order("due_on").limit(300),
+      db.from("finance_obligation_balances").select("*").eq("workspace_id", workspaceId).order("due_on").limit(300),
+      db.from("finance_sales_contracts").select("id,title,buyer_name,total_cents,down_payment_cents,installment_count,status,signed_on").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(100),
+      db.from("finance_loans").select("id,direction,counterparty_name,title,principal_cents,installment_count,status,first_due_on").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(100),
+      db.from("finance_loan_installments").select("id,loan_id,number,due_on,principal_cents,interest_cents,fees_cents,status").eq("workspace_id", workspaceId).order("due_on").limit(300),
     ]);
     for (const result of [workspace, accounts, balances, cards, categories, movements, invoices, projections, commitments, receivables, providerItems, receivableRows, obligationRows, salesContracts, loans, loanInstallments]) {
       if (result.error) throw new Error("Falha ao carregar o módulo financeiro: " + result.error.message);
@@ -65,7 +70,12 @@ export const getFinanceDashboard = createServerFn({ method: "GET" })
       cardProjection: projections.data ?? [],
       monthlyCommitments: commitments.data ?? [],
       monthlyReceivables: receivables.data ?? [],
-      providerItems: providerItems.data ?? [],\n      receivableRows: receivableRows.data ?? [],\n      obligationRows: obligationRows.data ?? [],\n      salesContracts: salesContracts.data ?? [],\n      loans: loans.data ?? [],\n      loanInstallments: loanInstallments.data ?? [],
+      providerItems: providerItems.data ?? [],
+      receivableRows: receivableRows.data ?? [],
+      obligationRows: obligationRows.data ?? [],
+      salesContracts: salesContracts.data ?? [],
+      loans: loans.data ?? [],
+      loanInstallments: loanInstallments.data ?? [],
     };
   });
 
