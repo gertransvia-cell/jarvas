@@ -41,3 +41,5 @@ O Financeiro já possui contratos de venda, recebíveis, parcelas e eventos de r
 - A migration permanece versionada e ainda não foi aplicada ao Supabase de produção.
 - A branch e a PR permanecem separadas de `main`.
 - CI, build, testes autenticados, RLS, isolamento multi-workspace e Storage precisam estar aprovados antes de marcar o módulo como concluído.
+
+- Validação contínua vinculada à PR de integração do módulo.
