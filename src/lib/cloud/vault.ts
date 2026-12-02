@@ -345,7 +345,7 @@ export async function syncPendingVaultFolders(): Promise<number> {
   const { data: remote, error: readError } = await db.from("cloud_folders").select("id").eq("owner_id", ownerId);
   if (readError) throw new Error("Não foi possível consultar pastas remotas.");
   const remoteIds = new Set((remote ?? []).map((row: {id:string}) => row.id));
-  const pending = (await listFolders()).filter(folder => folder.ownerId === auth.user.id && !remoteIds.has(folder.id));
+  const pending = (await listFolders()).filter(folder => folder.ownerId === ownerId && !remoteIds.has(folder.id));
   for (const folder of pending) {
     const { error } = await db.from("cloud_folders").upsert({
       id: folder.id, owner_id: ownerId, parent_id: folder.parentId, name_enc: folder.nameEnc, name_iv_b64: folder.nameIvB64,
