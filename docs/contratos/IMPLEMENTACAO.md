@@ -8,9 +8,10 @@ O Financeiro já possui contratos de venda, recebíveis, parcelas e eventos de r
 - [x] Modelo relacional com isolamento por workspace.
 - [x] Migração versionada criada na branch de trabalho.
 - [ ] Aplicação da migração após validação do módulo anterior e revisão de dependências.
-- [ ] Server functions autenticadas para contratos, partes, obrigações, aditivos e documentos.
+- [x] Server functions autenticadas para contratos, partes e obrigações, com validação de workspace ativo.
+- [ ] Completar aditivos, edição/arquivamento, documentos privados e seleção explícita entre múltiplos workspaces.
 - [ ] Interface integrada à navegação e detalhes do contrato.
-- [ ] Integração Agenda para obrigações e marcos.
+- [x] Integração Agenda: obrigações e lembretes são consultados diretamente de `contract_obligations`, sem criar cópias em `agenda_records`.
 - [ ] Testes unitários, CRUD autenticado, RLS, isolamento, imutabilidade e Storage.
 - [ ] Build, lint, testes e CI aprovados.
 - [ ] Tipos Supabase regenerados e documentação atualizada com evidências.
@@ -23,3 +24,16 @@ O Financeiro já possui contratos de venda, recebíveis, parcelas e eventos de r
 5. Testar upload/download e bloqueio de acesso cruzado no bucket privado.
 6. Validar obrigações e alertas na Agenda.
 7. Executar lint, testes e build no CI.
+
+
+## Regras herdadas da Agenda
+- A Agenda é a interface única de calendário para compromissos e alertas.
+- As obrigações contratuais são uma fonte externa consultada diretamente; não são duplicadas como registros pessoais da Agenda.
+- O Financeiro mantém sua própria leitura direta de recebimentos, vencimentos e pagamentos, sem duplicar ou alterar lançamentos.
+- A integração de contratos não adiciona atalhos de ferramentas à barra lateral nem altera o fluxo de Ferramentas da Agenda.
+- Respeitar o isolamento por workspace e criador, com RLS e autorização no servidor.
+
+## Estado de validação
+- A migration permanece versionada e ainda não foi aplicada ao Supabase de produção.
+- A branch e a PR permanecem separadas de `main`.
+- CI, build, testes autenticados, RLS, isolamento multi-workspace e Storage precisam estar aprovados antes de marcar o módulo como concluído.
