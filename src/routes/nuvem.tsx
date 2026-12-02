@@ -19,7 +19,7 @@ import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { fromBase64 } from "@/lib/cloud/crypto";
+import { encodeEncryptedPayload } from "@/lib/cloud/crypto";
 import {
   clearVaultDB,
   getEncryptedBlob,
@@ -364,11 +364,7 @@ function NuvemPage() {
       const encryptedBlob = await getEncryptedBlob(record.blobId);
       if (!encryptedBlob) continue;
 
-      const ivBytes = fromBase64(encryptedBlob.payload.ivB64);
-      const ciphertextBytes = fromBase64(encryptedBlob.payload.ciphertextB64);
-      const envelope = new Uint8Array(ivBytes.length + ciphertextBytes.length);
-      envelope.set(ivBytes, 0);
-      envelope.set(ciphertextBytes, ivBytes.length);
+      const envelope = encodeEncryptedPayload(encryptedBlob.payload);
       const remoteBlob = new Blob([envelope], { type: "application/octet-stream" });
 
       toRemote.push({
