@@ -1,10 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/foundation.types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { projectProviderInstallmentRows } from "./finance-projections";
 
 const PLUGGY_API = "https://api.pluggy.ai";
-type Db = any;
+type Db = SupabaseClient<Database>;
 type Slot = "primary" | "secondary";
 type PluggyAccount = {
   id: string; itemId: string; type: "BANK" | "CREDIT"; subtype?: string; name: string;
@@ -36,7 +38,7 @@ async function workspaceFor(db: Db, userId: string) {
 
 async function adminClient() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return supabaseAdmin as Db;
+  return supabaseAdmin as unknown as Db;
 }
 
 async function itemsForWorkspace(admin: Db, workspaceId: string) {
@@ -246,7 +248,7 @@ async function syncAccount(admin: Db, workspaceId: string, userId: string, itemI
         .eq("workspace_id", workspaceId).eq("provider_account_id", providerAccount.id)
         .not("installment_number", "is", null).not("total_installments", "is", null);
       if (providerRowsError) throw new Error("Parcelas do cartão não puderam ser consultadas.");
-      const schedules = projectProviderInstallmentRows((providerRows ?? []).map((tx: any) => ({
+      const schedules = projectProviderInstallmentRows((providerRows ?? []).map(tx => ({
         id: tx.id, description: tx.description, amountCents: Number(tx.amount_cents),
         period: tx.bill_forecast_period ?? tx.transaction_date.slice(0, 7),
         installmentNumber: tx.installment_number, totalInstallments: tx.total_installments, purchaseDate: tx.metadata?.purchaseDate ?? null,
@@ -259,8 +261,8 @@ async function syncAccount(admin: Db, workspaceId: string, userId: string, itemI
         provider_transaction_id: s.providerTransactionId,
         installment_number: s.installmentNumber, total_installments: s.totalInstallments,
         period: s.period, due_on: s.dueOn, amount_cents: s.amountCents,
-        status: s.installmentNumber === (providerRows ?? []).find((r: any) => r.id === s.providerTransactionId)?.installment_number
-          && (providerRows ?? []).find((r: any) => r.id === s.providerTransactionId)?.provider_status === "POSTED"
+        status: s.installmentNumber === (providerRows ?? []).find(r => r.id === s.providerTransactionId)?.installment_number
+          && (providerRows ?? []).find(r => r.id === s.providerTransactionId)?.provider_status === "POSTED"
           ? "posted" : "planned",
         origin: "open_finance",
       }));
@@ -315,7 +317,7 @@ export const getOpenFinanceCredentialStatus = createServerFn({ method: "GET" })
   .inputValidator((v: unknown) => z.object({ slot: z.enum(["primary", "secondary"]).default("primary") }).parse(v ?? {}))
   .handler(async ({ data, context }) => {
     const admin = await adminClient();
-    const workspaceId = await workspaceFor(context.supabase as Db, context.userId);
+    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId);
     try {
       const c = await credentialsForWorkspace(admin, workspaceId, data.slot);
       return { slot: data.slot, configured: !!c.clientId && !!c.clientSecret, clientId: c.clientId, custom: c.custom,
@@ -469,8 +471,8 @@ export const getUnreconciledProviderTransactions = createServerFn({ method: "POS
     if (linkError) throw new Error("Não foi possível consultar conciliações.");
     const used = new Map<string, number>();
     for (const link of links ?? []) used.set(link.provider_transaction_id, (used.get(link.provider_transaction_id) ?? 0) + Number(link.allocated_cents));
-    return (rows ?? []).map((row: any) => ({
+    return (rows ?? []).map(row => ({
       ...row, matchedCents: used.get(row.id) ?? 0,
       openCents: Math.max(0, Number(row.amount_cents) - (used.get(row.id) ?? 0)),
-    })).filter((row: any) => row.openCents > 0);
+    })).filter(row => row.openCents > 0);
   });
