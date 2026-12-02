@@ -33,7 +33,8 @@ begin
     v_type := 'status_changed';
     v_summary := 'Status alterado de ' || old.status || ' para ' || new.status;
   else
-    return new;
+    v_type := 'updated';
+    v_summary := 'Dados do contrato atualizados';
   end if;
 
   insert into public.contract_events(workspace_id, contract_id, event_type, summary, payload, created_by)
@@ -53,9 +54,10 @@ $$;
 create trigger contracts_event_after_insert
   after insert on public.contracts
   for each row execute function private.write_contract_event();
-create trigger contracts_event_after_status_update
-  after update of status on public.contracts
-  for each row when (old.status is distinct from new.status)
+drop trigger contracts_event_after_status_update on public.contracts;
+create trigger contracts_event_after_update
+  after update on public.contracts
+  for each row when (old is distinct from new)
   execute function private.write_contract_event();
 
 
