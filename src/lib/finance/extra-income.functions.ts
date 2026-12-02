@@ -51,7 +51,7 @@ const vehicleSchema = z.object({ workspace_id: uuid,
 const platformSchema = z.object({ workspace_id: uuid, id: uuid.optional(), name: z.string().trim().min(1).max(80), is_active: z.boolean().default(true) });
 const shiftSchema = z.object({ workspace_id: uuid, id: uuid.optional(),
   id: uuid.optional(), title: z.string().trim().min(1).max(120), service_date: date,
-  vehicle_id: uuid.nullable().optional(), platform_id: uuid.nullable().optional(),
+  vehicle_id: uuid.nullable(), platform_id: uuid.nullable(),
   status: z.enum(["planned","in_progress","completed","cancelled"]),
   started_at: z.string().datetime().nullable().optional(), ended_at: z.string().datetime().nullable().optional(),
   odometer_start_km: z.number().nonnegative().nullable().optional(),
