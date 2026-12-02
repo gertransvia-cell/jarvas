@@ -1,3 +1,5 @@
+alter table public.contacts add column legal_name text;
+
 revoke update on public.contacts from authenticated;
 grant update (
   contact_type, name, legal_name, tax_id, phone, email, website,
