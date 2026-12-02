@@ -276,6 +276,8 @@ export type Database = {
         Row: {
           archived_at: string | null
           birthday: string | null
+          birthday_favorite: boolean
+          birthday_reminder: boolean
           category: string
           company_name: string | null
           contact_type: string
@@ -298,6 +300,8 @@ export type Database = {
         Insert: {
           archived_at?: string | null
           birthday?: string | null
+          birthday_favorite?: boolean
+          birthday_reminder?: boolean
           category?: string
           company_name?: string | null
           contact_type?: string
@@ -319,6 +323,8 @@ export type Database = {
         Update: {
           archived_at?: string | null
           birthday?: string | null
+          birthday_favorite?: boolean
+          birthday_reminder?: boolean
           category?: string
           company_name?: string | null
           contact_type?: string
