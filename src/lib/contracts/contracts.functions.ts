@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const uuid=z.string().uuid();
-const date=z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).nullable();
+const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable();
 async function workspaceContext(context:{supabase:unknown;userId:string}) {
   const db=context.supabase as any;
   const {data,error}=await db.from("workspace_members").select("workspace_id").eq("user_id",context.userId).eq("status","active").limit(2);
@@ -85,7 +85,7 @@ export const addContractParty=createServerFn({method:"POST"}).middleware([requir
 
 const obligationSchema=z.object({
   contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().max(5000).default(""),
-  due_on:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),status:z.enum(["pending","in_progress","completed","waived"]).default("pending"),
+  due_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),status:z.enum(["pending","in_progress","completed","waived"]).default("pending"),
   responsible_user_id:uuid.nullable().optional(),reminder_days:z.array(z.number().int().min(0).max(3650)).max(20).default([30,15,7,3,1]),
 });
 export const saveContractObligation=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
