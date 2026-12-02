@@ -10,6 +10,7 @@ import {
   unwrapKeyWithMasterKey,
   wrapKeyWithMasterKey,
   decodeEncryptedPayload,
+  encodeEncryptedPayload,
 } from "./crypto";
 import {
   getEncryptedBlob,
@@ -230,7 +231,9 @@ export async function listVaultFiles(): Promise<CloudFile[]> {
     };
   }));
   for (const file of files) await saveFile(file);
-  return files;
+  const remoteIds = new Set(files.map(file => file.id));
+  const localPending = (await listFiles()).filter(file => !file.remotePath && !remoteIds.has(file.id));
+  return [...files, ...localPending];
 }
 
 export async function createFolderRecord(name: string, parentId: string | null): Promise<CloudFolder> {
@@ -326,6 +329,31 @@ export async function uploadBatchToSupabase(files: Array<{ id: string; blob: Blo
     if (metadataError) throw new Error("Arquivo cifrado, mas os metadados não foram sincronizados: " + metadataError.message);
     await saveFile(record);
   }
+}
+export async function syncPendingVaultFiles(): Promise<number> {
+  const ownerId = runtime.vaultConfig?.userId;
+  if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
+  const db = supabase as any;
+  const pending = (await listFiles()).filter(file => !file.remotePath);
+  let synced = 0;
+  for (const file of pending) {
+    const cached = await getEncryptedBlob(file.blobId);
+    if (!cached) continue;
+    const path = `${ownerId}/cloud/${file.id}.enc`;
+    const envelope = encodeEncryptedPayload(cached.payload);
+    const blob = new Blob([envelope], { type: "application/octet-stream" });
+    const { error: uploadError } = await supabase.storage.from("cloud-docs").upload(path, blob, { upsert: true, contentType: "application/octet-stream" });
+    if (uploadError) throw new Error(getStorageErrorMessage(uploadError, uploadError.message));
+    const { error: metadataError } = await db.from("cloud_files").upsert({
+      id: file.id, owner_id: ownerId, folder_id: file.folderId, name_enc: file.nameEnc, name_iv_b64: file.nameIvB64,
+      mime_type_enc: file.mimeTypeEnc, mime_type_iv_b64: file.mimeTypeIvB64, size_bytes: file.size, blob_id: file.blobId,
+      encrypted_key_wrapped: file.encryptedKeyWrapped, remote_path: path,
+    }, { onConflict: "owner_id,id" });
+    if (metadataError) throw new Error("Arquivo sincronizado sem metadados: " + metadataError.message);
+    await saveFile({ ...file, remotePath: path, isOfflineAvailable: true });
+    synced += 1;
+  }
+  return synced;
 }
 export async function saveEncryptedFileToRemote(fileRecord: CloudFile, blob: Blob): Promise<string> {
   const path = `cloud/${fileRecord.id}.enc`;
