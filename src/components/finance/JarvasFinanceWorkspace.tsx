@@ -477,7 +477,8 @@ function LoansPanel({ data }: { data: FinanceData }) {
   const [count, setCount] = useState("1");
   const [firstDue, setFirstDue] = useState(today());
   const [loanId, setLoanId] = useState("");
-  const [eventType, setEventType] = useState("disbursement");\n  const selectedLoan = data.loans.find(row => row.id === loanId);
+  const [eventType, setEventType] = useState("disbursement");
+  const selectedLoan = data.loans.find(row => row.id === loanId);
   const [accountId, setAccountId] = useState("");
   const [eventAmount, setEventAmount] = useState("");
   const [eventPrincipal, setEventPrincipal] = useState("");
