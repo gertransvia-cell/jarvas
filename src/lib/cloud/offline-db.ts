@@ -169,3 +169,14 @@ export async function getEncryptedBlob(id: string): Promise<EncryptedBlob | null
     request.onerror = () => reject(request.error ?? new Error("Erro ao carregar blob"));
   });
 }
+
+
+export async function migrateLegacyCacheOwner(legacyUserId: string, newUserId: string): Promise<void> {
+  const [folders, files] = await Promise.all([listFolders(), listFiles()]);
+  for (const folder of folders) {
+    if (!folder.ownerId) await saveFolder({ ...folder, ownerId: newUserId });
+  }
+  for (const file of files) {
+    if (!file.ownerId) await saveFile({ ...file, ownerId: newUserId });
+  }
+}
