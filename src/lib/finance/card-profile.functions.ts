@@ -96,48 +96,50 @@ export const syncProviderClosedCardInvoices = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
+    const workspaceId = await getActiveWorkspaceId(supabase, userId);
     const { data: profiles, error: profilesError } = await (supabase as any).from("finance_account_profiles")
       .select("account_id,annual_expense_id").eq("user_id", userId).not("annual_expense_id", "is", null);
     if (profilesError) {
       if (isMissingCardProfileTable(profilesError)) throw new Error(CARD_PROFILES_MIGRATION_MESSAGE);
       throw new Error(profilesError.message);
     }
-    let updated = 0, unchanged = 0, skipped = 0, linkedCards = 0;
-    const errors: string[] = [];
+    const linked = (profiles ?? []) as Array<{account_id:string;annual_expense_id:string}>;
+    const accountIds = linked.map(profile => profile.account_id);
+    if (!accountIds.length) return { updated: 0, unchanged: 0, skipped: 0, errors: [] as string[], linkedCards: 0 };
+    const [cardsResult] = await Promise.all([
+      (supabase as any).from("finance_cards").select("id,account_id").eq("workspace_id", workspaceId).in("account_id", accountIds),
+    ]);
+    if (cardsResult.error) throw new Error(cardsResult.error.message);
+    const cards = cardsResult.data ?? [];
+    const cardById = new Map(cards.map((card:any) => [card.id, card.account_id]));
+    const cardIds = cards.map((card:any) => card.id);
+    if (!cardIds.length) return { updated: 0, unchanged: 0, skipped: 0, errors: [] as string[], linkedCards: linked.length };
     const today = new Date().toISOString().slice(0, 10);
-    for (const profile of profiles ?? []) {
-      linkedCards++;
+    const earliest = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+    const latest = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+    const { data: invoices, error: invoiceError } = await (supabase as any).from("finance_card_invoices")
+      .select("id,card_id,period,closing_on,due_on,total_cents,provider_bill_id,status")
+      .eq("workspace_id", workspaceId).eq("origin", "open_finance").eq("status", "closed")
+      .in("card_id", cardIds).gte("due_on", earliest).lte("due_on", latest);
+    if (invoiceError) throw new Error(invoiceError.message);
+    let updated = 0, unchanged = 0, skipped = 0;
+    const errors: string[] = [];
+    for (const invoice of invoices ?? []) {
+      const accountId = cardById.get(invoice.card_id) as string | undefined;
+      const profile = linked.find(item => item.account_id === accountId);
+      if (!accountId || !profile || !invoice.closing_on || invoice.closing_on > today || !invoice.due_on || invoice.total_cents < 0) { skipped++; continue; }
       try {
-
-        const providerBills = await fetchAuthorizedCardBills(supabase, userId, profile.account_id);
-        for (const bill of providerBills) {
-          const close = bill.billClosingDate?.slice(0, 10);
-          const due = bill.dueDate?.slice(0, 10);
-          if (!close || !due || close > today || !/^\d{4}-\d{2}-\d{2}$/.test(due) ||
-              bill.totalAmountCurrencyCode !== "BRL" ||
-              !Number.isFinite(bill.totalAmount) || bill.totalAmount < 0) { skipped++; continue; }
-          const period = due.slice(0, 7);
-          // Somente período recente (últimos 90 dias) e não futuro excessivamente distante.
-          const age = (Date.now() - Date.parse(due + "T00:00:00Z")) / 86400000;
-          if (age > 90 || age < -60) { skipped++; continue; }
-          const cents = Math.round(bill.totalAmount * 100);
-          const { data: status, error } = await (supabase as any).rpc("apply_closed_card_invoice", {
-            p_account_id: profile.account_id, p_period: period,
-            p_closed_at: close, p_due_date: due, p_amount_cents: cents,
-            p_origin: "provider", p_provider_reference: bill.id,
-          });
-          if (error) throw new Error(error.message);
-          if (status === "updated") updated++;
-          else if (status === "unchanged") unchanged++;
-          else skipped++;
-        }
-      } catch (e) {
-        errors.push(e instanceof Error ? e.message : "Falha de conexão com o provedor.");
-      }
+        const { data: status, error } = await (supabase as any).rpc("apply_closed_card_invoice", {
+          p_account_id: accountId, p_period: invoice.period, p_closed_at: invoice.closing_on,
+          p_due_date: invoice.due_on, p_amount_cents: Number(invoice.total_cents),
+          p_origin: "provider", p_provider_reference: invoice.provider_bill_id || invoice.id,
+        });
+        if (error) throw new Error(error.message);
+        if (status === "updated") updated++; else if (status === "unchanged") unchanged++; else skipped++;
+      } catch (error) { errors.push(error instanceof Error ? error.message : "Falha ao registrar fatura fechada."); }
     }
-    return { updated, unchanged, skipped, errors, linkedCards };
+    return { updated, unchanged, skipped, errors, linkedCards: linked.length };
   });
-
 /** Correspondências confirmadas (por ID técnico e competência) para abater dupla contagem. */
 export const getConfirmedCardInvoiceLinks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
