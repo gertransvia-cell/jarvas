@@ -106,3 +106,15 @@
 - Obrigações e marcos devem ser disponibilizados à Agenda como fonte externa, sem duplicar registros de calendário.
 - Toda tabela deve ter `workspace_id`, RLS e permissões `contracts.read` / `contracts.write`; o servidor valida membership e papel ativo.
 - Valores são inteiros em centavos; datas contratuais são `date`.
+
+
+## Módulo Documentos / Nuvem
+
+- A Nuvem é um cofre pessoal e privado por usuário; não compartilhar automaticamente arquivos com workspaces.
+- O conteúdo, nomes, MIME e chaves por arquivo são cifrados no cliente. O servidor armazena apenas configuração criptográfica embrulhada, metadados cifrados e blobs cifrados.
+- Usar AES-256-GCM, IV aleatório de 12 bytes e PBKDF2-SHA-256 com os parâmetros versionados no cofre.
+- O bucket `cloud-docs` é privado; caminho `{auth.uid()}/cloud/{file_id}.enc`; RLS exige proprietário.
+- IndexedDB é cache offline; Supabase mantém cópia persistente de configuração, pastas, metadados e blobs.
+- O envelope binário remoto deve preservar IV e ciphertext; nunca enviar apenas ciphertext sem IV.
+- Não enviar nomes, MIME, senha ou chave mestra em claro para Supabase.
+- Documentos de contratos continuam no domínio Contratos, com acesso por workspace; não duplicar esses arquivos no cofre pessoal.
