@@ -21,5 +21,7 @@
 
 
 ## Compatibilidade de cache anterior
-- A versão anterior guardava configuração e metadados apenas no IndexedDB e identificava o cofre pelo e-mail. A nova versão usa o UUID autenticado como proprietário.
-- Registros locais sem `ownerId` não são sincronizados automaticamente para evitar mistura de contas. Permanecem no IndexedDB antigo, sem exposição a outro usuário; qualquer recuperação/migração desses dados deve ser feita de forma controlada antes de limpar o cache.
+- A versão anterior guardava configuração e metadados apenas no IndexedDB e identificava o cofre pelo e-mail.
+- Após desbloqueio bem-sucedido, quando o e-mail do cofre legado corresponde à conta autenticada, os metadados locais são associados ao UUID atual e sincronizados sem trocar a chave mestra.
+- Nomes de pastas da versão antiga podem não ser recuperáveis porque eram cifrados com uma chave de pasta que não era persistida; os arquivos permanecem cifrados e recuperáveis.
+- Registros locais sem proprietário reconhecido não são sincronizados nem exibidos para outra conta. Configurações locais são armazenadas por proprietário.
