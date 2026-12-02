@@ -227,3 +227,22 @@ export function base64ToUtf8(value: string): string {
 export async function fileToBytes(file: File): Promise<Uint8Array> {
   return new Uint8Array(await file.arrayBuffer());
 }
+
+
+export function encodeEncryptedPayload(payload: EncryptedPayload): Uint8Array<ArrayBuffer> {
+  const iv = fromBase64(payload.ivB64);
+  const ciphertext = fromBase64(payload.ciphertextB64);
+  if (iv.length !== 12 || ciphertext.length < 16) throw new Error("Payload cifrado inválido.");
+  const envelope = new Uint8Array(iv.length + ciphertext.length);
+  envelope.set(iv, 0);
+  envelope.set(ciphertext, iv.length);
+  return envelope;
+}
+
+export function decodeEncryptedPayload(envelope: Uint8Array): EncryptedPayload {
+  if (envelope.length <= 28) throw new Error("Envelope cifrado inválido.");
+  return {
+    ivB64: toBase64(envelope.slice(0, 12)),
+    ciphertextB64: toBase64(envelope.slice(12)),
+  };
+}
