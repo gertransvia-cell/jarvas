@@ -62,3 +62,18 @@
 - O diretório central de contatos usa a tabela `public.contacts`, com registros de pessoas e empresas por workspace; leitura e escrita dependem das permissões `contacts.read` e `contacts.write`.
 - Alterações de contatos geram trilha de auditoria no banco; payloads de auditoria omitem telefone, e-mail, documento, observações, site e data de nascimento.
 - O módulo de contatos não deve consultar tabelas legadas `personal_contacts`; integração com aniversários da Agenda será feita quando o módulo Agenda for migrado para o schema nativo.
+
+
+## Finance Geral nativo
+
+- O módulo financeiro usa `finance_accounts`, `finance_cards`, `finance_movements`, `finance_revenue_sources`, `finance_receivables`, `finance_sales_contracts`, `finance_expense_sources`, `finance_obligations`, `finance_loans` e os eventos financeiros correspondentes.
+- Valores monetários são armazenados como inteiros em centavos. Não usar ponto flutuante para cálculos financeiros; arredondamento e distribuição de parcelas devem preservar cada centavo.
+- Todo movimento próprio deve identificar a conta de origem/destino e a contraparte (rótulo ou contato), além da categoria e do módulo de origem.
+- Lançamentos importados da Pluggy permanecem em `finance_provider_transactions` como evidência externa. Nunca os copiar automaticamente para `finance_movements`; conciliar por conta, direção, identificadores e valores para evitar duplicidade.
+- Compra no cartão é registrada uma vez como movimento de dívida do cartão. As parcelas futuras são projeções de competência; uma fatura manual/oficial substitui as parcelas projetadas da mesma competência.
+- Pagamento de fatura é liquidação entre conta bancária e passivo do cartão, não uma segunda despesa.
+- Recebimentos, pagamentos, contratos parcelados, compras de cartão e eventos de empréstimo devem usar RPCs transacionais do banco, com idempotência e validação de saldo em aberto.
+- Empréstimos recebidos e concedidos são controlados separadamente das receitas e despesas operacionais. Juros, principal e taxas são discriminados nos eventos.
+- Movimentos postados/liquidados são imutáveis. Correções devem usar movimento compensatório, preservando a trilha histórica.
+- Projeções mensais devem consolidar obrigações e faturas, abatendo sobreposições somente quando houver vínculo explícito.
+- Conexões Open Finance são armazenadas no escopo do workspace. Credenciais Pluggy ficam acessíveis apenas ao `service_role`; desconectar uma instituição preserva o histórico importado.
