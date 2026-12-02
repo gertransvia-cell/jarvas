@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Supabase generated Database types will be regenerated after schema integration. */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -18,7 +19,7 @@ export const getContracts=createServerFn({method:"POST"}).middleware([requireSup
     const {db,workspaceId}=await workspaceContext(context);
     let query=db.from("contracts").select("*,contract_parties(id,party_role,display_name),contract_obligations(id,title,due_on,status)").eq("workspace_id",workspaceId).order("created_at",{ascending:false});
     if(data.status && data.status!=="all") query=query.eq("status",data.status);
-    if(data.search?.trim()) query=query.or(`code.ilike.%${data.search.trim()}%,title.ilike.%${data.search.trim()}%`);
+    if(data.search?.trim()) { const term=data.search.trim().replace(/[%,()]/g,""); query=query.or(`code.ilike.%${term}%,title.ilike.%${term}%`); }
     const {data:rows,error}=await query;
     if(error) throw new Error(error.message);
     return rows??[];
