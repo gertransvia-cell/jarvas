@@ -2526,6 +2526,345 @@ export type Database = {
         }
         Relationships: []
       }
+      planning_benefit_categories: {
+        Row: {
+          benefit_id: string
+          category_id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          benefit_id: string
+          category_id: string
+          workspace_id: string
+        }
+        Update: {
+          benefit_id?: string
+          category_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "planning_benefit_categories_workspace_id_benefit_id_fkey"
+            columns: ["workspace_id", "benefit_id"]
+            isOneToOne: false
+            referencedRelation: "planning_benefits"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "planning_benefit_categories_workspace_id_category_id_fkey"
+            columns: ["workspace_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "planning_categories"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      planning_benefit_movements: {
+        Row: {
+          actual_cents: number | null
+          actual_period: string | null
+          benefit_id: string
+          category_id: string | null
+          created_at: string
+          created_by: string
+          id: string
+          movement_type: string
+          note: string
+          period: string
+          planned_cents: number
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actual_cents?: number | null
+          actual_period?: string | null
+          benefit_id: string
+          category_id?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          movement_type: string
+          note?: string
+          period: string
+          planned_cents?: number
+          workspace_id: string
+        }
+        Update: {
+          actual_cents?: number | null
+          actual_period?: string | null
+          benefit_id?: string
+          category_id?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          movement_type?: string
+          note?: string
+          period?: string
+          planned_cents?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "planning_benefit_movements_workspace_id_benefit_id_fkey"
+            columns: ["workspace_id", "benefit_id"]
+            isOneToOne: false
+            referencedRelation: "planning_benefits"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "planning_benefit_movements_workspace_id_category_id_fkey"
+            columns: ["workspace_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "planning_categories"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      planning_benefits: {
+        Row: {
+          active: boolean
+          benefit_type: string
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          opening_balance_cents: number
+          provider: string
+          updated_at: string
+          valid_through: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          benefit_type?: string
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+          opening_balance_cents?: number
+          provider?: string
+          updated_at?: string
+          valid_through?: string | null
+          workspace_id: string
+        }
+        Update: {
+          active?: boolean
+          benefit_type?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          opening_balance_cents?: number
+          provider?: string
+          updated_at?: string
+          valid_through?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "planning_benefits_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      planning_categories: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          position: number
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+          position?: number
+          workspace_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          position?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "planning_categories_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      planning_credit_uses: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          created_by: string
+          id: string
+          note: string
+          period: string
+          purpose: string
+          source: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          created_by: string
+          id?: string
+          note?: string
+          period: string
+          purpose: string
+          source: string
+          workspace_id: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          created_by?: string
+          id?: string
+          note?: string
+          period?: string
+          purpose?: string
+          source?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "planning_credit_uses_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      planning_forecasts: {
+        Row: {
+          actual_cents: number | null
+          actual_period: string | null
+          category_id: string
+          created_at: string
+          created_by: string
+          id: string
+          note: string
+          period: string
+          planned_cents: number
+          status: string
+          subcategory_id: string | null
+          title: string
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actual_cents?: number | null
+          actual_period?: string | null
+          category_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          note?: string
+          period: string
+          planned_cents?: number
+          status?: string
+          subcategory_id?: string | null
+          title: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          actual_cents?: number | null
+          actual_period?: string | null
+          category_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          note?: string
+          period?: string
+          planned_cents?: number
+          status?: string
+          subcategory_id?: string | null
+          title?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "planning_forecasts_workspace_id_category_id_fkey"
+            columns: ["workspace_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "planning_categories"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "planning_forecasts_workspace_id_category_id_subcategory_id_fkey"
+            columns: ["workspace_id", "category_id", "subcategory_id"]
+            isOneToOne: false
+            referencedRelation: "planning_subcategories"
+            referencedColumns: ["workspace_id", "category_id", "id"]
+          },
+        ]
+      }
+      planning_subcategories: {
+        Row: {
+          archived_at: string | null
+          category_id: string
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          position: number
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          category_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+          position?: number
+          workspace_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          category_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          position?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "planning_subcategories_workspace_id_category_id_fkey"
+            columns: ["workspace_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "planning_categories"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
