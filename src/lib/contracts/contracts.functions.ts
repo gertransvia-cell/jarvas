@@ -5,18 +5,34 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const uuid=z.string().uuid();
 const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v+"T00:00:00.000Z").toISOString().slice(0,10)===v).nullable();
-async function workspaceContext(context:{supabase:unknown;userId:string}) {
+async function workspaceContext(context:{supabase:unknown;userId:string},requestedWorkspaceId?:string) {
   const db=context.supabase as any;
-  const {data,error}=await db.from("workspace_members").select("workspace_id").eq("user_id",context.userId).eq("status","active").limit(2);
+  const {data,error}=await db.from("workspace_members").select("workspace_id").eq("user_id",context.userId).eq("status","active");
   if(error) throw new Error(error.message);
-  if(!data?.length) throw new Error("Nenhum workspace ativo encontrado.");
-  if(data.length!==1) throw new Error("Selecione um workspace: este usuário possui múltiplos workspaces ativos.");
-  return {db,workspaceId:data[0].workspace_id as string,userId:context.userId};
+  const memberships=(data??[]) as Array<{workspace_id:string}>;
+  if(!memberships.length) throw new Error("Nenhum workspace ativo encontrado.");
+  if(requestedWorkspaceId){
+    if(!memberships.some(m=>m.workspace_id===requestedWorkspaceId)) throw new Error("Workspace não autorizado para este usuário.");
+    return {db,workspaceId:requestedWorkspaceId,userId:context.userId};
+  }
+  if(memberships.length!==1) throw new Error("Selecione explicitamente um workspace.");
+  return {db,workspaceId:memberships[0].workspace_id,userId:context.userId};
 }
+export const getContractWorkspaces=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+  .handler(async({context})=>{
+    const db=context.supabase as any;
+    const {data:memberships,error}=await db.from("workspace_members").select("workspace_id").eq("user_id",context.userId).eq("status","active");
+    if(error) throw new Error(error.message);
+    const ids=[...new Set((memberships??[]).map((m:{workspace_id:string})=>m.workspace_id))];
+    if(!ids.length) return [];
+    const {data:workspaces,error:workspaceError}=await db.from("workspaces").select("id,name").in("id",ids).order("name");
+    if(workspaceError) throw new Error(workspaceError.message);
+    return workspaces??[];
+  });
 export const getContracts=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
-  .inputValidator((v:unknown)=>z.object({status:z.string().optional(),search:z.string().max(120).optional()}).parse(v))
+  .inputValidator((v:unknown)=>z.object({workspace_id:uuid,status:z.string().optional(),search:z.string().max(120).optional()}).parse(v))
   .handler(async({data,context})=>{
-    const {db,workspaceId}=await workspaceContext(context);
+    const {db,workspaceId}=await workspaceContext(context,data.workspace_id);
     let query=db.from("contracts").select("*,contract_parties(id,party_role,display_name),contract_obligations(id,title,due_on,status),contract_documents(id,original_name,document_type,created_at),contract_amendments(id,amendment_number,title,effective_on),contract_events(id,event_type,event_on,summary)").eq("workspace_id",workspaceId).order("created_at",{ascending:false});
     if(data.status && data.status!=="all") query=query.eq("status",data.status);
     if(data.search?.trim()) { const term=data.search.trim().replace(/[%,()]/g,""); query=query.or(`code.ilike.%${term}%,title.ilike.%${term}%`); }
@@ -24,7 +40,7 @@ export const getContracts=createServerFn({method:"POST"}).middleware([requireSup
     if(error) throw new Error(error.message);
     return rows??[];
   });
-const contractSchema=z.object({
+const contractSchema=z.object({workspace_id:uuid,
   code:z.string().trim().min(1).max(40),title:z.string().trim().min(1).max(200),
   contract_type:z.enum(["service","supply","lease","employment","partnership","sale","loan","confidentiality","other"]),
   status:z.enum(["draft","review","pending_signature","active"]),
@@ -41,7 +57,7 @@ const contractSchema=z.object({
 export const saveContract=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
   .inputValidator((v:unknown)=>contractSchema.parse(v))
   .handler(async({data,context})=>{
-    const {db,workspaceId,userId}=await workspaceContext(context);
+    const {db,workspaceId,userId}=await workspaceContext(context,data.workspace_id);
     const payload={...data,workspace_id:workspaceId,created_by:userId,updated_by:userId,responsible_user_id:userId};
     const {data:contract,error}=await db.from("contracts").insert(payload).select("*").single();
     if(error) throw new Error(error.message);
@@ -50,7 +66,7 @@ export const saveContract=createServerFn({method:"POST"}).middleware([requireSup
 
 
 const partySchema=z.object({
-  contract_id:uuid,
+  workspace_id:uuid,contract_id:uuid,
   contact_id:uuid.nullable().optional(),
   party_role:z.enum(["contracting_party","contracted_party","witness","guarantor","intervenor","other"]),
   display_name:z.string().trim().min(1).max(200).optional(),
@@ -63,7 +79,7 @@ const partySchema=z.object({
 export const addContractParty=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
   .inputValidator((v:unknown)=>partySchema.parse(v))
   .handler(async({data,context})=>{
-    const {db,workspaceId,userId}=await workspaceContext(context);
+    const {db,workspaceId,userId}=await workspaceContext(context,data.workspace_id);
     const {data:contract,error:contractError}=await db.from("contracts").select("id").eq("workspace_id",workspaceId).eq("id",data.contract_id).single();
     if(contractError||!contract) throw new Error("Contrato não encontrado neste workspace.");
     let snapshot={display_name:data.display_name??"",legal_name:data.legal_name??"",tax_id:data.tax_id??"",email:data.email??"",phone:data.phone??"",address_snapshot:{}};
@@ -84,14 +100,14 @@ export const addContractParty=createServerFn({method:"POST"}).middleware([requir
   });
 
 const obligationSchema=z.object({
-  contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().max(5000).default(""),
+  workspace_id:uuid,contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().max(5000).default(""),
   due_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v+"T00:00:00.000Z").toISOString().slice(0,10)===v),status:z.enum(["pending","in_progress","completed","waived"]).default("pending"),
   responsible_user_id:uuid.nullable().optional(),reminder_days:z.array(z.number().int().min(0).max(3650)).max(20).default([30,15,7,3,1]),
 });
 export const saveContractObligation=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
   .inputValidator((v:unknown)=>obligationSchema.parse(v))
   .handler(async({data,context})=>{
-    const {db,workspaceId,userId}=await workspaceContext(context);
+    const {db,workspaceId,userId}=await workspaceContext(context,data.workspace_id);
     const {data:contract,error:contractError}=await db.from("contracts").select("id").eq("workspace_id",workspaceId).eq("id",data.contract_id).single();
     if(contractError||!contract) throw new Error("Contrato não encontrado neste workspace.");
     const completed=data.status==="completed";
@@ -112,14 +128,14 @@ export const saveContractObligation=createServerFn({method:"POST"}).middleware([
 
 
 const amendmentSchema=z.object({
-  contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().trim().min(1).max(10000),
+  workspace_id:uuid,contract_id:uuid,title:z.string().trim().min(1).max(200),description:z.string().trim().min(1).max(10000),
   effective_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v+"T00:00:00.000Z").toISOString().slice(0,10)===v),value_delta_cents:z.number().int().nullable().optional(),
   terms_snapshot:z.record(z.string(),z.unknown()).default({}),
 });
 export const addContractAmendment=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
   .inputValidator((v:unknown)=>amendmentSchema.parse(v))
   .handler(async({data,context})=>{
-    const {db,workspaceId}=await workspaceContext(context);
+    const {db,workspaceId}=await workspaceContext(context,data.workspace_id);
     const {data:result,error}=await db.rpc("add_contract_amendment",{
       p_workspace_id:workspaceId,p_contract_id:data.contract_id,p_title:data.title,p_description:data.description,
       p_effective_on:data.effective_on,p_value_delta_cents:data.value_delta_cents??null,p_terms_snapshot:data.terms_snapshot,
@@ -135,7 +151,7 @@ export const createContractDocumentUpload=createServerFn({method:"POST"}).middle
     size_bytes:z.number().int().min(1).max(20*1024*1024),document_type:z.enum(["draft","signed_contract","amendment","identity","evidence","termination","other"]),
   }).parse(v))
   .handler(async({data,context})=>{
-    const {db,workspaceId,userId}=await workspaceContext(context);
+    const {db,workspaceId,userId}=await workspaceContext(context,data.workspace_id);
     const {data:contract,error:contractError}=await db.from("contracts").select("id").eq("workspace_id",workspaceId).eq("id",data.contract_id).single();
     if(contractError||!contract) throw new Error("Contrato não encontrado neste workspace.");
     if(data.amendment_id){const {data:amendment,error}=await db.from("contract_amendments").select("id").eq("workspace_id",workspaceId).eq("contract_id",data.contract_id).eq("id",data.amendment_id).single();if(error||!amendment)throw new Error("Aditivo não encontrado neste contrato.");}
@@ -153,7 +169,7 @@ export const registerContractDocument=createServerFn({method:"POST"}).middleware
     document_type:z.enum(["draft","signed_contract","amendment","identity","evidence","termination","other"]),
   }).parse(v))
   .handler(async({data,context})=>{
-    const {db,workspaceId,userId}=await workspaceContext(context);
+    const {db,workspaceId,userId}=await workspaceContext(context,data.workspace_id);
     const prefix=workspaceId+"/"+userId+"/"+data.contract_id+"/";
     if(!data.storage_path.startsWith(prefix)) throw new Error("Caminho de documento inválido.");
     const {data:contract,error:contractError}=await db.from("contracts").select("id").eq("workspace_id",workspaceId).eq("id",data.contract_id).single();
@@ -178,9 +194,9 @@ export const registerContractDocument=createServerFn({method:"POST"}).middleware
   });
 
 export const getContractDocumentUrl=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
-  .inputValidator((v:unknown)=>z.object({document_id:uuid}).parse(v))
+  .inputValidator((v:unknown)=>z.object({workspace_id:uuid,document_id:uuid}).parse(v))
   .handler(async({data,context})=>{
-    const {db,workspaceId}=await workspaceContext(context);
+    const {db,workspaceId}=await workspaceContext(context,data.workspace_id);
     const {data:document,error}=await db.from("contract_documents").select("storage_path").eq("workspace_id",workspaceId).eq("id",data.document_id).single();
     if(error||!document) throw new Error("Documento não encontrado neste workspace.");
     const {data:signed,error:signedError}=await db.storage.from("contract-documents").createSignedUrl(document.storage_path,60);
@@ -190,9 +206,9 @@ export const getContractDocumentUrl=createServerFn({method:"POST"}).middleware([
 
 
 export const updateContractObligation=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
-  .inputValidator((v:unknown)=>z.object({id:uuid,status:z.enum(["pending","in_progress","completed","waived"])}).parse(v))
+  .inputValidator((v:unknown)=>z.object({workspace_id:uuid,id:uuid,status:z.enum(["pending","in_progress","completed","waived"])}).parse(v))
   .handler(async({data,context})=>{
-    const {db,workspaceId,userId}=await workspaceContext(context);
+    const {db,workspaceId,userId}=await workspaceContext(context,data.workspace_id);
     const {data:current,error:readError}=await db.from("contract_obligations").select("id,contract_id,title,status").eq("workspace_id",workspaceId).eq("id",data.id).single();
     if(readError||!current) throw new Error("Obrigação não encontrada neste workspace.");
     const completed=data.status==="completed";
@@ -210,8 +226,9 @@ export const updateContractObligation=createServerFn({method:"POST"}).middleware
 
 
 export const getContractContacts=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
-  .handler(async({context})=>{
-    const {db,workspaceId}=await workspaceContext(context);
+  .inputValidator((v:unknown)=>z.object({workspace_id:uuid}).parse(v))
+  .handler(async({data,context})=>{
+    const {db,workspaceId}=await workspaceContext(context,data.workspace_id);
     const {data,error}=await db.from("contacts").select("id,name,company_name,legal_name,tax_id,email,phone")
       .eq("workspace_id",workspaceId).is("archived_at",null).order("name");
     if(error) throw new Error("Não foi possível carregar o Cadastro Central.");
@@ -221,14 +238,14 @@ export const getContractContacts=createServerFn({method:"POST"}).middleware([req
 
 export const updateContractStatus=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
   .inputValidator((v:unknown)=>z.object({
-    id:uuid,status:z.enum(["draft","review","pending_signature","active","suspended","fulfilled","terminated","expired","archived"]),
+    workspace_id:uuid,id:uuid,status:z.enum(["draft","review","pending_signature","active","suspended","fulfilled","terminated","expired","archived"]),
     terminated_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>Number.isFinite(Date.parse(v))&&new Date(v+"T00:00:00.000Z").toISOString().slice(0,10)===v).nullable().optional(),
     termination_reason:z.string().max(3000).optional(),
   }).superRefine((v,ctx)=>{
     if(v.status==="terminated"&&(!v.terminated_on||!v.termination_reason?.trim()))ctx.addIssue({code:"custom",path:["termination_reason"],message:"Rescisão exige data e motivo."});
   }).parse(v))
   .handler(async({data,context})=>{
-    const {db,workspaceId,userId}=await workspaceContext(context);
+    const {db,workspaceId,userId}=await workspaceContext(context,data.workspace_id);
     const {data:current,error:readError}=await db.from("contracts").select("id,signed_on").eq("workspace_id",workspaceId).eq("id",data.id).single();
     if(readError||!current)throw new Error("Contrato não encontrado neste workspace.");
     if(data.status==="active"&&!current.signed_on)throw new Error("Contrato ativo exige data de assinatura.");
