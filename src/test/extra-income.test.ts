@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brlToCents, calculateShiftProfit, calculateVehicleCost, centsToBRL } from "@/lib/finance/extra-income";
+import { brlToCents, calculateShiftProfit, calculateVehicleCost, centsToBRL, resolveExtraIncomeWorkspaceId } from "@/lib/finance/extra-income";
 
 const vehicle = {
   annual_estimated_km: 36000, fuel_price_cents: 510, fuel_consumption_kml: 12,
@@ -29,6 +29,13 @@ describe("extra income calculations", () => {
   it("does not divide by zero for missing time or distance", () => {
     expect(calculateShiftProfit(10000, 0, 0, 80, 0).earnings_per_hour_cents).toBeNull();
     expect(calculateShiftProfit(10000, 0, 0, 80, 0).net_per_km_cents).toBeNull();
+  });
+  it("requires explicit workspace when more than one membership is active", () => {
+    expect(resolveExtraIncomeWorkspaceId(["w1"])).toBe("w1");
+    expect(resolveExtraIncomeWorkspaceId(["w1","w2"],"w2")).toBe("w2");
+    expect(() => resolveExtraIncomeWorkspaceId(["w1","w2"])).toThrow("Selecione explicitamente um workspace.");
+    expect(() => resolveExtraIncomeWorkspaceId(["w1"],"w2")).toThrow("Workspace não autorizado para este usuário.");
+    expect(() => resolveExtraIncomeWorkspaceId([])).toThrow("Nenhum workspace ativo foi encontrado para este usuário.");
   });
   it("converts BRL and cents without losing cent precision", () => {
     expect(brlToCents("1.234,56")).toBe(123456);
