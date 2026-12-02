@@ -214,7 +214,9 @@ export async function listVaultFolders(): Promise<CloudFolder[]> {
     createdAt: row.created_at, updatedAt: row.updated_at,
   }));
   for (const folder of folders) await saveFolder(folder);
-  return folders;
+  const remoteIds = new Set(folders.map(folder => folder.id));
+  const localPending = (await listFolders()).filter(folder => !remoteIds.has(folder.id));
+  return [...folders, ...localPending];
 }
 
 export async function listVaultFiles(): Promise<CloudFile[]> {
@@ -330,6 +332,20 @@ export async function uploadBatchToSupabase(files: Array<{ id: string; blob: Blo
     if (metadataError) throw new Error("Arquivo cifrado, mas os metadados não foram sincronizados: " + metadataError.message);
     await saveFile(record);
   }
+}
+export async function syncPendingVaultFolders(): Promise<number> {
+  const ownerId = runtime.vaultConfig?.userId;
+  if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
+  const db = supabase as any;
+  const remoteIds = new Set((await listVaultFolders()).map(folder => folder.id));
+  const pending = (await listFolders()).filter(folder => !remoteIds.has(folder.id));
+  for (const folder of pending) {
+    const { error } = await db.from("cloud_folders").upsert({
+      id: folder.id, owner_id: ownerId, parent_id: folder.parentId, name_enc: folder.nameEnc, name_iv_b64: folder.nameIvB64,
+    }, { onConflict: "id" });
+    if (error) throw new Error("Não foi possível sincronizar pastas pendentes.");
+  }
+  return pending.length;
 }
 export async function syncPendingVaultFiles(): Promise<number> {
   const ownerId = runtime.vaultConfig?.userId;
