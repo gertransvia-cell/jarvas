@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/foundation.types";
+import type { Database, Json } from "@/integrations/supabase/foundation.types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { REVENUE_CATEGORIES, lateCharges, type RevenueEntry, type RevenueContract, type RevenueSource } from "./revenue";
 import { contactSchema, installmentPlan } from "./contract-plan";
@@ -205,7 +205,7 @@ export const createRevenue = createServerFn({ method: "POST" })
       recurrence: data.recurring ? "monthly" : "none", details: data.details,
     };
     const { data: sourceId, error } = await db.rpc("finance_create_revenue_source", {
-      p_workspace_id: workspace, p_source: source, p_request_id: crypto.randomUUID(),
+      p_workspace_id: workspace, p_source: source as unknown as Json, p_request_id: crypto.randomUUID(),
     });
     if (error || !sourceId) throw new Error(error?.message ?? "Não foi possível cadastrar a origem.");
     const { data: entry, error: entryError } = await db.from("finance_receivables").select("id")
@@ -232,7 +232,7 @@ export const editRevenue = createServerFn({ method: "POST" })
       expected_cents: data.expected_cents, first_due_on: data.first_due, recurring: data.recurring,
       recurrence: data.recurring ? "monthly" : "none", details: data.details,
     };
-    const { error } = await db.rpc("finance_update_revenue_source", { p_workspace_id: workspace, p_source_id: data.id, p_source: source });
+    const { error } = await db.rpc("finance_update_revenue_source", { p_workspace_id: workspace, p_source_id: data.id, p_source: source as unknown as Json });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -267,7 +267,7 @@ export const createRevenueContract = createServerFn({ method: "POST" })
     };
     const installments = plan.plan.map((amount_cents, index) => ({ due_on: addMonths(data.first_due, index), amount_cents }));
     const { data: id, error } = await db.rpc("finance_create_sales_contract", {
-      p_workspace_id: workspace, p_contract: pContract, p_installments: installments, p_request_id: crypto.randomUUID(),
+      p_workspace_id: workspace, p_contract: pContract as unknown as Json, p_installments: installments as unknown as Json, p_request_id: crypto.randomUUID(),
     });
     if (error || !id) throw new Error(error?.message ?? "Não foi possível criar o contrato.");
     return { id };
@@ -323,7 +323,7 @@ export const adjustRevenue = createServerFn({ method: "POST" })
       throw new Error("O cálculo da parcela mudou. Recalcule antes de confirmar.");
     }
     const { error } = await db.rpc("finance_adjust_receivable", {
-      p_workspace_id: workspace, p_receivable_id: entry.id, p_adjustment: data.adjustment, p_reason: data.adjustment.note,
+      p_workspace_id: workspace, p_receivable_id: entry.id, p_adjustment: data.adjustment as unknown as Json, p_reason: data.adjustment.note,
     });
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -493,7 +493,7 @@ export const updateRevenueSourceAdjustment = createServerFn({ method: "POST" })
       start:data.start,cents:data.newCents,baseCents:base,mode:data.mode,value:data.value,reason:data.reason,
     }].sort((a,b)=>a.start.localeCompare(b.start));
     const { error:saveError }=await db.rpc("finance_update_revenue_source_adjustment",{
-      p_workspace_id:workspace,p_source_id:data.sourceId,p_adjustment:newRules,
+      p_workspace_id:workspace,p_source_id:data.sourceId,p_adjustment:newRules as unknown as Json,
     });
     if(saveError)throw new Error(saveError.message);
     return {ok:true};
