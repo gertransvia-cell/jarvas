@@ -12,7 +12,7 @@ async function resolveWorkspace(db: Db, userId: string, requestedId?: string) {
   if (requestedId) query = db.from("workspace_members").select("workspace_id")
     .eq("user_id", userId).eq("status", "active").eq("workspace_id", requestedId).limit(1);
   const { data, error } = await query;
-  if (error) throw new Error("Não foi possível identificar o workspace financeiro.");
+  if (error) throw new Error("Não foi possível identificar o workspace financeiro: " + error.message);
   const workspaceId = data?.[0]?.workspace_id;
   if (!workspaceId) throw new Error("Seu workspace ainda não foi ativado. O cadastro financeiro ficará disponível após o provisionamento do primeiro Owner.");
   return workspaceId as string;
