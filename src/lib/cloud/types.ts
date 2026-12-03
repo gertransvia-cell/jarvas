@@ -21,6 +21,7 @@ export type CloudVaultConfig = {
 
 export type CloudFolder = {
   id: string;
+  ownerId?: string;
   parentId: string | null;
   nameEnc: string;
   nameIvB64: string;
@@ -30,6 +31,7 @@ export type CloudFolder = {
 
 export type CloudFile = {
   id: string;
+  ownerId?: string;
   folderId: string | null;
   nameEnc: string;
   nameIvB64: string;

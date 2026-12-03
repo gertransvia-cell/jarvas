@@ -1,10 +1,37 @@
-import { projectCardInstallments } from "./card-installment-forecast";
+/* eslint-disable @typescript-eslint/no-explicit-any -- finance_account_profiles schema awaits migration/type regeneration; handlers validate the authenticated workspace and account before writes. */
+import { projectCardInstallments, type InstallmentTx } from "./card-installment-forecast";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertUserCreditCard, assertUserFinanceAccount, fetchAuthorizedCardBills, fetchAuthorizedCardInstallments } from "@/lib/pluggy.functions";
+import { getActiveWorkspaceId } from "@/lib/workspace-context";
 import { CARD_PROFILES_MIGRATION_MESSAGE, isMissingCardProfileTable } from "./card-profile-status";
 
+async function assertUserFinanceAccount(db: any, userId: string, accountId: string): Promise<"BANK" | "CREDIT"> {
+  const workspaceId = await getActiveWorkspaceId(db, userId);
+  const { data, error } = await db.from("finance_accounts").select("account_kind").eq("workspace_id", workspaceId).eq("id", accountId).maybeSingle();
+  if (error || !data) throw new Error("Conta não pertence ao workspace ativo.");
+  return data.account_kind === "credit_card" ? "CREDIT" : "BANK";
+}
+async function assertUserCreditCard(db: any, userId: string, accountId: string): Promise<void> {
+  if (await assertUserFinanceAccount(db, userId, accountId) !== "CREDIT") throw new Error("A conta informada não é um cartão de crédito.");
+}
+async function fetchStoredCardInstallments(db: any, workspaceId: string, accountId: string): Promise<InstallmentTx[]> {
+  const { data: providers, error: providerError } = await db.from("finance_provider_accounts").select("id")
+    .eq("workspace_id", workspaceId).eq("account_id", accountId);
+  if (providerError) throw new Error(providerError.message);
+  const providerIds = (providers ?? []).map((item:any)=>item.id);
+  if (!providerIds.length) return [];
+  const { data, error } = await db.from("finance_provider_transactions")
+    .select("id,description,amount_cents,direction,transaction_date,installment_number,total_installments,bill_forecast_period,metadata")
+    .eq("workspace_id", workspaceId).in("provider_account_id", providerIds)
+    .not("installment_number","is",null).not("total_installments","is",null);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((tx:any)=>({
+    id:tx.id,description:tx.description,date:tx.transaction_date,amount:Number(tx.amount_cents)/100,
+    type:tx.direction==="debit"?"DEBIT":"CREDIT",installmentNumber:tx.installment_number,totalInstallments:tx.total_installments,
+    billForecastDate:tx.metadata?.billForecastDate ?? tx.bill_forecast_period, billPostDate:tx.metadata?.billPostDate ?? null,
+  }));
+}
 const profileSchema = z.object({
   accountId: z.string().min(1).max(200),
   displayName: z.string().trim().max(100).nullable(),
@@ -87,67 +114,81 @@ export const syncProviderClosedCardInvoices = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
+    const workspaceId = await getActiveWorkspaceId(supabase, userId);
     const { data: profiles, error: profilesError } = await (supabase as any).from("finance_account_profiles")
       .select("account_id,annual_expense_id").eq("user_id", userId).not("annual_expense_id", "is", null);
     if (profilesError) {
       if (isMissingCardProfileTable(profilesError)) throw new Error(CARD_PROFILES_MIGRATION_MESSAGE);
       throw new Error(profilesError.message);
     }
-    let updated = 0, unchanged = 0, skipped = 0, linkedCards = 0;
-    const errors: string[] = [];
+    const linked = (profiles ?? []) as Array<{account_id:string;annual_expense_id:string}>;
+    const accountIds = linked.map(profile => profile.account_id);
+    if (!accountIds.length) return { updated: 0, unchanged: 0, skipped: 0, errors: [] as string[], linkedCards: 0 };
+    const [cardsResult] = await Promise.all([
+      (supabase as any).from("finance_cards").select("id,account_id").eq("workspace_id", workspaceId).in("account_id", accountIds),
+    ]);
+    if (cardsResult.error) throw new Error(cardsResult.error.message);
+    const cards = cardsResult.data ?? [];
+    const cardById = new Map(cards.map((card:any) => [card.id, card.account_id]));
+    const cardIds = cards.map((card:any) => card.id);
+    if (!cardIds.length) return { updated: 0, unchanged: 0, skipped: 0, errors: [] as string[], linkedCards: linked.length };
     const today = new Date().toISOString().slice(0, 10);
-    for (const profile of profiles ?? []) {
-      linkedCards++;
+    const earliest = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+    const latest = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+    const { data: invoices, error: invoiceError } = await (supabase as any).from("finance_card_invoices")
+      .select("id,card_id,period,closing_on,due_on,total_cents,provider_bill_id,status")
+      .eq("workspace_id", workspaceId).eq("origin", "open_finance").eq("status", "closed")
+      .in("card_id", cardIds).gte("due_on", earliest).lte("due_on", latest);
+    if (invoiceError) throw new Error(invoiceError.message);
+    let updated = 0, unchanged = 0, skipped = 0;
+    const errors: string[] = [];
+    for (const invoice of invoices ?? []) {
+      const accountId = cardById.get(invoice.card_id) as string | undefined;
+      const profile = linked.find(item => item.account_id === accountId);
+      if (!accountId || !profile || !invoice.closing_on || invoice.closing_on > today || !invoice.due_on || invoice.total_cents < 0) { skipped++; continue; }
       try {
-        const {verifyAndCacheAccount}=await import("./launcher-accounts.server");
-        await verifyAndCacheAccount(userId,profile.account_id);
-        const providerBills = await fetchAuthorizedCardBills(supabase, userId, profile.account_id);
-        for (const bill of providerBills) {
-          const close = bill.billClosingDate?.slice(0, 10);
-          const due = bill.dueDate?.slice(0, 10);
-          if (!close || !due || close > today || !/^\d{4}-\d{2}-\d{2}$/.test(due) ||
-              bill.totalAmountCurrencyCode !== "BRL" ||
-              !Number.isFinite(bill.totalAmount) || bill.totalAmount < 0) { skipped++; continue; }
-          const period = due.slice(0, 7);
-          // Somente período recente (últimos 90 dias) e não futuro excessivamente distante.
-          const age = (Date.now() - Date.parse(due + "T00:00:00Z")) / 86400000;
-          if (age > 90 || age < -60) { skipped++; continue; }
-          const cents = Math.round(bill.totalAmount * 100);
-          const { data: status, error } = await (supabase as any).rpc("apply_closed_card_invoice", {
-            p_account_id: profile.account_id, p_period: period,
-            p_closed_at: close, p_due_date: due, p_amount_cents: cents,
-            p_origin: "provider", p_provider_reference: bill.id,
-          });
-          if (error) throw new Error(error.message);
-          if (status === "updated") updated++;
-          else if (status === "unchanged") unchanged++;
-          else skipped++;
-        }
-      } catch (e) {
-        errors.push(e instanceof Error ? e.message : "Falha de conexão com o provedor.");
-      }
+        const { data: status, error } = await (supabase as any).rpc("apply_closed_card_invoice", {
+          p_account_id: accountId, p_period: invoice.period, p_closed_at: invoice.closing_on,
+          p_due_date: invoice.due_on, p_amount_cents: Number(invoice.total_cents),
+          p_origin: "provider", p_provider_reference: invoice.provider_bill_id || invoice.id,
+        });
+        if (error) throw new Error(error.message);
+        if (status === "updated") updated++; else if (status === "unchanged") unchanged++; else skipped++;
+      } catch (error) { errors.push(error instanceof Error ? error.message : "Falha ao registrar fatura fechada."); }
     }
-    return { updated, unchanged, skipped, errors, linkedCards };
+    return { updated, unchanged, skipped, errors, linkedCards: linked.length };
   });
-
 /** Correspondências confirmadas (por ID técnico e competência) para abater dupla contagem. */
 export const getConfirmedCardInvoiceLinks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    const workspaceId = await getActiveWorkspaceId(context.supabase, context.userId);
+    const db = context.supabase as any;
+    const { data: profiles, error: profileError } = await db.from("finance_account_profiles")
+      .select("account_id,annual_expense_id").eq("user_id", context.userId).not("annual_expense_id", "is", null);
+    if (profileError) { if (isMissingCardProfileTable(profileError)) return []; throw new Error(profileError.message); }
+    const linked = profiles ?? [];
+    if (!linked.length) return [];
+    const { data: cards, error: cardError } = await db.from("finance_cards").select("id,account_id")
+      .eq("workspace_id", workspaceId).in("account_id", linked.map((item:any)=>item.account_id));
+    if (cardError) throw new Error(cardError.message);
+    const accountByCard = new Map((cards ?? []).map((card:any)=>[card.id,card.account_id]));
+    const cardIds = (cards ?? []).map((card:any)=>card.id);
+    if (!cardIds.length) return [];
     const today = new Date();
     const earliest = new Date(today.getTime() - 62*86400000).toISOString().slice(0,10);
     const latest = new Date(today.getTime() + 31*86400000).toISOString().slice(0,10);
-    const { data, error } = await (context.supabase as any).from("finance_card_closed_invoices")
-      .select("account_id,annual_expense_id,period,amount_cents")
-      .eq("user_id", context.userId).gte("due_date",earliest).lte("due_date",latest);
+    const { data, error } = await db.from("finance_card_invoices").select("card_id,period,total_cents,due_on")
+      .eq("workspace_id", workspaceId).eq("origin","open_finance").eq("status","closed").in("card_id", cardIds).gte("due_on",earliest).lte("due_on",latest);
     if (error) throw new Error(error.message);
-    return (data ?? []).filter((x:{annual_expense_id:string|null;period:string})=>x.annual_expense_id && /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(x.period))
-      .map((x:{account_id:string;annual_expense_id:string;period:string;amount_cents:number})=>({
-        card_id:x.account_id, liability_key:`annual:${x.annual_expense_id}:${Number(x.period.slice(5,7))}`,
-        amount_cents:Number(x.amount_cents),
-      })) as Array<{card_id:string;liability_key:string;amount_cents:number}>;
+    const annualByAccount = new Map(linked.map((item:any)=>[item.account_id,item.annual_expense_id]));
+    return (data ?? []).flatMap((invoice:any)=>{
+      const accountId = accountByCard.get(invoice.card_id) as string | undefined;
+      const annualExpenseId = accountId ? annualByAccount.get(accountId) as string | undefined : undefined;
+      if (!accountId || !annualExpenseId || !/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(invoice.period)) return [];
+      return [{ card_id: accountId, liability_key: `annual:${annualExpenseId}:${Number(invoice.period.slice(5,7))}`, amount_cents: Number(invoice.total_cents) }];
+    }) as Array<{card_id:string;liability_key:string;amount_cents:number}>;
   });
-
 /**
  * Prévia não destrutiva: somente parcelas futuras informadas pelo Open Finance.
  * Não altera annual_expense_months, faturas fechadas ou pagamentos.
@@ -160,6 +201,7 @@ export const previewFutureCardInstallments = createServerFn({method:"GET"})
   }).refine(v=>(v.throughYear??v.year)>=v.year,"Horizonte de projeção inválido.").parse(input))
   .handler(async({data,context})=>{
     const {supabase,userId}=context;
+    const workspaceId=await getActiveWorkspaceId(supabase,userId);
     const {data:profiles,error}=await (supabase as any).from("finance_account_profiles")
       .select("account_id,annual_expense_id,display_name")
       .eq("user_id",userId).not("annual_expense_id","is",null);
@@ -178,7 +220,7 @@ export const previewFutureCardInstallments = createServerFn({method:"GET"})
       if(!row||row.expense_source!=="card")continue;
       linkedCards.push({accountId:profile.account_id,annualExpenseId:profile.annual_expense_id,templateId:row.source_template_id??row.id,creditor:row.creditor,dueDay:row.due_day??null});
       try{
-        const txs=await fetchAuthorizedCardInstallments(userId,profile.account_id);
+        const txs=await fetchStoredCardInstallments(supabase as any,workspaceId,profile.account_id);
         const throughYear=data.throughYear??data.year;
         for(const item of projectCardInstallments(txs,data.year,throughYear).filter(x=>x.year>=data.year&&x.year<=throughYear))
           forecasts.push({accountId:profile.account_id,annualExpenseId:profile.annual_expense_id,creditor:row.creditor,year:item.year,month:item.month,

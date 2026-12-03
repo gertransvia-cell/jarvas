@@ -8,7 +8,8 @@ import { AppShell, useRequireUser } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getCredentialStatus, updateCredentials, createConnectToken, saveItem, type PluggySlot } from "@/lib/pluggy.functions";
+import { getOpenFinanceCredentialStatus, updateOpenFinanceCredentials, createOpenFinanceConnectToken, saveOpenFinanceItem } from "@/lib/finance/open-finance.functions";
+type PluggySlot = "primary" | "secondary";
 
 export const Route=createFileRoute("/configuracoes/open-finance")({
   ssr:false,
@@ -34,10 +35,10 @@ function loadPluggyConnect() {
 }
 function PluggyCredentials({slot}:{slot:PluggySlot}) {
  const client=useQueryClient();
- const getStatus=useServerFn(getCredentialStatus);
- const save=useServerFn(updateCredentials);
- const getToken=useServerFn(createConnectToken);
- const saveConnection=useServerFn(saveItem);
+ const getStatus=useServerFn(getOpenFinanceCredentialStatus);
+ const save=useServerFn(updateOpenFinanceCredentials);
+ const getToken=useServerFn(createOpenFinanceConnectToken);
+ const saveConnection=useServerFn(saveOpenFinanceItem);
  const status=useQuery({queryKey:["pluggy-credential-status",slot],queryFn:()=>getStatus({data:{slot}})});
  const [clientId,setClientId]=useState("");
  const [secret,setSecret]=useState("");

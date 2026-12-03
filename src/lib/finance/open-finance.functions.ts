@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/foundation.types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { projectProviderInstallmentRows } from "./finance-projections";
+import { isInstallmentProviderTransaction } from "./open-finance";
 
 const PLUGGY_API = "https://api.pluggy.ai";
 type Db = SupabaseClient<Database>;
@@ -27,13 +28,18 @@ type PluggyTransaction = {
 };
 type PluggyBill = { id: string; dueDate: string; billClosingDate?: string | null; totalAmount: number; totalAmountCurrencyCode: string };
 
-async function workspaceFor(db: Db, userId: string) {
-  const { data, error } = await db.from("workspace_members").select("workspace_id")
-    .eq("user_id", userId).eq("status", "active").order("created_at", { ascending: true }).limit(1);
+async function workspaceFor(db: Db, userId: string, permission: "finance.read" | "finance.write" = "finance.read") {
+  const { data, error } = await db.from("workspace_members").select("workspace_id,role_id")
+    .eq("user_id", userId).eq("status", "active").order("created_at", { ascending: true }).limit(2);
   if (error) throw new Error("Não foi possível identificar o workspace.");
-  const id = data?.[0]?.workspace_id;
-  if (!id) throw new Error("Seu workspace ainda não foi ativado.");
-  return id as string;
+  if ((data ?? []).length > 1) throw new Error("Selecione explicitamente um workspace para esta integração.");
+  const membership = data?.[0];
+  if (!membership?.workspace_id || !membership.role_id) throw new Error("Seu workspace ainda não foi ativado.");
+  const admin = await adminClient();
+  const { data: grant, error: grantError } = await admin.from("role_permissions").select("permission_key")
+    .eq("role_id", membership.role_id).eq("permission_key", permission).maybeSingle();
+  if (grantError || !grant) throw new Error("Você não tem permissão para esta operação no workspace.");
+  return membership.workspace_id as string;
 }
 
 async function adminClient() {
@@ -45,7 +51,7 @@ async function itemsForWorkspace(admin: Db, workspaceId: string) {
   const { data, error } = await admin.from("finance_provider_items").select("*")
     .eq("workspace_id", workspaceId).eq("provider", "pluggy").neq("status", "disabled");
   if (error) throw new Error("Falha ao consultar conexões Open Finance.");
-  return (data ?? []) as Array<{ id: string; external_item_id: string; connection_name: string; connection_slot: Slot }>;
+  return (data ?? []) as Array<{ id: string; external_item_id: string; connection_name: string; connection_slot: Slot; status: string; last_sync_at: string | null; last_error: string | null }>;
 }
 
 async function credentialsForWorkspace(admin: Db, workspaceId: string, slot: Slot) {
@@ -337,7 +343,7 @@ export const updateOpenFinanceCredentials = createServerFn({ method: "POST" })
   }).parse(v))
   .handler(async ({ data, context }) => {
     const admin = await adminClient();
-    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId);
+    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId, "finance.write");
     const auth = await fetch(`${PLUGGY_API}/auth`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ clientId: data.clientId, clientSecret: data.clientSecret }),
@@ -361,7 +367,7 @@ export const createOpenFinanceConnectToken = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => z.object({ slot: z.enum(["primary", "secondary"]).default("primary") }).parse(v ?? {}))
   .handler(async ({ data, context }) => {
     const admin = await adminClient();
-    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId);
+    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId, "finance.write");
     const apiKey = await apiKeyForWorkspace(admin, workspaceId, data.slot);
     const response = await fetch(`${PLUGGY_API}/connect_token`, {
       method: "POST", headers: { "X-API-KEY": apiKey, "Content-Type": "application/json" },
@@ -380,7 +386,7 @@ export const saveOpenFinanceItem = createServerFn({ method: "POST" })
   }).parse(v))
   .handler(async ({ data, context }) => {
     const admin = await adminClient();
-    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId);
+    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId, "finance.write");
     const apiKey = await apiKeyForWorkspace(admin, workspaceId, data.slot);
     const item = await pluggyGet<PluggyItem>(apiKey, `/items/${encodeURIComponent(data.itemId)}`);
     if (item.clientUserId && item.clientUserId !== workspaceId) throw new Error("A conexão não pertence a este workspace.");
@@ -398,7 +404,7 @@ export const removeOpenFinanceItem = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => z.object({ itemId: z.string().min(1).max(200) }).parse(v))
   .handler(async ({ data, context }) => {
     const admin = await adminClient();
-    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId);
+    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId, "finance.write");
     const { error } = await admin.from("finance_provider_items").update({ status: "disabled" })
       .eq("workspace_id", workspaceId).eq("external_item_id", data.itemId);
     if (error) throw new Error("Não foi possível desconectar a instituição.");
@@ -409,7 +415,7 @@ export const syncOpenFinanceWorkspace = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const admin = await adminClient();
-    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId);
+    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId, "finance.write");
     const items = await itemsForWorkspace(admin, workspaceId);
     if (!items.length) return { items: 0, accounts: 0, transactions: 0, invoices: 0, errors: [] as string[] };
     const keys = new Map<Slot, string>();
@@ -475,4 +481,183 @@ export const getUnreconciledProviderTransactions = createServerFn({ method: "POS
       ...row, matchedCents: used.get(row.id) ?? 0,
       openCents: Math.max(0, Number(row.amount_cents) - (used.get(row.id) ?? 0)),
     })).filter(row => row.openCents > 0);
+  });
+
+export const getOpenFinanceOverview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = await adminClient();
+    const workspaceId = await workspaceFor(context.supabase as unknown as Db, context.userId);
+    const items = await itemsForWorkspace(admin, workspaceId);
+    const slots = await Promise.all((["primary", "secondary"] as const).map(async slot => {
+      try {
+        const credentials = await credentialsForWorkspace(admin, workspaceId, slot);
+        return { slot, configured: !!credentials.clientId && !!credentials.clientSecret, custom: credentials.custom,
+          updatedAt: credentials.updatedAt, connections: items.filter(item => item.connection_slot === slot).map(item => ({ name: item.connection_name, status: item.status, lastSyncAt: item.last_sync_at, lastError: item.last_error })) };
+      } catch {
+        return { slot, configured: false, custom: slot === "secondary", updatedAt: null, connections: [] as Array<{ name: string; status: string; lastSyncAt: string | null; lastError: string | null }> };
+      }
+    }));
+    return { provider: "pluggy", workspaceId, slots };
+  });
+
+export export type OpenFinanceWalletAccount = {
+  id: string; itemId: string; connectionSlot: Slot; institution: string; logo: string | null; color: string | null;
+  type: "BANK" | "CREDIT"; name: string; number: string; balance: number; creditLimit: number; available: number;
+  brand: string; dueDate: string | null; closingDate: string | null;
+};
+export type OpenFinanceWalletTransaction = {
+  id: string; connectionSlot: Slot; accountId: string; description: string; amount: number; date: string;
+  category: string; account: string; accountType: "BANK" | "CREDIT"; institution: string; logo: string | null; color: string | null;
+};
+
+export const getOpenFinanceWallet = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = context.supabase as unknown as Db;
+    const workspaceId = await workspaceFor(db, context.userId, "finance.read");
+    const [accountsResult, snapshotsResult, cardsResult, providerAccountsResult, itemsResult, transactionsResult, invoicesResult] = await Promise.all([
+      db.from("finance_accounts").select("id,account_kind,name,institution,number_masked").eq("workspace_id", workspaceId).eq("origin", "open_finance").eq("is_active", true),
+      db.from("finance_account_snapshots").select("account_id,balance_cents,available_cents,credit_limit_cents,captured_at").eq("workspace_id", workspaceId).order("captured_at", { ascending: false }),
+      db.from("finance_cards").select("id,account_id,brand,credit_limit_cents,due_day,closing_day").eq("workspace_id", workspaceId).eq("is_active", true),
+      db.from("finance_provider_accounts").select("id,account_id,provider_item_id,external_account_id").eq("workspace_id", workspaceId),
+      db.from("finance_provider_items").select("id,external_item_id,connection_name,connection_slot,status,last_error").eq("workspace_id", workspaceId).eq("provider", "pluggy").neq("status", "disabled"),
+      db.from("finance_provider_transactions").select("id,provider_account_id,external_transaction_id,amount_cents,direction,description,transaction_date,category_name,installment_number,total_installments,metadata").eq("workspace_id", workspaceId).gte("transaction_date", new Date(Date.now() - 365 * 86400000).toISOString()).order("transaction_date", { ascending: false }).limit(5000),
+      db.from("finance_card_invoices").select("card_id,due_on,closing_on").eq("workspace_id", workspaceId).neq("status", "cancelled").order("due_on"),
+    ]);
+    for (const result of [accountsResult,snapshotsResult,cardsResult,providerAccountsResult,itemsResult,transactionsResult,invoicesResult]) {
+      if (result.error) throw new Error("Falha ao carregar dados Open Finance: " + result.error.message);
+    }
+    const accounts = accountsResult.data ?? [];
+    const providerAccounts = providerAccountsResult.data ?? [];
+    const providerItems = itemsResult.data ?? [];
+    const snapshots = snapshotsResult.data ?? [];
+    const cards = cardsResult.data ?? [];
+    const invoices = invoicesResult.data ?? [];
+    const latestSnapshot = new Map<string, typeof snapshots[number]>();
+    for (const snapshot of snapshots) if (!latestSnapshot.has(snapshot.account_id)) latestSnapshot.set(snapshot.account_id, snapshot);
+    const itemById = new Map(providerItems.map(item => [item.id, item]));
+    const providerById = new Map(providerAccounts.map(item => [item.id, item]));
+    const cardByAccount = new Map(cards.map(card => [card.account_id, card]));
+    const walletAccounts: OpenFinanceWalletAccount[] = accounts.flatMap(account => {
+      const provider = providerAccounts.find(item => item.account_id === account.id);
+      const item = provider ? itemById.get(provider.provider_item_id) : null;
+      if (!provider || !item) return [];
+      const snapshot = latestSnapshot.get(account.id);
+      const card = cardByAccount.get(account.id);
+      const nextInvoice = invoices.find(invoice => card && invoice.card_id === card.id);
+      const type = account.account_kind === "credit_card" ? "CREDIT" : "BANK";
+      return [{
+        id: account.id, itemId: item.external_item_id, connectionSlot: item.connection_slot as Slot,
+        institution: account.institution || item.connection_name || "Instituição financeira", logo: null, color: null,
+        type, name: account.name, number: (account.number_masked ?? "").slice(-4),
+        balance: Number(snapshot?.balance_cents ?? 0) / 100,
+        creditLimit: Number(snapshot?.credit_limit_cents ?? card?.credit_limit_cents ?? 0) / 100,
+        available: Number(snapshot?.available_cents ?? 0) / 100, brand: card?.brand ?? "",
+        dueDate: nextInvoice?.due_on ?? null, closingDate: nextInvoice?.closing_on ?? null,
+      }];
+    });
+    const transactionRows = (transactionsResult.data ?? []).filter(transaction => !isInstallmentProviderTransaction(transaction));
+    const walletTransactions: OpenFinanceWalletTransaction[] = transactionRows.flatMap(transaction => {
+      const provider = providerById.get(transaction.provider_account_id);
+      const account = provider ? accounts.find(item => item.id === provider.account_id) : null;
+      const item = provider ? itemById.get(provider.provider_item_id) : null;
+      if (!provider || !account || !item) return [];
+      const type = account.account_kind === "credit_card" ? "CREDIT" : "BANK";
+      return [{
+        id: transaction.external_transaction_id || transaction.id, connectionSlot: item.connection_slot as Slot,
+        accountId: account.id, description: transaction.description,
+        amount: (transaction.direction === "debit" ? -1 : 1) * Number(transaction.amount_cents) / 100,
+        date: transaction.transaction_date.slice(0, 10), category: transaction.category_name || "Outros",
+        account: account.name, accountType: type, institution: account.institution || item.connection_name || "Instituição financeira", logo: null, color: null,
+      }];
+    });
+    const itemErrors = providerItems.filter(item => item.status === "error" || item.last_error).map(item => `${item.connection_name}: ${item.last_error || "Conexão com erro"}`);
+    return { accounts: walletAccounts, transactions: walletTransactions, error: itemErrors.length ? itemErrors.join("; ") : null };
+  });
+
+
+export const getOpenFinanceCardStatement = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({
+    accountId: z.string().uuid(),
+    month: z.string().regex(/^\d{4}-\d{2}$/),
+  }).parse(v))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as unknown as Db;
+    const workspaceId = await workspaceFor(db, context.userId, "finance.read");
+    const { data: account, error: accountError } = await db.from("finance_accounts")
+      .select("id,account_kind,name,institution,number_masked")
+      .eq("workspace_id", workspaceId).eq("id", data.accountId).eq("account_kind", "credit_card").eq("is_active", true).maybeSingle();
+    if (accountError || !account) throw new Error("Cartão não encontrado neste workspace.");
+
+    const { data: card, error: cardError } = await db.from("finance_cards")
+      .select("id,credit_limit_cents,closing_day,due_day,brand")
+      .eq("workspace_id", workspaceId).eq("account_id", account.id).eq("is_active", true).maybeSingle();
+    if (cardError || !card) throw new Error("Perfil do cartão não encontrado.");
+
+    const [invoiceResult, installmentsResult, providerAccountResult, snapshotResult] = await Promise.all([
+      db.from("finance_card_invoices").select("id,period,closing_on,due_on,total_cents,origin,status")
+        .eq("workspace_id", workspaceId).eq("card_id", card.id).eq("period", data.month).neq("status", "cancelled").maybeSingle(),
+      db.from("finance_card_installments").select("id,purchase_id,provider_transaction_id,installment_number,total_installments,amount_cents,due_on,status")
+        .eq("workspace_id", workspaceId).eq("card_id", card.id).eq("period", data.month).order("due_on"),
+      db.from("finance_provider_accounts").select("id").eq("workspace_id", workspaceId).eq("account_id", account.id).maybeSingle(),
+      db.from("finance_account_snapshots").select("credit_limit_cents,available_cents,captured_at")
+        .eq("workspace_id", workspaceId).eq("account_id", account.id).order("captured_at", { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    for (const result of [invoiceResult, installmentsResult, providerAccountResult, snapshotResult]) {
+      if (result.error) throw new Error("Falha ao consultar histórico do cartão: " + result.error.message);
+    }
+
+    const installmentRows = installmentsResult.data ?? [];
+    const purchaseIds = [...new Set(installmentRows.map(row => row.purchase_id).filter((id): id is string => !!id))];
+    const purchasesResult = purchaseIds.length
+      ? await db.from("finance_card_purchases").select("id,description,merchant_name,purchase_on").eq("workspace_id", workspaceId).in("id", purchaseIds)
+      : { data: [], error: null };
+    if (purchasesResult.error) throw new Error("Falha ao consultar compras do cartão.");
+
+    let transactions = installmentRows.map(row => {
+      const purchase = (purchasesResult.data ?? []).find(item => item.id === row.purchase_id);
+      const label = purchase?.merchant_name || purchase?.description || "Compra no cartão";
+      const description = Number(row.total_installments) > 1
+        ? label + " (" + row.installment_number + "/" + row.total_installments + ")"
+        : label;
+      return { id: row.id, date: purchase?.purchase_on ?? row.due_on, description, amount: Number(row.amount_cents) / 100 };
+    });
+
+    if (!transactions.length && providerAccountResult.data?.id) {
+      const [year, month] = data.month.split("-").map(Number);
+      const next = new Date(Date.UTC(year, month, 1));
+      const nextMonth = String(next.getUTCFullYear()) + "-" + String(next.getUTCMonth() + 1).padStart(2, "0");
+      const { data: providerTransactions, error: transactionError } = await db.from("finance_provider_transactions")
+        .select("id,amount_cents,direction,description,transaction_date")
+        .eq("workspace_id", workspaceId).eq("provider_account_id", providerAccountResult.data.id)
+        .gte("transaction_date", data.month + "-01T00:00:00-03:00")
+        .lt("transaction_date", nextMonth + "-01T00:00:00-03:00")
+        .order("transaction_date", { ascending: true });
+      if (transactionError) throw new Error("Falha ao consultar movimentações do cartão.");
+      transactions = (providerTransactions ?? []).map(row => ({
+        id: row.id,
+        date: row.transaction_date.slice(0, 10),
+        description: row.description,
+        amount: (row.direction === "debit" ? 1 : -1) * Number(row.amount_cents) / 100,
+      }));
+    }
+
+    const invoice = invoiceResult.data;
+    const snapshot = snapshotResult.data;
+    const totalCents = snapshot?.credit_limit_cents ?? card.credit_limit_cents;
+    const availableCents = snapshot?.available_cents ?? null;
+    const usedCents = totalCents != null && availableCents != null ? Math.max(0, Number(totalCents) - Number(availableCents)) : null;
+    const limits = totalCents != null || availableCents != null
+      ? { total: totalCents == null ? null : Number(totalCents) / 100, available: availableCents == null ? null : Number(availableCents) / 100, used: usedCents == null ? null : usedCents / 100 }
+      : null;
+
+    return {
+      source: invoice ? "saved" as const : "Open Finance" as const,
+      historyAvailable: true,
+      limits,
+      invoice: invoice ? { amount: Number(invoice.total_cents) / 100, closingDate: invoice.closing_on, dueDate: invoice.due_on } : null,
+      transactions,
+    };
   });
