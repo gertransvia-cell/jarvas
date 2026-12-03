@@ -136,7 +136,13 @@ const cents = (value: string) => {
   const parsed = Number(normalized);
   return Number.isFinite(parsed) ? Math.round(parsed * 100) : 0;
 };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
 const isoAtNoon = (day: string) => new Date(day + "T12:00:00").toISOString();
 const monthNow = () => today().slice(0, 7);
 const periodLabel = (period: string) => {
@@ -691,17 +697,20 @@ function OverviewPanel({ data }: { data: FinanceData }) {
   const currentPeriod = monthNow();
   const currentCommitment = data.monthlyCommitments.find(row => row.period === currentPeriod);
   const currentReceivable = data.monthlyReceivables.find(row => row.period === currentPeriod);
+  const projectedResultCents = Number(currentReceivable?.open_cents ?? 0) - Number(currentCommitment?.total_commitments_cents ?? 0);
+  const projectedResultLabel = projectedResultCents > 0 ? "Superávit previsto" : projectedResultCents < 0 ? "Déficit previsto" : "Fluxo equilibrado";
   const balanceMap = new Map(data.balances.map(row => [row.account_id, Number(row.ledger_balance_cents)]));
   const liquid = data.accounts.filter(row => row.account_kind !== "credit_card").reduce((sum, row) => sum + (balanceMap.get(row.id) ?? Number(row.opening_balance_cents)), 0);
   const cardDebt = data.accounts.filter(row => row.account_kind === "credit_card").reduce((sum, row) => sum + Math.max(0, balanceMap.get(row.id) ?? 0), 0);
   const totalOpenReceivables = data.receivableRows.reduce((sum, row) => sum + Number(row.open_cents ?? 0), 0);
   const totalOpenObligations = data.obligationRows.reduce((sum, row) => sum + Number(row.open_cents ?? 0), 0);
   return <div className="space-y-5">
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
       <Metric title="Saldo das contas e carteiras" value={currency(liquid)} icon={<Wallet className="size-5" />} />
       <Metric title="Dívida atual nos cartões" value={currency(cardDebt)} icon={<CreditCard className="size-5" />} />
       <Metric title="Recebíveis em aberto" value={currency(totalOpenReceivables)} icon={<ArrowDownLeft className="size-5" />} />
       <Metric title="Obrigações em aberto" value={currency(totalOpenObligations)} icon={<ArrowUpRight className="size-5" />} />
+      <Metric title={projectedResultLabel} value={currency(projectedResultCents)} icon={<Activity className="size-5" />} />
     </div>
     <div className="grid gap-5 xl:grid-cols-2">
       <Card><CardHeader><div className="flex flex-wrap items-center justify-between gap-2"><div><CardTitle>Previsão do mês · {periodLabel(currentPeriod)}</CardTitle><CardDescription>Recebíveis e compromissos previstos, sem confundir projeção com caixa realizado.</CardDescription></div><Button size="sm" variant="outline" disabled={refreshing} onClick={() => void refreshSchedules()}><RefreshCw className={`mr-2 size-4 ${refreshing ? "animate-spin" : ""}`} />Atualizar previsões</Button></div></CardHeader><CardContent className="grid grid-cols-2 gap-4">
