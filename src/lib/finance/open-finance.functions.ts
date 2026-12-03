@@ -501,7 +501,7 @@ export const getOpenFinanceOverview = createServerFn({ method: "GET" })
     return { provider: "pluggy", workspaceId, slots };
   });
 
-export export type OpenFinanceWalletAccount = {
+export type OpenFinanceWalletAccount = {
   id: string; itemId: string; connectionSlot: Slot; institution: string; logo: string | null; color: string | null;
   type: "BANK" | "CREDIT"; name: string; number: string; balance: number; creditLimit: number; available: number;
   brand: string; dueDate: string | null; closingDate: string | null;
