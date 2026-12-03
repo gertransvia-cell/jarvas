@@ -3,7 +3,7 @@ import { describe,it,expect,vi } from "vitest";
 import { packMovementNote,unpackMovementNote,visibleMovementNote,movementDelta } from "@/lib/finance/account-movement";
 vi.mock("@tanstack/react-start",()=>({createServerFn:()=>{const b={middleware:()=>b,inputValidator:()=>b,handler:(fn:unknown)=>fn};return b;}}));
 vi.mock("@/integrations/supabase/auth-middleware",()=>({requireSupabaseAuth:{}}));
-vi.mock("@/lib/pluggy.functions",()=>({assertUserFinanceAccount:vi.fn(),authorizedMovementAccount:vi.fn(async()=>({id:"bank",name:"BTG",type:"BANK"}))}));
+vi.mock("@/lib/finance/open-finance-accounts.server",()=>({assertUserFinanceAccount:vi.fn(),authorizedMovementAccount:vi.fn(async()=>({id:"bank",name:"BTG",type:"BANK"}))}));
 vi.mock("@/lib/finance/finance.functions",()=>({recordBillPayment:vi.fn(async()=>undefined)}));
 import { recordAccountSettlement,getLauncherState } from "@/lib/finance/launcher.functions";
 import { recordBillPayment } from "@/lib/finance/finance.functions";

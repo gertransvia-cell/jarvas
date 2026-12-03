@@ -6,7 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clampDueDate, expensePaymentAdjustment, monthOfDueDate, parseBRL } from "./money";
-import { assertUserCreditCard } from "@/lib/pluggy.functions";
+import { assertUserCreditCard } from "@/lib/finance/open-finance-accounts.server";
 import { SEED_ANNUAL, SEED_BILLS, SEED_CONTRACTS, SEED_INSTALLMENTS, SEED_YEAR, SEED_YEAR_SOURCE } from "./seed-data";
 
 type Ctx = { supabase: any; userId: string };

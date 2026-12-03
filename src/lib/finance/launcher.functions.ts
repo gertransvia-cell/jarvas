@@ -3,7 +3,7 @@ import { recordBillPayment } from "./finance.functions";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertUserFinanceAccount, authorizedMovementAccount } from "@/lib/pluggy.functions";
+import { assertUserFinanceAccount, authorizedMovementAccount } from "@/lib/finance/open-finance-accounts.server";
 import { launchSchema, launchPlan } from "./launcher";
 
 export const LAUNCHER_SETUP_MESSAGE = "Novas compras e Pix parcelado estão em modo de análise. Pagamentos e recebimentos confirmados com conta vinculada aparecem nos registros abaixo.";

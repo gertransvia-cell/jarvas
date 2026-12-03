@@ -16,9 +16,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AppShell } from "@/components/AppShell";
-import {
-  getFinances, type FinanceAccount,
-} from "@/lib/pluggy.functions";
+import { getOpenFinanceWallet, type OpenFinanceWalletAccount as FinanceAccount } from "@/lib/finance/open-finance.functions";
 import { getFinanceAccountProfiles, saveFinanceAccountProfile, recordClosedCardInvoice, syncProviderClosedCardInvoices } from "@/lib/finance/card-profile.functions";
 import { getAnnualYear } from "@/lib/finance/finance.functions";
 import { CardWallet } from "@/components/finance/CardWallet";
@@ -29,9 +27,9 @@ export const Route = createFileRoute("/painel")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Contas e Cartões — Axion" },
+      { title: "Contas e Cartões — Jarvas" },
       { name: "description", content: "Suas contas, cartões e movimentações financeiras em um só lugar." },
-      { property: "og:title", content: "Contas e Cartões — Axion" },
+      { property: "og:title", content: "Contas e Cartões — Jarvas" },
       { property: "og:description", content: "Suas contas, cartões e movimentações em um só lugar." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -95,7 +93,7 @@ function Painel() {
     return () => sub.subscription.unsubscribe();
   }, [navigate]);
 
-  const fetchFin = useServerFn(getFinances);
+  const fetchFin = useServerFn(getOpenFinanceWallet);
 
   const q = useQuery({ queryKey: ["finances"], queryFn: () => fetchFin(), enabled: !!user });
   useEffect(() => {

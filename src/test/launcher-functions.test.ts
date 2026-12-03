@@ -2,9 +2,9 @@ vi.mock("@/lib/finance/launcher-accounts.server",()=>({verifyAndCacheAccount:vi.
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-start",()=>({createServerFn:()=>{const b={middleware:()=>b,inputValidator:()=>b,handler:(fn:unknown)=>fn};return b;}}));
 vi.mock("@/integrations/supabase/auth-middleware",()=>({requireSupabaseAuth:{}}));
-vi.mock("@/lib/pluggy.functions",()=>({assertUserFinanceAccount:vi.fn(async()=>"CREDIT"),authorizedMovementAccount:vi.fn(async()=>({id:"bank",name:"Conta corrente",type:"BANK"}))}));
+vi.mock("@/lib/finance/open-finance-accounts.server",()=>({assertUserFinanceAccount:vi.fn(async()=>"CREDIT"),authorizedMovementAccount:vi.fn(async()=>({id:"bank",name:"Conta corrente",type:"BANK"}))}));
 import { getLauncherState, saveLaunch, recordAccountSettlement } from "@/lib/finance/launcher.functions";
-import { assertUserFinanceAccount, authorizedMovementAccount } from "@/lib/pluggy.functions";
+import { assertUserFinanceAccount, authorizedMovementAccount } from "@/lib/finance/open-finance-accounts.server";
 import type { Launch } from "@/lib/finance/launcher";
 const call=(fn:unknown,data:unknown,rpc:any)=>(fn as (args:any)=>Promise<any>)({data,context:{supabase:{rpc,from:()=>{const q:any={select:()=>q,eq:()=>q,not:()=>q,order:()=>q,limit:()=>q,then:(resolve:any)=>Promise.resolve({data:[],error:null}).then(resolve)};return q;}},userId:"owner"}});
 const launch:Launch={requestId:"c46061e2-e4e3-48d0-8760-d55157c2d37b",kind:"expense",title:"Compra",date:"2026-11-17",totalCents:100000,medium:"card",accountId:"card",destinationAccountId:null,creditorId:null,installments:10,startingInstallment:1,firstDue:"2026-12-10",receivedCents:null,source:"",note:"",alreadySettled:false,baselineIncludesFirst:false};

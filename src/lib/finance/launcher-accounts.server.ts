@@ -1,5 +1,5 @@
 import {supabaseAdmin} from "@/integrations/supabase/client.server";
-import {authorizedMovementAccount} from "@/lib/pluggy.functions";
+import {authorizedMovementAccount} from "@/lib/finance/open-finance-accounts.server";
 export async function cacheVerifiedAccountDetails(userId:string,account:{id:string;name:string;type:"BANK"|"CREDIT"}){
  const {error}=await (supabaseAdmin as any).from("finance_launcher_accounts").upsert({user_id:userId,account_id:account.id,name:account.name.slice(0,300),account_type:account.type,verified_at:new Date().toISOString()},{onConflict:"user_id,account_id"});
  if(error)throw new Error("Não foi possível verificar a conta para o lançamento: "+error.message);

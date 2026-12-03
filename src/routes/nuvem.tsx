@@ -19,17 +19,14 @@ import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { fromBase64 } from "@/lib/cloud/crypto";
+import { encodeEncryptedPayload } from "@/lib/cloud/crypto";
 import {
   clearVaultDB,
   getEncryptedBlob,
-  listFiles,
-  listFolders,
   loadVaultConfig,
 } from "@/lib/cloud/offline-db";
 import {
   createFolderRecord,
-  createFreshVault,
   decryptVaultName,
   encryptAndStoreFile,
   ensureVaultForUser,
@@ -40,8 +37,11 @@ import {
   listVaultFiles,
   listVaultFolders,
   lockVault,
+  loadRemoteVaultConfig,
   previewSecureFile,
   registerVaultFailure,
+  syncPendingVaultFiles,
+  syncPendingVaultFolders,
   uploadBatchToSupabase,
 } from "@/lib/cloud/vault";
 import type { CloudFile, CloudFolder, CloudVaultConfig } from "@/lib/cloud/types";
@@ -64,7 +64,7 @@ function NuvemPage() {
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [user, setUser] = useState<{ email: string; name: string } | null>(null);
+  const [user, setUser] = useState<{ id: string; email: string; name: string } | null>(null);
   const [status, setStatus] = useState<"locked" | "unlocked">("locked");
   const [password, setPassword] = useState("");
   const [vault, setVault] = useState<CloudVaultConfig | null>(null);
@@ -73,6 +73,7 @@ function NuvemPage() {
   const [displayNames, setDisplayNames] = useState<Record<string, string>>({});
   const [folderNames, setFolderNames] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [attemptCount, setAttemptCount] = useState(0);
@@ -150,11 +151,18 @@ function NuvemPage() {
       }
 
       setUser({
+        id: data.user.id,
         email: data.user.email ?? "",
         name: (data.user.user_metadata?.["full_name"] as string) || data.user.email || "",
       });
 
-      const existingVault = await loadVaultConfig();
+      let existingVault: CloudVaultConfig | null = null;
+      try { existingVault = await loadRemoteVaultConfig(data.user.id); } catch { existingVault = null; }
+      existingVault = existingVault ?? await loadVaultConfig(data.user.id) ?? await loadVaultConfig(data.user.email ?? undefined);
+      if (!existingVault) {
+        const legacyCurrent = await loadVaultConfig();
+        if (legacyCurrent?.userId === data.user.email) existingVault = legacyCurrent;
+      }
       setVault(existingVault);
 
       const [nextFolders, nextFiles] = await Promise.all([listVaultFolders(), listVaultFiles()]);
@@ -190,22 +198,40 @@ function NuvemPage() {
     if (status !== "unlocked") return;
     const handleActivity = () => refreshIdleLock();
     const handleKey = () => refreshIdleLock();
+    const handleOnline = () => {
+      void (async () => {
+        try {
+          await syncPendingVaultFolders();
+          await syncPendingVaultFiles();
+          const [nextFolders, nextFiles] = await Promise.all([listVaultFolders(), listVaultFiles()]);
+          setFolders(nextFolders);
+          setFiles(nextFiles);
+          await syncDisplayNames(nextFiles);
+        } catch { toast.info("A sincronização será retomada quando a conexão estiver estável."); }
+      })();
+    };
+    window.addEventListener("mousemove", handleActivity);
+    window.addEventListener("keydown", handleKey);
+    window.addEventListener("click", handleActivity);
+    window.addEventListener("online", handleOnline);
     return () => {
       window.removeEventListener("mousemove", handleActivity);
       window.removeEventListener("keydown", handleKey);
       window.removeEventListener("click", handleActivity);
+      window.removeEventListener("online", handleOnline);
     };
   }, [status]);
 
   const filteredFiles = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return files;
+    if (!term) return selectedFolderId ? files.filter(file => file.folderId === selectedFolderId) : files;
 
     return files.filter((file) => {
+      if (selectedFolderId && file.folderId !== selectedFolderId) return false;
       const value = (displayNames[file.id] ?? file.nameEnc).toLowerCase();
       return value.includes(term);
     });
-  }, [files, displayNames, search]);
+  }, [files, displayNames, search, selectedFolderId]);
 
   async function createVault() {
     if (!user) return;
@@ -219,13 +245,15 @@ function NuvemPage() {
     setError("");
 
     try {
-      const config = await createFreshVault(password, user.email);
-      await ensureVaultForUser(password, user.email);
+      await ensureVaultForUser(password, user.id, user.email ?? undefined);
+      const config = await loadVaultConfig();
+      if (!config) throw new Error("Não foi possível recuperar a configuração do cofre.");
       setVault(config);
       setStatus("unlocked");
       setLockedUntil(null);
       setAttemptCount(0);
       setLockReason(null);
+      try { await syncPendingVaultFolders(); await syncPendingVaultFiles(); } catch { toast.info("Pastas e arquivos locais aguardam sincronização com a nuvem."); }
       const nextFiles = await listVaultFiles();
       setFiles(nextFiles);
       await syncDisplayNames(nextFiles);
@@ -261,8 +289,8 @@ function NuvemPage() {
       return;
     }
 
-    if (password.length < 12) {
-      setError("A senha da Nuvem deve ter no mínimo 12 caracteres.");
+    if (!password) {
+      setError("Informe a senha do cofre.");
       return;
     }
 
@@ -270,12 +298,14 @@ function NuvemPage() {
     setError("");
 
     try {
-      await ensureVaultForUser(password, user.email);
+      await ensureVaultForUser(password, user.id, user.email ?? undefined);
+      setVault(await loadVaultConfig());
       setStatus("unlocked");
       setLockedUntil(null);
       setCooldownMs(0);
       setAttemptCount(0);
       setLockReason(null);
+      try { await syncPendingVaultFolders(); await syncPendingVaultFiles(); } catch { toast.info("Pastas e arquivos locais aguardam sincronização com a nuvem."); }
       const nextFiles = await listVaultFiles();
       const nextFolders = await listVaultFolders();
       setFiles(nextFiles);
@@ -346,28 +376,28 @@ function NuvemPage() {
   }
 
   async function uploadFiles(fileList: File[]) {
-    if (!fileList.length) return;
+    const acceptedFiles = fileList.filter(file => file.size <= 50 * 1024 * 1024);
+    if (acceptedFiles.length !== fileList.length) toast.error("Arquivos acima de 50 MB não são aceitos.");
+    if (!acceptedFiles.length) return;
     if (status === "locked") {
       toast.error("Desbloqueie a Nuvem antes de enviar arquivos.");
       return;
     }
 
-    const toRemote: Array<{ id: string; blob: Blob; path: string }> = [];
+    const toRemote: Array<{ id: string; blob: Blob; path: string; record: CloudFile }> = [];
+    const ownerId = getRuntime().vaultConfig?.userId;
+    if (!ownerId) throw new Error("Cofre sem proprietário autenticado.");
 
-    for (const file of fileList) {
-      const record = await encryptAndStoreFile(file, null);
+    for (const file of acceptedFiles) {
+      const record = await encryptAndStoreFile(file, selectedFolderId);
       const encryptedBlob = await getEncryptedBlob(record.blobId);
       if (!encryptedBlob) continue;
 
-      const ciphertextBytes = fromBase64(encryptedBlob.payload.ciphertextB64);
-      const remoteBlob = new Blob([ciphertextBytes], {
-        type: file.type || "application/octet-stream",
-      });
+      const envelope = encodeEncryptedPayload(encryptedBlob.payload);
+      const remoteBlob = new Blob([envelope], { type: "application/octet-stream" });
 
       toRemote.push({
-        id: record.id,
-        blob: remoteBlob,
-        path: `cloud/${record.id}.enc`,
+        id: record.id, blob: remoteBlob, path: `${ownerId}/cloud/${record.id}.enc`, record,
       });
     }
 
@@ -376,7 +406,7 @@ function NuvemPage() {
       const nextFiles = await listVaultFiles();
       setFiles(nextFiles);
       await syncDisplayNames(nextFiles);
-      toast.success(`${fileList.length} arquivos cifrados e sincronizados.`);
+      toast.success(`${acceptedFiles.length} arquivos cifrados e sincronizados.`);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Erro ao sincronizar arquivos.";
       toast.error(message);
@@ -406,10 +436,12 @@ function NuvemPage() {
     if (!confirmed) return;
 
     stopIdleLock();
-    await clearVaultDB();
+    await lockVault();
+    await clearVaultDB(user?.id);
     setVault(null);
     setFiles([]);
     setFolders([]);
+    setSelectedFolderId(null);
     setStatus("locked");
     setPassword("");
     setError("");
@@ -589,8 +621,11 @@ function NuvemPage() {
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
+                <button type="button" onClick={() => setSelectedFolderId(null)} className={`rounded-2xl border p-4 text-left ${selectedFolderId === null ? "border-primary bg-primary/5" : "bg-muted/20"}`}>
+                  <div className="flex items-center gap-3"><FolderPlus className="size-5 text-muted-foreground"/><div className="font-medium">Todos os arquivos</div></div>
+                </button>
                 {folders.map((folder) => (
-                  <div key={folder.id} className="rounded-2xl border bg-muted/20 p-4">
+                  <button type="button" key={folder.id} onClick={() => setSelectedFolderId(folder.id)} className={`rounded-2xl border p-4 text-left ${selectedFolderId === folder.id ? "border-primary bg-primary/5" : "bg-muted/20"}`}>
                     <div className="flex items-center gap-3">
                       <FolderPlus className="size-5 text-muted-foreground" />
                       <div className="min-w-0 flex-1">
@@ -598,7 +633,7 @@ function NuvemPage() {
                         <div className="text-xs text-muted-foreground">{new Date(folder.createdAt).toLocaleString("pt-BR")}</div>
                       </div>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
 
